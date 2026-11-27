@@ -283,6 +283,9 @@
     <string name="nav_route_notice_unavailable">Kon geen route berekenen.</string>
     <string name="nav_route_notice_blocked_road_recalculating">Geblokkeerde weg toegevoegd. Route opnieuw berekenen.</string>
     <string name="nav_paused_notice">Navigatie is gepauzeerd. Tik op Hervat navigatie om live begeleiding voort te zetten.</string>
+    <string name="nav_paused_location_off">Gepauzeerd · Locatie staat uit</string>
+    <string name="nav_paused_waiting_for_location">Gepauzeerd · Wachten op locatie</string>
+    <string name="nav_turn_on_location_to_resume">Schakel locatie in om de navigatie te hervatten.</string>
     <string name="notification_channel_nav">Navigatie</string>
     <string name="notification_channel_alert">Begeleidingswaarschuwingen</string>
     <string name="notification_channel_turn_left">Sla linksaf</string>

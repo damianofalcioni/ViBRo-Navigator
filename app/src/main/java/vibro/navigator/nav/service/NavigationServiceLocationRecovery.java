@@ -30,6 +30,7 @@ final class NavigationServiceLocationRecovery {
     @NonNull
     private final ElapsedRealtimeClock clock;
     private boolean running;
+    private boolean waitingForFix;
     private boolean checking;
     @Nullable private NavigationStationarySleep stationarySleep;
     private TaskScheduler scheduler = runnable -> { };
@@ -69,7 +70,12 @@ final class NavigationServiceLocationRecovery {
         scheduleNextCheck();
     }
 
+    boolean isWaitingForFix() {
+        return waitingForFix;
+    }
+
     void onAcceptedFix() {
+        waitingForFix = false;
         stallMonitor.recordAcceptedFix(clock.elapsedRealtimeMs());
         scheduleNextCheck();
     }
@@ -112,7 +118,7 @@ final class NavigationServiceLocationRecovery {
     }
 
     void wakeForNavigationChange() {
-        cancelSleepCheck();
+        scheduler.removeCallbacks(sleepCheck);
         if (stationarySleep != null) {
             stationarySleep.reset();
         }
@@ -128,8 +134,10 @@ final class NavigationServiceLocationRecovery {
         scheduleNextCheck();
     }
 
-    void recoverIfStalled() {
+    boolean recoverIfStalled() {
+        boolean wasWaiting = waitingForFix;
         recoverIfStalled("alarm");
+        return waitingForFix != wasWaiting;
     }
 
     private void recoverIfStalled(String source) {
@@ -155,7 +163,7 @@ final class NavigationServiceLocationRecovery {
         if (clock.elapsedRealtimeMs() < sleep.deadlineMs()) {
             return;
         }
-        cancelSleepCheck();
+        scheduler.removeCallbacks(sleepCheck);
         sleep.beginCheck();
         stationarySleepEnded.onSleepEnded(clock.elapsedRealtimeMs());
         stallMonitor.start(clock.elapsedRealtimeMs());
@@ -167,6 +175,7 @@ final class NavigationServiceLocationRecovery {
         long nowMs = clock.elapsedRealtimeMs();
         long expectedIntervalMs = expectedIntervalMs();
         if (stallMonitor.shouldRecover(nowMs, expectedIntervalMs)) {
+            waitingForFix = true;
             AppLogger.w(TAG, "No location callback within requested interval; recovering location provider"
                     + " expectedIntervalMs=" + expectedIntervalMs + " source=" + source);
             locationController.restartActiveLocationUpdates(DEFAULT_UPDATE_INTERVAL_MS);
@@ -179,16 +188,13 @@ final class NavigationServiceLocationRecovery {
             stationarySleepEnded.onSleepEnded(clock.elapsedRealtimeMs());
         }
         running = false;
-        cancelSleepCheck();
+        waitingForFix = false;
+        scheduler.removeCallbacks(sleepCheck);
         if (stationarySleep != null) {
             stationarySleep.reset();
         }
         recoveryScheduler.cancel();
         stallMonitor.reset();
-    }
-
-    private void cancelSleepCheck() {
-        scheduler.removeCallbacks(sleepCheck);
     }
 
     private void scheduleNextCheck() {

@@ -62,7 +62,9 @@ final class NavigationActivityCommands {
         }
         if (binder.isPaused()) {
             AppLogger.i(TAG, "Resume navigation requested from UI");
-            binder.resume();
+            if (!binder.resume()) {
+                showShortToast(R.string.nav_turn_on_location_to_resume);
+            }
         } else {
             AppLogger.i(TAG, "Pause navigation requested from UI");
             binder.pause();

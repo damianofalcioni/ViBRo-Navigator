@@ -43,6 +43,11 @@ public final class NavigationSessionLocationState {
         liveLocationCoordinator.reset();
     }
 
+    void prepareProviderRecovery() {
+        liveLocationCoordinator.reset();
+        reacquisitionTracker.invalidatePreviousFix();
+    }
+
     public void onProviderDisabled(@NonNull String provider) {
         liveLocationCoordinator.clearProvider(provider);
     }
@@ -170,12 +175,7 @@ public final class NavigationSessionLocationState {
 
     public void setActiveProviders(@NonNull String providers) {
         activeProviders = providers;
-        for (String provider : new String[] {NavigationLocationProviders.GPS_PROVIDER,
-                NavigationLocationProviders.NETWORK_PROVIDER, LiveLocationCoordinator.FUSED_PROVIDER}) {
-            if (!NavigationLocationProviders.isActive(activeProviders, provider)) {
-                liveLocationCoordinator.clearProvider(provider);
-            }
-        }
+        NavigationLocationProviders.clearInactiveCandidates(providers, liveLocationCoordinator);
     }
 
     int motionRevision() {

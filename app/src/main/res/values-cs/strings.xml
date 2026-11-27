@@ -283,6 +283,9 @@
     <string name="nav_route_notice_unavailable">Nepodařilo se vypočítat trasu.</string>
     <string name="nav_route_notice_blocked_road_recalculating">Přidána zablokovaná silnice. Přepočítávání trasy.</string>
     <string name="nav_paused_notice">Navigace je pozastavena. Klepněte na Pokračovat v navigaci pro pokračování živého vedení.</string>
+    <string name="nav_paused_location_off">Pozastaveno · Poloha je vypnutá</string>
+    <string name="nav_paused_waiting_for_location">Pozastaveno · Čeká se na polohu</string>
+    <string name="nav_turn_on_location_to_resume">Zapněte polohu a pokračujte v navigaci.</string>
     <string name="notification_channel_nav">Navigace</string>
     <string name="notification_channel_alert">Upozornění navigace</string>
     <string name="notification_channel_turn_left">Zatočit (vlevo)</string>

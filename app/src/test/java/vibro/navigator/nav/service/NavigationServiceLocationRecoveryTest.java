@@ -97,6 +97,9 @@ public class NavigationServiceLocationRecoveryTest {
         assertEquals(1, fixture.provider.requests);
         assertEquals(3_000L, fixture.provider.networkIntervalMs);
         assertEquals(scheduledBefore + 1, fixture.alarm.scheduleCalls);
+        assertTrue(fixture.recovery.isWaitingForFix());
+        fixture.accept(GPS_PROVIDER);
+        assertFalse(fixture.recovery.isWaitingForFix());
     }
 
     @Test
@@ -111,6 +114,7 @@ public class NavigationServiceLocationRecoveryTest {
         fixture.clock.nowMs = 40_000L;
         fixture.recovery.recoverIfStalled();
         assertEquals(requests, fixture.provider.requests);
+        assertFalse(fixture.recovery.isWaitingForFix());
         assertEquals(52_000L, fixture.alarm.deadlineMs);
         fixture.controller.requestLocationUpdates(3_000L);
         fixture.controller.requestCurrentLocationSeeds();

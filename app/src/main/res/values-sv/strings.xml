@@ -283,6 +283,9 @@
     <string name="nav_route_notice_unavailable">Kunde inte beräkna en rutt.</string>
     <string name="nav_route_notice_blocked_road_recalculating">Blockerad väg tillagd. Beräknar om rutten.</string>
     <string name="nav_paused_notice">Navigeringen är pausad. Tryck på Återuppta navigering för att fortsätta vägledningen i realtid.</string>
+    <string name="nav_paused_location_off">Pausad · Plats är avstängd</string>
+    <string name="nav_paused_waiting_for_location">Pausad · Väntar på plats</string>
+    <string name="nav_turn_on_location_to_resume">Aktivera plats för att återuppta navigeringen.</string>
     <string name="notification_channel_nav">Navigering</string>
     <string name="notification_channel_alert">Vägledningsvarningar</string>
     <string name="notification_channel_turn_left">Sväng (vänster)</string>

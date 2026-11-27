@@ -283,6 +283,9 @@
     <string name="nav_route_notice_unavailable">경로를 계산할 수 없습니다.</string>
     <string name="nav_route_notice_blocked_road_recalculating">차단된 도로가 추가되었습니다. 경로를 다시 계산하는 중.</string>
     <string name="nav_paused_notice">내비게이션이 일시 중지되었습니다. 실시간 안내를 계속하려면 \'내비게이션 재개\'를 탭하세요.</string>
+    <string name="nav_paused_location_off">일시중지됨 · 위치가 꺼져 있음</string>
+    <string name="nav_paused_waiting_for_location">일시중지됨 · 위치 확인 중</string>
+    <string name="nav_turn_on_location_to_resume">내비게이션을 재개하려면 위치를 켜세요.</string>
     <string name="notification_channel_nav">내비게이션</string>
     <string name="notification_channel_alert">안내 알림</string>
     <string name="notification_channel_turn_left">좌회전</string>

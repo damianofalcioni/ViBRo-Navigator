@@ -283,6 +283,9 @@
     <string name="nav_route_notice_unavailable">Nem sikerült kiszámítani az útvonalat.</string>
     <string name="nav_route_notice_blocked_road_recalculating">Lezárt út hozzáadva. Útvonal újraszámítása.</string>
     <string name="nav_paused_notice">A navigáció szünetel. A folyamatos útmutatás folytatásához koppintson a Navigáció folytatása gombra.</string>
+    <string name="nav_paused_location_off">Szünetel · A helymeghatározás ki van kapcsolva</string>
+    <string name="nav_paused_waiting_for_location">Szünetel · Várakozás a helymeghatározásra</string>
+    <string name="nav_turn_on_location_to_resume">A navigáció folytatásához kapcsold be a helymeghatározást.</string>
     <string name="notification_channel_nav">Navigáció</string>
     <string name="notification_channel_alert">Útmutatási riasztások</string>
     <string name="notification_channel_turn_left">Forduljon balra</string>

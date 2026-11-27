@@ -283,6 +283,9 @@
     <string name="nav_route_notice_unavailable">Não foi possível calcular uma rota.</string>
     <string name="nav_route_notice_blocked_road_recalculating">Estrada bloqueada adicionada. Recalculando rota.</string>
     <string name="nav_paused_notice">A navegação está pausada. Toque em Retomar navegação para continuar a orientação ao vivo.</string>
+    <string name="nav_paused_location_off">Em pausa · Localização desativada</string>
+    <string name="nav_paused_waiting_for_location">Em pausa · A aguardar localização</string>
+    <string name="nav_turn_on_location_to_resume">Ative a localização para retomar a navegação.</string>
     <string name="notification_channel_nav">Navegação</string>
     <string name="notification_channel_alert">Alertas de orientação</string>
     <string name="notification_channel_turn_left">Vire (à esquerda)</string>

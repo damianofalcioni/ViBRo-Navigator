@@ -283,6 +283,9 @@
     <string name="nav_route_notice_unavailable">Route konnte nicht berechnet werden.</string>
     <string name="nav_route_notice_blocked_road_recalculating">Gesperrte Straße hinzugefügt. Route wird neu berechnet.</string>
     <string name="nav_paused_notice">Navigation pausiert. Tippe auf Navigation fortsetzen, um die Zielführung fortzusetzen.</string>
+    <string name="nav_paused_location_off">Pausiert · Standort ist ausgeschaltet</string>
+    <string name="nav_paused_waiting_for_location">Pausiert · Warte auf Standort</string>
+    <string name="nav_turn_on_location_to_resume">Aktiviere den Standort, um die Navigation fortzusetzen.</string>
     <string name="notification_channel_nav">Navigation</string>
     <string name="notification_channel_alert">Navigationshinweise</string>
     <string name="notification_channel_turn_left">Abbiegen (links)</string>

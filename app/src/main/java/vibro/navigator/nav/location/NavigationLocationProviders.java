@@ -9,12 +9,21 @@ public final class NavigationLocationProviders {
     public static final String GPS_PROVIDER = "gps";
     public static final String NETWORK_PROVIDER = "network";
     public static final String PASSIVE_PROVIDER = "passive";
+    private static final String[] LIVE_PROVIDERS = {GPS_PROVIDER, NETWORK_PROVIDER, LiveLocationCoordinator.FUSED_PROVIDER};
 
     private NavigationLocationProviders() {
     }
 
     public static boolean isActive(@Nullable String providerSummary, @Nullable String provider) {
         return providerSummary == null || (provider != null && ("+" + providerSummary + "+").contains("+" + provider + "+"));
+    }
+
+    public static void clearInactiveCandidates(@NonNull String activeProviders, @NonNull LiveLocationCoordinator candidates) {
+        for (String provider : LIVE_PROVIDERS) {
+            if (!isActive(activeProviders, provider)) {
+                candidates.clearProvider(provider);
+            }
+        }
     }
 
     public static boolean hasAnyLocationPermission(boolean fineGranted, boolean coarseGranted) {

@@ -14,11 +14,6 @@ import vibro.navigator.nav.time.ElapsedRealtimeClock;
 
 final class NavigationServiceRouteRecalculator {
 
-    interface RuntimeProvider {
-        @NonNull
-        NavigationServiceRuntime runtime();
-    }
-
     interface SpeculativeRouteConfirmationSink {
         void onSpeculativeRouteConfirmed(
                 @Nullable NavigationRerouteNotice rerouteNotice,
@@ -29,7 +24,7 @@ final class NavigationServiceRouteRecalculator {
     @NonNull
     private final NavigationSession navigationSession;
     @NonNull
-    private final RuntimeProvider runtimeProvider;
+    private final NavigationServiceRuntime.Provider runtimeProvider;
     @NonNull
     private final Runnable stateEmitter;
     @NonNull
@@ -40,7 +35,7 @@ final class NavigationServiceRouteRecalculator {
 
     NavigationServiceRouteRecalculator(
             @NonNull NavigationSession navigationSession,
-            @NonNull RuntimeProvider runtimeProvider,
+            @NonNull NavigationServiceRuntime.Provider runtimeProvider,
             @NonNull Runnable stateEmitter
     ) {
         this.navigationSession = navigationSession;

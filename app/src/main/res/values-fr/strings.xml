@@ -283,6 +283,9 @@
     <string name="nav_route_notice_unavailable">Impossible de calculer un itinéraire.</string>
     <string name="nav_route_notice_blocked_road_recalculating">Route bloquée ajoutée. Recalcul de l\'itinéraire.</string>
     <string name="nav_paused_notice">La navigation est en pause. Appuyez sur Reprendre la navigation pour continuer la guidage en direct.</string>
+    <string name="nav_paused_location_off">En pause · Localisation désactivée</string>
+    <string name="nav_paused_waiting_for_location">En pause · En attente de la localisation</string>
+    <string name="nav_turn_on_location_to_resume">Activez la localisation pour reprendre la navigation.</string>
     <string name="notification_channel_nav">Navigation</string>
     <string name="notification_channel_alert">Alertes de guidage</string>
     <string name="notification_channel_turn_left">Tourner (gauche)</string>

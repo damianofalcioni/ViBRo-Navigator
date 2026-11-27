@@ -11,7 +11,6 @@ import androidx.car.app.CarContext;
 import androidx.car.app.CarToast;
 
 import vibro.navigator.R;
-import vibro.navigator.android.language.AndroidAppLanguage;
 import vibro.navigator.logging.AppLogger;
 import vibro.navigator.nav.compass.NavCompassState;
 import vibro.navigator.nav.model.NavState;
@@ -44,6 +43,7 @@ final class ViBRoCarNavigationController {
     private final NavigationService.Listener navListener = new NavigationService.Listener() {
         @Override
         public void onState(@NonNull NavState state) {
+            actions.onStateChanged(mapVisible, host.currentState(), state);
             host.updateCurrentState(state);
             showSimulationNoticeIfPending();
         }
@@ -81,7 +81,7 @@ final class ViBRoCarNavigationController {
     ViBRoCarNavigationController(@NonNull CarContext carContext, @NonNull Host host) {
         this.carContext = carContext;
         this.host = host;
-        actions = new ViBRoCarNavigationActions(host, () -> navBinder);
+        actions = new ViBRoCarNavigationActions(host, () -> navBinder, carContext);
     }
 
     boolean ensureIntegrationEnabled() {
@@ -204,8 +204,7 @@ final class ViBRoCarNavigationController {
 
     private void showSimulationNoticeIfPending() {
         if (mapVisible && navBinder != null && navBinder.consumeCarSimulationStartNotice()) {
-            String message = AndroidAppLanguage.getString(carContext, R.string.nav_simulation_started);
-            CarToast.makeText(carContext, message, CarToast.LENGTH_LONG).show();
+            actions.showToast(R.string.nav_simulation_started, CarToast.LENGTH_LONG);
         }
     }
 

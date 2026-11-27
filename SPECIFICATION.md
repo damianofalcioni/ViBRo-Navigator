@@ -772,6 +772,9 @@ The navigation UI must show the following in large text:
 - While paused, the navigation UI must clearly indicate that the session is paused and the button icon must switch to resume/play
 - The resume/play icon must use the same green play symbol as the main start navigation button
 - Pressing resume must continue the existing navigation session instead of starting a fresh route-planning flow
+- Turning off Android's Location setting during live navigation must pause the trip, retain its route and stop progress, and show “Paused · Location is off” with a one-time “Turn on Location to resume navigation.” toast. Pressing Resume while Location is off must show the same toast and keep the trip paused. Use the same status and action guard on the phone and Android Auto, with native car toasts on the visible car map.
+- When Android Location is restored after an automatic pause, acquire fixes while showing “Paused · Waiting for location.” Continue live guidance after a usable new fix passes the normal location pipeline. Reject fixes measured before acquisition restarted. A trip already paused manually stays paused until the user presses Resume.
+- If the existing location recovery check detects a stalled fix stream while Android Location is enabled, show “Waiting for location” and keep trying to acquire fixes without entering the paused state. Clear the waiting state after the next accepted fix. Intentional stationary sleep must not show a waiting state.
 - Portrait and landscape layouts must both expose the pause/resume action alongside the blocked-road and stop-navigation actions
 - In the bottom action row, the action order must be blocked-road, stop, then pause/resume from left to right, with matching spacing around the three circular buttons
 

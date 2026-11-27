@@ -21,6 +21,11 @@ import vibro.navigator.nav.model.NavState;
 import vibro.navigator.nav.routing.NavigationRouteRequestSnapshot;
 
 final class NavigationServiceRuntime {
+    interface Provider {
+        @NonNull
+        NavigationServiceRuntime runtime();
+    }
+
     @NonNull
     private final Context context;
     @NonNull

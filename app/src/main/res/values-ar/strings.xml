@@ -283,6 +283,9 @@
     <string name="nav_route_notice_unavailable">تعذر حساب الطريق.</string>
     <string name="nav_route_notice_blocked_road_recalculating">تم إضافة طريق محجوب. جاري إعادة حساب الطريق.</string>
     <string name="nav_paused_notice">تم إيقاف الملاحة مؤقتًا. اضغط على استئناف الملاحة لمتابعة التوجيه المباشر.</string>
+    <string name="nav_paused_location_off">متوقف مؤقتًا · الموقع معطّل</string>
+    <string name="nav_paused_waiting_for_location">متوقف مؤقتًا · في انتظار الموقع</string>
+    <string name="nav_turn_on_location_to_resume">فعّل الموقع لاستئناف التنقّل.</string>
     <string name="notification_channel_nav">الملاحة</string>
     <string name="notification_channel_alert">تنبيهات التوجيه</string>
     <string name="notification_channel_turn_left">انعطاف (يسار)</string>

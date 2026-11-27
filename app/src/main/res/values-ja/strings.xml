@@ -283,6 +283,9 @@
     <string name="nav_route_notice_unavailable">ルートを計算できませんでした。</string>
     <string name="nav_route_notice_blocked_road_recalculating">通行止めの道路が追加されました。ルートを再計算しています。</string>
     <string name="nav_paused_notice">ナビゲーションは一時停止中です。ライブ案内を続けるには「ナビゲーションを再開」をタップしてください。</string>
+    <string name="nav_paused_location_off">一時停止中 · 位置情報がオフです</string>
+    <string name="nav_paused_waiting_for_location">一時停止中 · 位置情報を取得しています</string>
+    <string name="nav_turn_on_location_to_resume">ナビゲーションを再開するには位置情報をオンにしてください。</string>
     <string name="notification_channel_nav">ナビゲーション</string>
     <string name="notification_channel_alert">案内アラート</string>
     <string name="notification_channel_turn_left">左折</string>

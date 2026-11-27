@@ -61,7 +61,7 @@ public final class NavigationServiceBinder extends Binder {
 
         void pauseNavigation();
 
-        void resumeNavigation();
+        boolean resumeNavigation();
 
         @Nullable
         String buildCurrentRouteGpx();
@@ -171,8 +171,9 @@ public final class NavigationServiceBinder extends Binder {
         host.pauseNavigation();
     }
 
-    public void resume() {
-        host.resumeNavigation();
+    /** Returns false when the user must turn on Android Location first. */
+    public boolean resume() {
+        return host.resumeNavigation();
     }
 
     public boolean isPaused() {

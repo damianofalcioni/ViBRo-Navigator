@@ -130,6 +130,18 @@ final class NavigationSessionLocationEvaluator {
     }
 
     @NonNull
+    NavigationLocationUpdateResult onRecoveryLocation(NavigationTextResources textResources,
+            NavigationRequest request, NavigationLocation location, long nowMs, long expectedUpdateIntervalMs,
+            Runnable onAccepted) {
+        var update = locationState.onRawLocationChanged(location, nowMs, false, expectedUpdateIntervalMs);
+        if (update.isDropped()) {
+            return NavigationLocationUpdateResult.dropped();
+        }
+        onAccepted.run();
+        return onLocationUpdate(textResources, request, update, nowMs, expectedUpdateIntervalMs);
+    }
+
+    @NonNull
     private NavigationLocationUpdateResult onLocationUpdate(NavigationTextResources textResources,
             NavigationRequest currentRequest, NavigationSessionLocationState.Update update,
             long nowMs, long expectedUpdateIntervalMs) {

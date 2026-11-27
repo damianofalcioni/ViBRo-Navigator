@@ -30,6 +30,10 @@ public final class NavigationServiceBinderHost implements NavigationServiceBinde
         void set(@Nullable NavCompassState compassState);
     }
 
+    public interface ResumeNavigation {
+        boolean run();
+    }
+
     private final Context context;
     private final NavigationStateBroadcaster stateBroadcaster;
     private final NavigationForegroundCoordinator foregroundCoordinator;
@@ -41,7 +45,7 @@ public final class NavigationServiceBinderHost implements NavigationServiceBinde
     private final BlockedRoadRouteRecalculator blockedRoadRouteRecalculator;
     private final Runnable stopNavigationAndService;
     private final Runnable pauseNavigation;
-    private final Runnable resumeNavigation;
+    private final ResumeNavigation resumeNavigation;
     private final ElapsedRealtimeClock elapsedRealtimeClock = AndroidElapsedRealtimeClock.INSTANCE;
 
     public NavigationServiceBinderHost(
@@ -56,7 +60,7 @@ public final class NavigationServiceBinderHost implements NavigationServiceBinde
             @NonNull BlockedRoadRouteRecalculator blockedRoadRouteRecalculator,
             @NonNull Runnable stopNavigationAndService,
             @NonNull Runnable pauseNavigation,
-            @NonNull Runnable resumeNavigation
+            @NonNull ResumeNavigation resumeNavigation
     ) {
         this.context = context;
         this.stateBroadcaster = stateBroadcaster;
@@ -171,8 +175,8 @@ public final class NavigationServiceBinderHost implements NavigationServiceBinde
     }
 
     @Override
-    public void resumeNavigation() {
-        resumeNavigation.run();
+    public boolean resumeNavigation() {
+        return resumeNavigation.run();
     }
 
     @Override

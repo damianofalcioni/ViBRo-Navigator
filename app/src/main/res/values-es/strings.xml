@@ -283,6 +283,9 @@
     <string name="nav_route_notice_unavailable">No se pudo calcular una ruta.</string>
     <string name="nav_route_notice_blocked_road_recalculating">Camino bloqueado agregado. Recalculando ruta.</string>
     <string name="nav_paused_notice">La navegación está en pausa. Toque Reanudar navegación para continuar con la guía en vivo.</string>
+    <string name="nav_paused_location_off">En pausa · Ubicación desactivada</string>
+    <string name="nav_paused_waiting_for_location">En pausa · Esperando la ubicación</string>
+    <string name="nav_turn_on_location_to_resume">Activa la ubicación para reanudar la navegación.</string>
     <string name="notification_channel_nav">Navegación</string>
     <string name="notification_channel_alert">Alertas de guía</string>
     <string name="notification_channel_turn_left">Gire (izquierda)</string>

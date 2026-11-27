@@ -302,6 +302,9 @@
     <string name="nav_route_notice_unavailable">Could not calculate a route.</string>
     <string name="nav_route_notice_blocked_road_recalculating">Blocked road added. Recalculating route.</string>
     <string name="nav_paused_notice">Navigation is paused. Tap Resume navigation to continue live guidance.</string>
+    <string name="nav_paused_location_off">Paused · Location is off</string>
+    <string name="nav_paused_waiting_for_location">Paused · Waiting for location</string>
+    <string name="nav_turn_on_location_to_resume">Turn on Location to resume navigation.</string>
 
     <string name="notification_channel_nav">Navigation</string>
     <string name="notification_channel_alert">Guidance alerts</string>

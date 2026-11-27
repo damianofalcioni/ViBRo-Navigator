@@ -283,6 +283,9 @@
     <string name="nav_route_notice_unavailable">Δεν ήταν δυνατός ο υπολογισμός της διαδρομής.</string>
     <string name="nav_route_notice_blocked_road_recalculating">Προστέθηκε αποκλεισμένο δρόμος. Επαναϋπολογισμός διαδρομής.</string>
     <string name="nav_paused_notice">Η πλοήγηση είναι σε παύση. Πατήστε Επαναφορά πλοήγησης για να συνεχίσετε την καθοδήγηση σε πραγματικό χρόνο.</string>
+    <string name="nav_paused_location_off">Σε παύση · Η τοποθεσία είναι απενεργοποιημένη</string>
+    <string name="nav_paused_waiting_for_location">Σε παύση · Αναμονή για τοποθεσία</string>
+    <string name="nav_turn_on_location_to_resume">Ενεργοποιήστε την τοποθεσία για να συνεχίσετε την πλοήγηση.</string>
     <string name="notification_channel_nav">Πλοήγηση</string>
     <string name="notification_channel_alert">Ειδοποιήσεις καθοδήγησης</string>
     <string name="notification_channel_turn_left">Στρίψτε (αριστερά)</string>

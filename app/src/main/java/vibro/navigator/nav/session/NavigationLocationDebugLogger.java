@@ -91,7 +91,7 @@ final class NavigationLocationDebugLogger {
         if (!AppLogger.isLoggingEnabled()) {
             return;
         }
-        AppLogger.i(TAG, "Reacquiring NavigationLocation after long accepted-fix gap raw="
+        AppLogger.i(TAG, "Reacquiring NavigationLocation after interruption raw="
                 + NavigationLocationFormatter.format(selected)
                 + " gapMs=" + gapMs);
     }

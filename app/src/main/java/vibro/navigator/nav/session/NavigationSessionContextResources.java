@@ -31,6 +31,18 @@ public final class NavigationSessionContextResources {
                 textResources(session, context), session.currentRequest, seed, nowMs, expectedUpdateIntervalMs);
     }
 
+    public static void prepareProviderRecovery(@NonNull NavigationSession session) {
+        session.components.locationState.prepareProviderRecovery();
+    }
+
+    @NonNull
+    public static NavigationLocationUpdateResult onRecoveryLocation(NavigationSession session, Context context,
+            NavigationLocation location, long nowMs, long expectedUpdateIntervalMs, Runnable onAccepted) {
+        session.components.routeState.setSingleInstructionMode(isSingleInstructionModeEnabled(context));
+        return session.components.locationEvaluator.onRecoveryLocation(textResources(session, context),
+                session.currentRequest, location, nowMs, expectedUpdateIntervalMs, onAccepted);
+    }
+
     @NonNull
     public static NavState buildState(
             @NonNull NavigationSession session,

@@ -283,6 +283,9 @@
     <string name="nav_route_notice_unavailable">No s\'ha pogut calcular una ruta.</string>
     <string name="nav_route_notice_blocked_road_recalculating">S\'ha afegit una carretera bloquejada. Recalculant ruta.</string>
     <string name="nav_paused_notice">La navegació està en pausa. Toqueu Reprendre navegació per continuar amb la guia en temps real.</string>
+    <string name="nav_paused_location_off">En pausa · Ubicació desactivada</string>
+    <string name="nav_paused_waiting_for_location">En pausa · S’està esperant la ubicació</string>
+    <string name="nav_turn_on_location_to_resume">Activa la ubicació per reprendre la navegació.</string>
     <string name="notification_channel_nav">Navegació</string>
     <string name="notification_channel_alert">Alertes de guia</string>
     <string name="notification_channel_turn_left">Gira (esquerra)</string>

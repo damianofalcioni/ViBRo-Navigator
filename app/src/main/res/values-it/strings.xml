@@ -284,6 +284,9 @@
     <string name="nav_route_notice_unavailable">Impossibile calcolare un percorso.</string>
     <string name="nav_route_notice_blocked_road_recalculating">Strada bloccata aggiunta. Ricalcolo del percorso.</string>
     <string name="nav_paused_notice">Navigazione in pausa. Tocca Riprendi navigazione per continuare la guida.</string>
+    <string name="nav_paused_location_off">In pausa · Posizione disattivata</string>
+    <string name="nav_paused_waiting_for_location">In pausa · In attesa della posizione</string>
+    <string name="nav_turn_on_location_to_resume">Attiva la posizione per riprendere la navigazione.</string>
     <string name="notification_channel_nav">Navigazione</string>
     <string name="notification_channel_alert">Avvisi di navigazione</string>
     <string name="notification_channel_turn_left">Svolta (sinistra)</string>

@@ -283,6 +283,9 @@
     <string name="nav_route_notice_unavailable">Kunne ikke beregne en rute.</string>
     <string name="nav_route_notice_blocked_road_recalculating">Blokeret vej tilføjet. Beregner ny rute.</string>
     <string name="nav_paused_notice">Navigation er sat på pause. Tryk på Genoptag navigation for at fortsætte live-vejledning.</string>
+    <string name="nav_paused_location_off">Sat på pause · Placering er slået fra</string>
+    <string name="nav_paused_waiting_for_location">Sat på pause · Venter på placering</string>
+    <string name="nav_turn_on_location_to_resume">Slå placering til for at genoptage navigationen.</string>
     <string name="notification_channel_nav">Navigation</string>
     <string name="notification_channel_alert">Vejledningsvarsler</string>
     <string name="notification_channel_turn_left">Drej (venstre)</string>

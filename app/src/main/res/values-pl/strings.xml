@@ -283,6 +283,9 @@
     <string name="nav_route_notice_unavailable">Nie można obliczyć trasy.</string>
     <string name="nav_route_notice_blocked_road_recalculating">Dodano zablokowaną drogę. Ponowne obliczanie trasy.</string>
     <string name="nav_paused_notice">Nawigacja jest wstrzymana. Dotknij Wznów nawigację, aby kontynuować wskazówki na żywo.</string>
+    <string name="nav_paused_location_off">Wstrzymano · Lokalizacja jest wyłączona</string>
+    <string name="nav_paused_waiting_for_location">Wstrzymano · Oczekiwanie na lokalizację</string>
+    <string name="nav_turn_on_location_to_resume">Włącz lokalizację, aby wznowić nawigację.</string>
     <string name="notification_channel_nav">Nawigacja</string>
     <string name="notification_channel_alert">Powiadomienia o wskazówkach</string>
     <string name="notification_channel_turn_left">Skręć w lewo</string>

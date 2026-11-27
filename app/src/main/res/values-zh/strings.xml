@@ -283,6 +283,9 @@
     <string name="nav_route_notice_unavailable">无法计算路线。</string>
     <string name="nav_route_notice_blocked_road_recalculating">已添加封闭道路。正在重新计算路线。</string>
     <string name="nav_paused_notice">导航已暂停。点击‘继续导航’以继续实时指导。</string>
+    <string name="nav_paused_location_off">已暂停 · 位置信息已关闭</string>
+    <string name="nav_paused_waiting_for_location">已暂停 · 正在等待位置信息</string>
+    <string name="nav_turn_on_location_to_resume">请开启位置信息以恢复导航。</string>
     <string name="notification_channel_nav">导航</string>
     <string name="notification_channel_alert">导航提醒</string>
     <string name="notification_channel_turn_left">左转</string>

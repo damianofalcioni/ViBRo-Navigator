@@ -14,7 +14,6 @@ import vibro.navigator.nav.location.NavigationLocationController;
 import vibro.navigator.nav.session.NavigationSession;
 import vibro.navigator.nav.session.NavigationSessionResourceAdapter;
 import vibro.navigator.nav.policy.NavigationLifecyclePolicy;
-import vibro.navigator.nav.model.NavigationRequest;
 import vibro.navigator.nav.model.NavState;
 import android.content.Intent;
 import android.os.IBinder;
@@ -74,6 +73,8 @@ public class NavigationService extends AndroidLocalizedService {
             );
     @Nullable
     private NavigationServiceRuntime runtime;
+    private final NavigationServicePause pause = new NavigationServicePause(
+            this, navigationSession, this::runtime, uiVisibility, this::promoteToForeground, this::emitState);
     private final NavigationServiceLocationHandler locationHandler = new NavigationServiceLocationHandler(
             this,
             navigationSession,
@@ -86,7 +87,8 @@ public class NavigationService extends AndroidLocalizedService {
                 }
             },
             this::emitState,
-            AndroidElapsedRealtimeClock.INSTANCE
+            AndroidElapsedRealtimeClock.INSTANCE,
+            pause.locationPause()
     );
     private final NavigationForegroundCoordinator foregroundCoordinator =
             new NavigationForegroundCoordinator(
@@ -118,8 +120,8 @@ public class NavigationService extends AndroidLocalizedService {
                 stopNavigation();
                 stopSelf();
             },
-            this::pauseNavigation,
-            this::resumeNavigation
+            pause::pauseManually,
+            pause::resumeManually
     ), locationHandler.simulation(), this::startNavigation);
     private final NavigationServiceCommandHandler commandHandler = new NavigationServiceCommandHandler(
             this::readNavRequest,
@@ -143,6 +145,7 @@ public class NavigationService extends AndroidLocalizedService {
                 routeRecalculator
         );
         setGnssStatusDisplayActive(uiVisibility.canDispatchStateToUi());
+        pause.startMonitoring();
         AppLogger.i(TAG, "Service created");
     }
 
@@ -171,11 +174,11 @@ public class NavigationService extends AndroidLocalizedService {
 
     private void readNavRequest(@NonNull Intent intent) {
         runtime().stopManeuverSpeech();
-        NavigationRequest request = AndroidNavigationRequestIntentContract.fromIntent(intent);
-        navigationSession.loadRequest(request);
+        navigationSession.loadRequest(AndroidNavigationRequestIntentContract.fromIntent(intent));
     }
 
     private void startNavigation() {
+        pause.reset();
         locationHandler.simulation().prepare();
         runtime().resetTrackingState();
         runtime().resetStreetOverlay();
@@ -194,48 +197,20 @@ public class NavigationService extends AndroidLocalizedService {
 
         locationHandler.simulation().onNavigationStarted();
         AppExitDiagnostics.navigationStarted(this);
+        pause.onSessionStarted(locationHandler.simulation().ignorePhysicalProviders());
+        if (navigationSession.isPaused()) {
+            return;
+        }
 
         setGnssStatusDisplayActive(uiVisibility.canDispatchStateToUi());
         runtime().requestLocationUpdates(STARTUP_LOCATION_UPDATE_INTERVAL_MS);
         runtime().locationRecovery.start();
-        requestCurrentLocationSeedsForActiveNavigation();
+        runtime().requestCurrentLocationSeeds();
         runtime().startOrientation();
         emitState();
-        NavigationRequest request = navigationSession.currentNavigationRequest();
-        AppLogger.i(TAG, "Navigation started " + request.describe() + " blockedReset=true");
+        AppLogger.i(TAG, "Navigation started " + navigationSession.currentNavigationRequest().describe()
+                + " blockedReset=true");
         locationHandler.seedStartupLocation(nowElapsedMs);
-    }
-
-    private void pauseNavigation() {
-        if (!navigationSession.pause()) {
-            return;
-        }
-        runtime().stopTrackingAndOrientation();
-        promoteToForeground();
-        emitState();
-        AppLogger.i(TAG, "Navigation paused");
-    }
-
-    private void resumeNavigation() {
-        if (!navigationSession.resume()) {
-            return;
-        }
-        setGnssStatusDisplayActive(uiVisibility.canDispatchStateToUi());
-        runtime().requestLocationUpdates(
-                runtime().lastRequestedLocationMinTimeMsOrDefault(DEFAULT_LOCATION_UPDATE_INTERVAL_MS)
-        );
-        runtime().locationRecovery.start();
-        requestCurrentLocationSeedsForActiveNavigation();
-        runtime().startOrientation();
-        promoteToForeground();
-        emitState();
-        AppLogger.i(TAG, "Navigation resumed");
-    }
-
-    private void requestCurrentLocationSeedsForActiveNavigation() {
-        if (hasRunningNavigationSession()) {
-            runtime().requestCurrentLocationSeeds();
-        }
     }
 
     private boolean hasRunningNavigationSession() {
@@ -246,6 +221,7 @@ public class NavigationService extends AndroidLocalizedService {
         AppExitDiagnostics.navigationStoppedAsync(this, navigationSession.isStarted());
         AppLogger.i(TAG, "Stopping navigation listeners=" + stateBroadcaster.size()
                 + " routeLoaded=" + navigationSession.hasActiveRoute());
+        pause.reset();
         commandHandler.clearInitialRoute();
         locationHandler.simulation().stop();
         navigationSession.stop();
@@ -261,11 +237,13 @@ public class NavigationService extends AndroidLocalizedService {
 
     private int recoverStalledLocation() {
         AppLogger.i(TAG, "onStartCommand action=" + ACTION_RECOVER_LOCATION);
-        if (!navigationSession.isStarted() || navigationSession.isPaused()) {
+        if (!navigationSession.isStarted()) {
             stopSelf();
             return START_NOT_STICKY;
         }
-        runtime().locationRecovery.recoverIfStalled();
+        if (runtime().locationRecovery.recoverIfStalled()) {
+            emitState();
+        }
         return START_STICKY;
     }
 
@@ -310,6 +288,7 @@ public class NavigationService extends AndroidLocalizedService {
                 runtime().displayHeadingAccuracyDegrees(),
                 orientationCue
         );
+        s = pause.applyLocationStatus(s, runtime().locationRecovery.isWaitingForFix());
         s = runtime().attachStreetOverlay(s);
         stateBroadcaster.dispatchStructural(s, orientationCue);
     }
@@ -325,6 +304,7 @@ public class NavigationService extends AndroidLocalizedService {
 
     @Override
     public void onDestroy() {
+        pause.stopMonitoring();
         AppLogger.i(TAG, "Service destroyed");
         stopNavigation();
         if (runtime != null) {

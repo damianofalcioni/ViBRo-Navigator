@@ -5,12 +5,21 @@ final class NavigationLocationReacquisitionTracker {
     private static final long EXPECTED_UPDATE_INTERVAL_GRACE_MS = 10_000L;
 
     private long lastAcceptedUpdateMs;
+    private boolean previousFixInvalidated;
 
     void reset() {
         lastAcceptedUpdateMs = 0L;
+        previousFixInvalidated = false;
+    }
+
+    void invalidatePreviousFix() {
+        previousFixInvalidated = true;
     }
 
     boolean isReacquiring(long nowMs, long expectedUpdateIntervalMs) {
+        if (previousFixInvalidated) {
+            return true;
+        }
         if (lastAcceptedUpdateMs <= 0L) {
             return false;
         }
@@ -25,5 +34,6 @@ final class NavigationLocationReacquisitionTracker {
 
     void recordAccepted(long nowMs) {
         lastAcceptedUpdateMs = nowMs;
+        previousFixInvalidated = false;
     }
 }

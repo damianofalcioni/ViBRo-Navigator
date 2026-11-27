@@ -9,6 +9,7 @@ import vibro.navigator.nav.format.NavigationTextResources;
 import vibro.navigator.nav.location.NavigationGpsTelemetryFormatter;
 import vibro.navigator.nav.location.NavigationLocation;
 import vibro.navigator.nav.model.NavGpsStatus;
+import vibro.navigator.nav.model.NavGuidanceStatus;
 import vibro.navigator.nav.model.NavGpsTelemetry;
 import vibro.navigator.nav.model.NavPauseStatus;
 import vibro.navigator.nav.model.NavState;
@@ -147,6 +148,22 @@ public final class NavStateResourceComposer {
                 new NavPauseStatus(paused),
                 base.tripStatus
         );
+    }
+
+    @NonNull
+    public static NavState withLocationStatus(@NonNull NavigationTextResources resources, @NonNull NavState base,
+            @NonNull NavPauseStatus.LocationAvailability availability) {
+        if (availability == NavPauseStatus.LocationAvailability.AVAILABLE) {
+            return base;
+        }
+        boolean disabled = availability == NavPauseStatus.LocationAvailability.DISABLED;
+        boolean paused = base.pauseStatus.paused;
+        String title = resources.getString(disabled ? R.string.nav_paused_location_off
+                : paused ? R.string.nav_paused_waiting_for_location : R.string.nav_waiting_for_location_title);
+        String detail = disabled ? resources.getString(R.string.nav_turn_on_location_to_resume) : "";
+        var route = base.routeStatus.withGuidance(new NavGuidanceStatus(title, "")).withProgress(
+                new NavProgressStatus("", "", detail));
+        return new NavState(route, base.gpsStatus, new NavPauseStatus(paused, availability), base.tripStatus);
     }
 
     @NonNull

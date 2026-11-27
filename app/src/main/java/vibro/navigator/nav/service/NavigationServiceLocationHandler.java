@@ -46,8 +46,9 @@ public final class NavigationServiceLocationHandler implements NavigationLocatio
     @Nullable
     private NavigationServiceLocationControllers controllers;
     private final NavigationServiceSimulation simulation;
+    private final NavigationServiceLocationPause locationPause;
 
-    public NavigationServiceLocationHandler(
+    NavigationServiceLocationHandler(
             @NonNull Context context,
             @NonNull NavigationSession navigationSession,
             @NonNull NavigationServiceTurnEvents turnEvents,
@@ -55,10 +56,12 @@ public final class NavigationServiceLocationHandler implements NavigationLocatio
             @NonNull CurrentLocationSeedPolicy currentLocationSeedPolicy,
             @NonNull AcceptedLocationSink acceptedLocationSink,
             @NonNull Runnable stateEmitter,
-            @NonNull ElapsedRealtimeClock elapsedRealtimeClock
+            @NonNull ElapsedRealtimeClock elapsedRealtimeClock,
+            @NonNull NavigationServiceLocationPause locationPause
     ) {
         this.context = context;
         this.elapsedRealtimeClock = elapsedRealtimeClock;
+        this.locationPause = locationPause;
         this.navigationSession = navigationSession;
         this.turnEvents = turnEvents;
         routing = new NavigationServiceLocationRouting(context, routeRecalculator);
@@ -115,11 +118,15 @@ public final class NavigationServiceLocationHandler implements NavigationLocatio
     }
 
     private void handleLocation(@NonNull NavigationLocation location, boolean startupSeed) {
+        long nowMs = elapsedRealtimeClock.elapsedRealtimeMs();
+        if (navigationSession.isPaused() && (startupSeed || !locationPause.canUseRecoveryFix(location, nowMs))) {
+            return;
+        }
         NavigationEvaluationTrace.run(location.getProvider(), location.getElapsedRealtimeOrTimeMs(),
-                () -> evaluateLocation(location, startupSeed));
+                () -> evaluateLocation(location, startupSeed, nowMs));
     }
 
-    private void evaluateLocation(@NonNull NavigationLocation location, boolean startupSeed) {
+    private void evaluateLocation(@NonNull NavigationLocation location, boolean startupSeed, long nowMs) {
         AppLogger.d(TAG, "Location evaluation received elapsedRealtimeMs=" + elapsedRealtimeClock.elapsedRealtimeMs()
                 + " uptimeMs=" + elapsedRealtimeClock.uptimeMs());
         NavigationServiceLocationControllers controllers = this.controllers;
@@ -130,25 +137,12 @@ public final class NavigationServiceLocationHandler implements NavigationLocatio
             AppLogger.d(TAG, "Ignoring late location update during stationary sleep");
             return;
         }
-        if (navigationSession.isPaused()) {
-            AppLogger.d(TAG, "Ignoring location update while navigation is paused");
-            return;
-        }
         long expectedUpdateIntervalMs = controllers.locationController
                 .getLastRequestedLocationMinTimeMsOrDefault(DEFAULT_LOCATION_UPDATE_INTERVAL_MS);
-        long nowMs = elapsedRealtimeClock.elapsedRealtimeMs();
         controllers.locationController.acquisition().recordRawLocation(location);
         navigationSession.setActiveLocationProviders(controllers.locationController.activeProviderSummary());
         batteryLogger.record(nowMs, controllers.locationController.activeProviderSummary(), expectedUpdateIntervalMs);
-        NavigationLocationUpdateResult result =
-                startupSeed ? NavigationSessionContextResources.onStartupLocationSeed(
-                        navigationSession, context, location, nowMs, expectedUpdateIntervalMs)
-                : navigationSession.onRawLocationChanged(
-                        context,
-                        location,
-                        nowMs,
-                        expectedUpdateIntervalMs
-                );
+        NavigationLocationUpdateResult result = evaluateSession(location, startupSeed, nowMs, expectedUpdateIntervalMs);
         if (result.isDropped()) {
             return;
         }
@@ -167,6 +161,17 @@ public final class NavigationServiceLocationHandler implements NavigationLocatio
         stateEmitter.run();
     }
 
+    private NavigationLocationUpdateResult evaluateSession(NavigationLocation location, boolean startupSeed,
+            long nowMs, long intervalMs) {
+        if (navigationSession.isPaused()) {
+            return NavigationSessionContextResources.onRecoveryLocation(
+                    navigationSession, context, location, nowMs, intervalMs, locationPause::onRecoveryFixAccepted);
+        }
+        return startupSeed ? NavigationSessionContextResources.onStartupLocationSeed(
+                navigationSession, context, location, nowMs, intervalMs)
+                : navigationSession.onRawLocationChanged(context, location, nowMs, intervalMs);
+    }
+
     @Override
     public void onProviderEnabled(@NonNull String provider) {
         if (simulation.ignorePhysicalProviders()) { return; }
@@ -175,8 +180,11 @@ public final class NavigationServiceLocationHandler implements NavigationLocatio
             return;
         }
         NavigationLocationController controller = controllers.locationController;
+        if (locationPause.isAcquiring()) {
+            controller.requestFastLocationUpdates();
+            return;
+        }
         if (navigationSession.isPaused()) {
-            AppLogger.d(TAG, "Ignoring provider enabled while navigation is paused provider=" + provider);
             return;
         }
         AppLogger.i(TAG, "Location provider enabled provider=" + provider);
@@ -197,8 +205,7 @@ public final class NavigationServiceLocationHandler implements NavigationLocatio
             return;
         }
         NavigationLocationController controller = controllers.locationController;
-        if (navigationSession.isPaused()) {
-            AppLogger.d(TAG, "Ignoring provider disabled while navigation is paused provider=" + provider);
+        if (navigationSession.isPaused() && !locationPause.isAcquiring()) {
             return;
         }
         AppLogger.w(TAG, "Location provider disabled provider=" + provider);
