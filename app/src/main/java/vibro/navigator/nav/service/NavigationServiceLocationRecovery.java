@@ -211,6 +211,8 @@ final class NavigationServiceLocationRecovery {
     }
 
     private long expectedIntervalMs() {
-        return locationController.getLastRequestedLocationMinTimeMsOrDefault(DEFAULT_UPDATE_INTERVAL_MS);
+        return locationController.acquisition().expectedUpdateIntervalMs(
+                locationController.getLastRequestedLocationMinTimeMsOrDefault(DEFAULT_UPDATE_INTERVAL_MS),
+                locationController.activeProviderSummary());
     }
 }

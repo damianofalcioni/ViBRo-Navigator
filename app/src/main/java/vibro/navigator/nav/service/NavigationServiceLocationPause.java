@@ -2,7 +2,6 @@ package vibro.navigator.nav.service;
 
 import vibro.navigator.nav.location.NavigationLocation;
 import vibro.navigator.nav.model.NavPauseStatus.LocationAvailability;
-import vibro.navigator.nav.startup.NavigationStartupLocationSelector;
 
 final class NavigationServiceLocationPause {
     enum Action { SUSPEND, ACQUIRE, RESUME, REFRESH }
@@ -53,11 +52,9 @@ final class NavigationServiceLocationPause {
         return acquisitionStartedAt >= 0L;
     }
 
-    boolean canUseRecoveryFix(NavigationLocation location, long nowMs) {
+    boolean isPostEnableFix(NavigationLocation location, long nowMs) {
         long measuredAt = location.getElapsedRealtimeMs();
-        return isAcquiring() && measuredAt >= acquisitionStartedAt && measuredAt <= nowMs
-                && location.hasAccuracy() && location.getAccuracy() >= 0f
-                && NavigationStartupLocationSelector.isUsable(location, nowMs);
+        return isAcquiring() && measuredAt >= acquisitionStartedAt && measuredAt <= nowMs;
     }
 
     void onRecoveryFixAccepted() {

@@ -6,7 +6,18 @@ The Android master switch is observed in `AndroidLocationModeMonitor` across the
 
 The user asked to shut down the emulator and use automated tests only. The emulator was stopped, ADB showed no connected devices, and the live toggle smoke test was not completed. No device testing remains authorized.
 
-## Verification
+## Regression fixes
+
+The user asked to fix all six review findings. Recovery now uses a post-enable timestamp gate and the normal live fix pipeline, which already assesses freshness and validity. Arrival keeps the completed trip outside automatic pause. The Android provider adapter exposes a ten-minute coarse-only cadence floor for stall detection. The waiting status retains route diagnostics and next-stop distances without live ETAs on the phone and in the car. Location-off and waiting snapshots clear live speed and retain historical fix details. Focused tests cover the changed service and presentation paths.
+
+The final tree passed PMD, lint and unsigned release assembly for both flavors. The full debug JVM suites passed with no failures or skips (2,328 F-Droid tests and 2,468 Google Play tests). No Gradle commands are running. The Gradle deprecation notice remains.
+
+```powershell
+.\gradlew.bat complexityCheck --offline --max-workers 3
+.\gradlew.bat lintFdroidDebug lintGplayDebug assembleFdroidRelease assembleGplayRelease testFdroidDebugUnitTest testGplayDebugUnitTest --continue --offline --max-workers 3
+```
+
+## Verification before regression fixes
 
 - Both full debug JVM suites passed before the final behavior-preserving PMD refactor. F-Droid ran 2,323 tests and Google Play ran 2,462, with zero failures. The combined run reported only the PMD findings that prompted the final refactor.
 - The final tree passed PMD, lint for both debug flavors, and focused JVM tests. F-Droid ran 39 focused tests and Google Play ran 117, with zero failures. The Gradle plugin still emits its `Configuration.setVisible` deprecation.

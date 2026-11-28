@@ -101,6 +101,13 @@ public final class NavGpsTelemetry {
     }
 
     @NonNull
+    public NavGpsTelemetry withoutSpeed(@NonNull String compactLine, @NonNull String unavailableSpeed) {
+        return new NavGpsTelemetry(Float.NaN, compactLine, unavailableSpeed, elevationText, accuracyText,
+                bearingText, bearingAccuracyText, fixedSatelliteCountText, acquiredFixCountText,
+                obtainedTimeText, fixElapsedRealtimeMs);
+    }
+
+    @NonNull
     public NavGpsTelemetry withObtainedTimeText(@NonNull String obtainedTimeText) {
         return new NavGpsTelemetry(
                 speedMps,

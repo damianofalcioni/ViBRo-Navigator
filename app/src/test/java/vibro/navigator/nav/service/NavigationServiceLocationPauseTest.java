@@ -24,16 +24,15 @@ public class NavigationServiceLocationPauseTest {
         assertEquals(LocationAvailability.DISABLED, pause.availability(false));
         pause.onModeChanged(true, true, 2_000);
         assertEquals(LocationAvailability.WAITING, pause.availability(false));
-        assertFalse(pause.canUseRecoveryFix(fix(1_999, 5), 2_500));
-        assertFalse(pause.canUseRecoveryFix(fix(2_500, 60), 2_500));
-        assertFalse(pause.canUseRecoveryFix(fix(2_501, 5), 2_500));
-        assertTrue(pause.canUseRecoveryFix(fix(2_500, 5), 2_500));
+        assertFalse(pause.isPostEnableFix(fix(1_999), 2_500));
+        assertFalse(pause.isPostEnableFix(fix(2_501), 2_500));
+        assertTrue(pause.isPostEnableFix(fix(2_500), 2_500));
 
         pause.onModeChanged(false, true, 3_000);
-        assertFalse(pause.canUseRecoveryFix(fix(3_500, 5), 3_500));
+        assertFalse(pause.isPostEnableFix(fix(3_500), 3_500));
         pause.onModeChanged(true, true, 4_000);
-        assertFalse(pause.canUseRecoveryFix(fix(3_999, 5), 4_500));
-        assertTrue(pause.canUseRecoveryFix(fix(4_500, 5), 4_500));
+        assertFalse(pause.isPostEnableFix(fix(3_999), 4_500));
+        assertTrue(pause.isPostEnableFix(fix(4_500), 4_500));
         pause.onRecoveryFixAccepted();
 
         assertEquals(LocationAvailability.AVAILABLE, pause.availability(false));
@@ -47,15 +46,14 @@ public class NavigationServiceLocationPauseTest {
         pause.onModeChanged(true, true, 2_000);
         assertTrue(pause.isEnabled());
         assertFalse(pause.isAcquiring());
-        assertFalse(pause.canUseRecoveryFix(fix(2_500, 5), 2_500));
+        assertFalse(pause.isPostEnableFix(fix(2_500), 2_500));
         assertEquals(LocationAvailability.WAITING, pause.availability(true));
         assertEquals(List.of(Action.REFRESH, Action.REFRESH), actions);
     }
 
-    private static NavigationLocation fix(long timestampMs, float accuracy) {
+    private static NavigationLocation fix(long timestampMs) {
         NavigationLocation fix = new NavigationLocation("gps");
         fix.setTime(timestampMs, timestampMs);
-        fix.setAccuracy(accuracy);
         return fix;
     }
 }

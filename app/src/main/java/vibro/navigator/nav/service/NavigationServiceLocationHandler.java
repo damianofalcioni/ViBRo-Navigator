@@ -119,7 +119,7 @@ public final class NavigationServiceLocationHandler implements NavigationLocatio
 
     private void handleLocation(@NonNull NavigationLocation location, boolean startupSeed) {
         long nowMs = elapsedRealtimeClock.elapsedRealtimeMs();
-        if (navigationSession.isPaused() && (startupSeed || !locationPause.canUseRecoveryFix(location, nowMs))) {
+        if (navigationSession.isPaused() && (startupSeed || !locationPause.isPostEnableFix(location, nowMs))) {
             return;
         }
         NavigationEvaluationTrace.run(location.getProvider(), location.getElapsedRealtimeOrTimeMs(),

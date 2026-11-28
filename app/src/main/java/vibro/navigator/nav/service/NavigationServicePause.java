@@ -88,13 +88,13 @@ final class NavigationServicePause {
     }
 
     NavState applyLocationStatus(NavState state, boolean streamStalled) {
-        var estimate = state.routeStatus.progress.travelEstimate;
-        boolean waiting = streamStalled && (estimate == null || !estimate.destinationReached);
-        return NavStateResourceComposer.withLocationStatus(textResources, state, locationPause.availability(waiting));
+        return NavigationSessionContextResources.isDestinationReached(session) ? state
+                : NavStateResourceComposer.withLocationStatus(textResources, state,
+                        locationPause.availability(streamStalled));
     }
 
     private void syncLocationMode() {
-        if (session.isStarted() && !simulated) {
+        if (session.isStarted() && !simulated && !NavigationSessionContextResources.isDestinationReached(session)) {
             locationPause.onModeChanged(locationMode.isEnabled(), session.isPaused(),
                     runtimeProvider.runtime().elapsedRealtimeMs());
         }

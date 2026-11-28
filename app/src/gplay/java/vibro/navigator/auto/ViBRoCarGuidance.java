@@ -19,6 +19,7 @@ import vibro.navigator.nav.format.NavigationTextFormatter;
 import vibro.navigator.nav.format.NavigationTextResources;
 import vibro.navigator.nav.model.NavGuidanceStatus;
 import vibro.navigator.nav.model.NavManeuver;
+import vibro.navigator.nav.model.NavPauseStatus.LocationAvailability;
 import vibro.navigator.nav.model.NavProgressStatus;
 import vibro.navigator.nav.model.NavState;
 import vibro.navigator.nav.model.NavTravelEstimate;
@@ -34,6 +35,10 @@ final class ViBRoCarGuidance {
             long observationTimeMs, ViBRoCarManeuvers.Icons icons) {
         NavGuidanceStatus guidance = state.routeStatus.guidance;
         NavProgressStatus progress = state.routeStatus.progress;
+        if (state.pauseStatus.locationAvailability != LocationAvailability.AVAILABLE) {
+            builder.setNavigationInfo(messageInfo(guidance, progress.displayStatusBlock(), false));
+            return;
+        }
         if (state.pauseStatus.paused || hasArrived(progress.travelEstimate)) {
             builder.setNavigationInfo(messageInfo(guidance, progress.detailBlock, false));
             return;

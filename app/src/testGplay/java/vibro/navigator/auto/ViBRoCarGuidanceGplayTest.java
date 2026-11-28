@@ -26,15 +26,18 @@ import java.util.Arrays;
 import java.util.List;
 
 import vibro.navigator.R;
+import vibro.navigator.nav.format.AndroidNavigationTextResources;
 import vibro.navigator.nav.format.NavigationTextFormatter;
 import vibro.navigator.nav.model.NavGuidanceStatus;
 import vibro.navigator.nav.model.NavManeuver;
+import vibro.navigator.nav.model.NavPauseStatus.LocationAvailability;
 import vibro.navigator.nav.model.NavProgressStatus;
 import vibro.navigator.nav.model.NavRouteStatus;
 import vibro.navigator.nav.model.NavState;
 import vibro.navigator.nav.model.NavStopEstimate;
 import vibro.navigator.nav.model.NavTravelEstimate;
 import vibro.navigator.nav.presentation.NavStateComposer;
+import vibro.navigator.nav.presentation.NavStateResourceComposer;
 import vibro.navigator.nav.route.RouteStartApproach;
 import vibro.navigator.nav.route.VoiceHint;
 import vibro.navigator.settings.AppSettings;
@@ -99,6 +102,27 @@ public class ViBRoCarGuidanceGplayTest {
 
         assertNull(car.getDestinationTravelEstimate());
         assertTrue(routing(car).getCurrentStep().getCue().toString().contains("500 m"));
+    }
+
+    @Test
+    public void waitingForLocationShowsStopProgressAndRoutingNoticesWithoutAnEta() {
+        var resources = new AndroidNavigationTextResources(context);
+        String stop = resources.getString(R.string.format_stop_label, 2);
+        NavState active = withProgress(new NavTravelEstimate(500, 60, 1_700_000_000_000L, false),
+                new NavStopEstimate(stop, 200, 20.0));
+        NavState waiting = NavStateResourceComposer.withLocationStatus(resources, active, LocationAvailability.WAITING);
+        NavigationTemplate car = template(waiting);
+
+        assertNull(car.getDestinationTravelEstimate());
+        MessageInfo message = (MessageInfo) car.getNavigationInfo();
+        assertTrue(message.getText().toString().contains(stop));
+        assertTrue(message.getText().toString().contains("200 m"));
+
+        String warning = "No detour found. Keeping current route.";
+        NavState failed = NavStateResourceComposer.withLocationStatus(resources,
+                NavStateComposer.withNotice(active, warning), LocationAvailability.WAITING);
+        MessageInfo failure = (MessageInfo) template(failed).getNavigationInfo();
+        assertEquals(warning, failure.getText().toString());
     }
 
     @Test

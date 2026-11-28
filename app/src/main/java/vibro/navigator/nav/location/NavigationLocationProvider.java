@@ -12,6 +12,11 @@ public interface NavigationLocationProvider {
 
     boolean hasCoarseLocationPermission();
 
+    /** Lower bound for the platform's delivery cadence with the current permissions. */
+    default long minimumExpectedUpdateIntervalMs() {
+        return 0L;
+    }
+
     @NonNull
     List<String> enabledPermittedProviders(boolean fineGranted, boolean coarseGranted);
 

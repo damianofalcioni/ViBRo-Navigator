@@ -27,6 +27,8 @@ import java.util.concurrent.Executor;
 public final class AndroidLocationProviderAccess implements NavigationLocationProvider {
 
     private static final String TAG = "NavLocation";
+    // Android's LocationProviderManager limits coarse-only requests to this cadence.
+    private static final long MIN_COARSE_ONLY_UPDATE_INTERVAL_MS = 10 * 60_000L;
 
     private final Context context;
     @Nullable
@@ -61,6 +63,12 @@ public final class AndroidLocationProviderAccess implements NavigationLocationPr
     @Override
     public boolean hasCoarseLocationPermission() {
         return AndroidLocationPermissions.hasCoarseLocationPermission(context);
+    }
+
+    @Override
+    public long minimumExpectedUpdateIntervalMs() {
+        return !hasFineLocationPermission() && hasCoarseLocationPermission()
+                ? MIN_COARSE_ONLY_UPDATE_INTERVAL_MS : 0L;
     }
 
     @Override

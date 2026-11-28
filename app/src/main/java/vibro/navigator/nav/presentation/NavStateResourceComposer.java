@@ -5,6 +5,7 @@ import androidx.annotation.Nullable;
 
 import vibro.navigator.R;
 import vibro.navigator.nav.compass.NavCompassGpsStatusLineFactory;
+import vibro.navigator.nav.format.NavigationMeasurementFormatter;
 import vibro.navigator.nav.format.NavigationTextResources;
 import vibro.navigator.nav.location.NavigationGpsTelemetryFormatter;
 import vibro.navigator.nav.location.NavigationLocation;
@@ -160,10 +161,30 @@ public final class NavStateResourceComposer {
         boolean paused = base.pauseStatus.paused;
         String title = resources.getString(disabled ? R.string.nav_paused_location_off
                 : paused ? R.string.nav_paused_waiting_for_location : R.string.nav_waiting_for_location_title);
-        String detail = disabled ? resources.getString(R.string.nav_turn_on_location_to_resume) : "";
-        var route = base.routeStatus.withGuidance(new NavGuidanceStatus(title, "")).withProgress(
-                new NavProgressStatus("", "", detail));
-        return new NavState(route, base.gpsStatus, new NavPauseStatus(paused, availability), base.tripStatus);
+        var route = base.routeStatus.withGuidance(new NavGuidanceStatus(title, ""))
+                .withProgress(locationStatusProgress(resources, base.routeStatus.progress, paused, disabled));
+        var telemetry = NavigationGpsTelemetryFormatter.withoutLiveSpeed(resources, base.gpsStatus.telemetry);
+        var gps = new NavGpsStatus(telemetry.compactLine, base.gpsStatus.nextEvaluationDeadlineElapsedMs, telemetry);
+        return new NavState(route, gps, new NavPauseStatus(paused, availability), base.tripStatus);
+    }
+
+    private static NavProgressStatus locationStatusProgress(NavigationTextResources resources,
+            NavProgressStatus progress, boolean paused, boolean disabled) {
+        String detail = paused ? "" : progress.detailBlock;
+        if (disabled) {
+            detail = resources.getString(R.string.nav_turn_on_location_to_resume);
+        }
+        var destination = progress.travelEstimate;
+        String destinationLine = destination == null ? "" : distanceLine(resources,
+                resources.getString(R.string.nav_destination_label), destination.distanceMeters);
+        var stop = progress.nextStop;
+        String stopLine = stop == null ? "" : distanceLine(resources, stop.label(), stop.distanceMeters());
+        return new NavProgressStatus(destinationLine, stopLine, detail);
+    }
+
+    private static String distanceLine(NavigationTextResources resources, String label, double distanceMeters) {
+        return Double.isFinite(distanceMeters)
+                ? label + " " + NavigationMeasurementFormatter.formatDistance(resources, distanceMeters) : label;
     }
 
     @NonNull

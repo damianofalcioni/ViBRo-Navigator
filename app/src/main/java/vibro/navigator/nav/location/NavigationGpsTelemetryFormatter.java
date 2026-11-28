@@ -60,13 +60,7 @@ public final class NavigationGpsTelemetryFormatter {
         String satelliteText = NavigationGpsTextFormatter.formatFixedSatelliteCount(resources, fixedSatelliteCount);
         String fixCountText = NavigationGpsTextFormatter.formatAcquiredFixCount(resources, acquiredFixCount);
         String obtainedTimeText = NavigationGpsTextFormatter.formatObtainedTime(resources, null);
-        String compactLine = resources.getString(
-                R.string.format_nav_gps_status,
-                speedText,
-                elevationText,
-                accuracyText,
-                satelliteText
-        );
+        String compactLine = compactLine(resources, speedText, elevationText, accuracyText, satelliteText);
         return new NavGpsTelemetry(
                 speedMps,
                 compactLine,
@@ -79,6 +73,23 @@ public final class NavigationGpsTelemetryFormatter {
                 fixCountText,
                 obtainedTimeText
         );
+    }
+
+    @NonNull
+    public static NavGpsTelemetry withoutLiveSpeed(@NonNull NavigationTextResources resources,
+            @NonNull NavGpsTelemetry telemetry) {
+        if (!Float.isFinite(telemetry.speedMps)) {
+            return telemetry;
+        }
+        String speed = NavigationGpsTextFormatter.formatSpeed(resources, Float.NaN);
+        String compact = compactLine(resources, speed, telemetry.elevationText, telemetry.accuracyText,
+                telemetry.fixedSatelliteCountText);
+        return telemetry.withoutSpeed(compact, speed);
+    }
+
+    private static String compactLine(NavigationTextResources resources, String speed, String elevation,
+            String accuracy, String satellites) {
+        return resources.getString(R.string.format_nav_gps_status, speed, elevation, accuracy, satellites);
     }
 
     @NonNull

@@ -23,6 +23,12 @@ public final class NavigationSessionContextResources {
     private NavigationSessionContextResources() {
     }
 
+    public static boolean isDestinationReached(@NonNull NavigationSession session) {
+        return session.currentRequest.isStraightLine()
+                ? session.components.straightLineState.isDestinationReachedForDisplay()
+                : session.components.routeState.isDestinationReached();
+    }
+
     @NonNull
     public static NavigationLocationUpdateResult onStartupLocationSeed(NavigationSession session, Context context,
             NavigationLocation seed, long nowMs, long expectedUpdateIntervalMs) {

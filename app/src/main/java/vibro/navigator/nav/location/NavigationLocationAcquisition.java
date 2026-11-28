@@ -2,6 +2,7 @@ package vibro.navigator.nav.location;
 
 import java.util.List;
 
+import vibro.navigator.nav.simulation.NavigationSimulator;
 import vibro.navigator.nav.time.ElapsedRealtimeClock;
 
 /** Legacy acquisition health is independent of fused-stream and navigation-dispatch health. */
@@ -53,6 +54,11 @@ public final class NavigationLocationAcquisition {
 
     long lastNetworkIntervalMs() {
         return networkIntervalMs;
+    }
+
+    public long expectedUpdateIntervalMs(long requestedIntervalMs, String providerSummary) {
+        return NavigationSimulator.PROVIDER.equals(providerSummary) ? requestedIntervalMs
+                : Math.max(requestedIntervalMs, providers.minimumExpectedUpdateIntervalMs());
     }
 
     public void setStateListener(Runnable listener) {

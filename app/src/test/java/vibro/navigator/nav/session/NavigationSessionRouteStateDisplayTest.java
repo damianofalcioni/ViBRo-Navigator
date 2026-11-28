@@ -5,6 +5,7 @@ import vibro.navigator.nav.routing.NavigationRouteRequestSnapshot;
 import vibro.navigator.nav.guidance.NavigationTurnEvent;
 import vibro.navigator.nav.guidance.RouteDeviationPolicy;
 import vibro.navigator.nav.model.NavigationRequest;
+import vibro.navigator.nav.model.NavPauseStatus.LocationAvailability;
 import vibro.navigator.nav.model.NavState;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
@@ -22,6 +23,7 @@ import vibro.navigator.brouter.NogoPoint;
 import vibro.navigator.geo.LatLon;
 import vibro.navigator.nav.format.NavigationTextResources;
 import vibro.navigator.nav.format.TestNavigationTextResources;
+import vibro.navigator.nav.presentation.NavStateResourceComposer;
 import vibro.navigator.nav.route.GeoJsonRoute;
 import vibro.navigator.nav.route.VoiceHint;
 
@@ -582,6 +584,18 @@ public class NavigationSessionRouteStateDisplayTest extends NavigationSessionRou
                         + "Open BRouter and download routing data for your area if needed.",
                 navState.routeStatus.progress.detailBlock
         );
+    }
+
+    @Test
+    public void waitingForLocationPreservesTheRoutingFailureDetail() {
+        NavigationTextResources resources = TestNavigationTextResources.metric();
+        NavState failed = initialRouteFailure(resources, "Profile trekking does not exists");
+
+        NavState waiting = NavStateResourceComposer.withLocationStatus(resources, failed, LocationAvailability.WAITING);
+
+        assertEquals(resources.getString(R.string.nav_waiting_for_location_title), waiting.routeStatus.guidance.nextLine);
+        assertEquals(failed.routeStatus.progress.detailBlock, waiting.displayStatusBlock());
+        assertTrue(waiting.displayStatusBlock().contains(resources.getString(R.string.nav_route_notice_invalid_profile)));
     }
 
     private static NavState initialRouteFailure(NavigationTextResources context, String response) {

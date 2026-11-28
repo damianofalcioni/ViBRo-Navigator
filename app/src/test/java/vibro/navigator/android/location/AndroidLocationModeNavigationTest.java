@@ -25,7 +25,7 @@ import org.robolectric.shadows.ShadowLocationManager;
 import org.robolectric.shadows.ShadowToast;
 
 import java.time.Duration;
-import java.util.Collections;
+import java.util.List;
 import java.util.concurrent.atomic.AtomicReference;
 
 import vibro.navigator.R;
@@ -69,13 +69,118 @@ public class AndroidLocationModeNavigationTest {
             assertEquals(LocationAvailability.WAITING, state.get().pauseStatus.locationAvailability);
             deliverFix(oldFixTime, 5);
             assertTrue(binder.isPaused());
-            deliverFix(SystemClock.elapsedRealtimeNanos(), 100);
+            deliverFix(SystemClock.elapsedRealtimeNanos(), Float.NaN);
             assertTrue(binder.isPaused());
 
             shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(2));
             deliverFix(SystemClock.elapsedRealtimeNanos(), 5);
             assertFalse(binder.isPaused());
             assertEquals(LocationAvailability.AVAILABLE, state.get().pauseStatus.locationAvailability);
+        } finally {
+            controller.destroy();
+        }
+    }
+
+    @Test
+    public void approximateFixesKeepGuidanceBetweenUpdatesAndResumeAfterLocationOff() {
+        shadowOf(app).grantPermissions(Manifest.permission.ACCESS_COARSE_LOCATION);
+        prepareProvider(LocationManager.NETWORK_PROVIDER);
+        var controller = Robolectric.buildService(NavigationService.class).create();
+        try {
+            var state = new AtomicReference<NavState>();
+            var service = controller.get();
+            var binder = start(service, state);
+            location.simulateLocation(newFix(LocationManager.NETWORK_PROVIDER, SystemClock.elapsedRealtimeNanos(), 1_000));
+            shadowOf(Looper.getMainLooper()).idle();
+            assertFalse(state.get().routeStatus.guidance.maneuvers.isEmpty());
+
+            checkForStall(service);
+            assertEquals(LocationAvailability.AVAILABLE, state.get().pauseStatus.locationAvailability);
+
+            setLocation(false);
+            assertTrue(binder.isPaused());
+            setLocation(true);
+            assertEquals(LocationAvailability.WAITING, state.get().pauseStatus.locationAvailability);
+            shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(2));
+            location.simulateLocation(newFix(LocationManager.NETWORK_PROVIDER, SystemClock.elapsedRealtimeNanos(), 1_000));
+            shadowOf(Looper.getMainLooper()).idle();
+            assertFalse(binder.isPaused());
+            assertFalse(state.get().routeStatus.guidance.maneuvers.isEmpty());
+        } finally {
+            controller.destroy();
+        }
+    }
+
+    @Test
+    public void locationOffClearsLiveSpeedInThePublishedSnapshot() {
+        prepareLocation();
+        var controller = Robolectric.buildService(NavigationService.class).create();
+        try {
+            var state = new AtomicReference<NavState>();
+            start(controller.get(), state);
+            deliverMovingFix(16.0);
+            shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(2));
+            deliverMovingFix(16.0003);
+            var moving = state.get().gpsStatus.telemetry;
+            assertTrue(moving.speedMps > 0);
+
+            setLocation(false);
+
+            var paused = state.get().gpsStatus.telemetry;
+            assertTrue(Float.isNaN(paused.speedMps));
+            assertEquals(app.getString(R.string.nav_status_unavailable), paused.speedText);
+            assertTrue(paused.compactLine.startsWith(paused.speedText + " "));
+            assertEquals(moving.fixElapsedRealtimeMs, paused.fixElapsedRealtimeMs);
+        } finally {
+            controller.destroy();
+        }
+    }
+
+    @Test
+    public void locationSwitchKeepsACompletedTripVisible() {
+        prepareLocation();
+        var controller = Robolectric.buildService(NavigationService.class).create();
+        try {
+            var state = new AtomicReference<NavState>();
+            var binder = start(controller.get(), state, new LatLon(48.0, 16.0), List.of());
+            deliverFix(SystemClock.elapsedRealtimeNanos(), 5);
+            shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(4));
+            deliverFix(SystemClock.elapsedRealtimeNanos(), 5);
+            assertTrue(state.get().routeStatus.progress.travelEstimate.destinationReached);
+            String arrival = state.get().routeStatus.guidance.nextLine;
+            String lastToast = ShadowToast.getTextOfLatestToast();
+
+            setLocation(false);
+            binder.registerListener(state::set);
+
+            assertFalse(binder.isPaused());
+            assertTrue(state.get().routeStatus.progress.travelEstimate.destinationReached);
+            assertEquals(arrival, state.get().routeStatus.guidance.nextLine);
+            assertEquals(lastToast, ShadowToast.getTextOfLatestToast());
+        } finally {
+            controller.destroy();
+        }
+    }
+
+    @Test
+    public void skippingAStopDuringLocationLossImmediatelyShowsTheNextStop() {
+        prepareLocation();
+        var controller = Robolectric.buildService(NavigationService.class).create();
+        try {
+            var state = new AtomicReference<NavState>();
+            var service = controller.get();
+            var binder = start(service, state, new LatLon(48.02, 16.02),
+                    List.of(new LatLon(48.005, 16.005), new LatLon(48.010, 16.010)));
+            deliverFix(SystemClock.elapsedRealtimeNanos(), 5);
+            checkForStall(service);
+            assertEquals(LocationAvailability.WAITING, state.get().pauseStatus.locationAvailability);
+            assertFalse(binder.isPaused());
+            assertTrue(state.get().displayStatusBlock().contains(app.getString(R.string.format_stop_label, 1)));
+
+            binder.addBlockedWaypoint();
+
+            assertEquals(LocationAvailability.WAITING, state.get().pauseStatus.locationAvailability);
+            assertTrue(state.get().displayStatusBlock().contains(app.getString(R.string.format_stop_label, 2)));
         } finally {
             controller.destroy();
         }
@@ -116,15 +221,24 @@ public class AndroidLocationModeNavigationTest {
 
     private void prepareLocation() {
         shadowOf(app).grantPermissions(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION);
+        prepareProvider(LocationManager.GPS_PROVIDER);
+    }
+
+    private void prepareProvider(String provider) {
         AppSettings.setFusedLocationEnabled(app, false);
         location.setLocationEnabled(true);
-        location.setProviderEnabled(LocationManager.GPS_PROVIDER, true);
+        location.setProviderEnabled(provider, true);
     }
 
     private NavigationServiceBinder start(NavigationService service, AtomicReference<NavState> state) {
+        return start(service, state, new LatLon(48.02, 16.02), List.of());
+    }
+
+    private NavigationServiceBinder start(NavigationService service, AtomicReference<NavState> state,
+            LatLon destination, List<LatLon> stops) {
         Intent start = new Intent(NavigationService.ACTION_START);
         AndroidNavigationRequestIntentContract.putInto(start, new NavigationRequest(NavigationRoutingMode.STRAIGHT_LINE,
-                null, "Destination", new LatLon(48.02, 16.02), Collections.emptyList()));
+                null, "Destination", destination, stops));
         service.onStartCommand(start, 0, 1);
         var binder = (NavigationServiceBinder) service.onBind(new Intent());
         binder.setNavigationUiVisible(true);
@@ -139,13 +253,31 @@ public class AndroidLocationModeNavigationTest {
     }
 
     private void deliverFix(long measuredAtNanos, float accuracy) {
-        var fix = new Location(LocationManager.GPS_PROVIDER);
+        location.simulateLocation(newFix(LocationManager.GPS_PROVIDER, measuredAtNanos, accuracy));
+        shadowOf(Looper.getMainLooper()).idle();
+    }
+
+    private void deliverMovingFix(double longitude) {
+        var fix = newFix(LocationManager.GPS_PROVIDER, SystemClock.elapsedRealtimeNanos(), 5);
+        fix.setLongitude(longitude);
+        fix.setSpeed(12);
+        fix.setSpeedAccuracyMetersPerSecond(0.5f);
+        location.simulateLocation(fix);
+        shadowOf(Looper.getMainLooper()).idle();
+    }
+
+    private static Location newFix(String provider, long measuredAtNanos, float accuracy) {
+        var fix = new Location(provider);
         fix.setLatitude(48.0);
         fix.setLongitude(16.0);
         fix.setAccuracy(accuracy);
         fix.setTime(System.currentTimeMillis());
         fix.setElapsedRealtimeNanos(measuredAtNanos);
-        location.simulateLocation(fix);
-        shadowOf(Looper.getMainLooper()).idle();
+        return fix;
+    }
+
+    private static void checkForStall(NavigationService service) {
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(40));
+        service.onStartCommand(new Intent(NavigationService.ACTION_RECOVER_LOCATION), 0, 2);
     }
 }
