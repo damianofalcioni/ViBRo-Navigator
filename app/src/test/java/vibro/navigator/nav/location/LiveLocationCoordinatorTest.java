@@ -86,6 +86,21 @@ public class LiveLocationCoordinatorTest {
     }
 
     @Test
+    public void onlyAValidRecentCopyOfTheAcceptedMeasurementConfirmsDelivery() {
+        LiveLocationCoordinator coordinator = new LiveLocationCoordinator();
+        NavigationLocation accepted = location(NETWORK_PROVIDER, 1L, NOW_MS, 30f, 48.2, 16.37);
+        coordinator.markDispatched(accepted, NOW_MS);
+
+        assertTrue(coordinator.matchesRecentDispatchedLocation(new NavigationLocation(accepted), NOW_MS + 1_000L));
+        assertFalse(coordinator.matchesRecentDispatchedLocation(accepted, NOW_MS - 1L));
+        assertFalse(coordinator.matchesRecentDispatchedLocation(accepted, NOW_MS + 16_000L));
+        assertFalse(coordinator.matchesRecentDispatchedLocation(
+                location(NETWORK_PROVIDER, 1L, NOW_MS, 30f, 48.21, 16.37), NOW_MS));
+        assertFalse(coordinator.matchesRecentDispatchedLocation(
+                location(GPS_PROVIDER, 1L, NOW_MS, 30f, 48.2, 16.37), NOW_MS));
+    }
+
+    @Test
     public void shouldDispatch_rejectsEarlyCrossProviderFixInsideRequestedInterval() {
         LiveLocationCoordinator coordinator = new LiveLocationCoordinator();
         NavigationLocation gps = location(GPS_PROVIDER, 1_000_000L, 100_000L, 5f, 48.20d, 16.37d);

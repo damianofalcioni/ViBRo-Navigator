@@ -128,7 +128,7 @@ public final class LiveLocationCoordinator {
             long nowMs,
             long expectedUpdateIntervalMs
     ) {
-        return shouldDispatch(NavigationLocationFix.from(candidate), nowMs, expectedUpdateIntervalMs);
+        return dispatchRejectionReason(NavigationLocationFix.from(candidate), nowMs, expectedUpdateIntervalMs) == null;
     }
 
     public boolean shouldDispatch(
@@ -136,28 +136,19 @@ public final class LiveLocationCoordinator {
             long nowMs,
             long expectedUpdateIntervalMs
     ) {
-        return shouldDispatch(candidate.fix, nowMs, expectedUpdateIntervalMs);
+        return dispatchRejectionReason(candidate, nowMs, expectedUpdateIntervalMs) == null;
     }
 
     @Nullable
     public String dispatchRejectionReason(@NonNull Selection candidate, long nowMs, long expectedUpdateIntervalMs) {
-        long elapsedMs = lastDispatchedAtMs < 0L ? -1L : nowMs - lastDispatchedAtMs;
-        return LiveLocationDispatchPolicy.dispatchRejectionReason(lastDispatchedRawFix, candidate.fix,
-                elapsedMs, expectedUpdateIntervalMs);
+        return dispatchRejectionReason(candidate.fix, nowMs, expectedUpdateIntervalMs);
     }
 
-    private boolean shouldDispatch(
-            @NonNull NavigationLocationFix candidate,
-            long nowMs,
-            long expectedUpdateIntervalMs
-    ) {
-        long elapsedSinceLastDispatchMs = lastDispatchedAtMs < 0L ? -1L : nowMs - lastDispatchedAtMs;
-        return LiveLocationDispatchPolicy.shouldDispatchForRequestedInterval(
-                lastDispatchedRawFix,
-                candidate,
-                elapsedSinceLastDispatchMs,
-                expectedUpdateIntervalMs
-        );
+    @Nullable
+    private String dispatchRejectionReason(NavigationLocationFix candidate, long nowMs, long expectedUpdateIntervalMs) {
+        long elapsedMs = lastDispatchedAtMs < 0L ? -1L : nowMs - lastDispatchedAtMs;
+        return LiveLocationDispatchPolicy.dispatchRejectionReason(lastDispatchedRawFix, candidate,
+                elapsedMs, expectedUpdateIntervalMs);
     }
 
     boolean shouldDispatch(@NonNull NavigationLocationFix candidate) {
@@ -176,6 +167,10 @@ public final class LiveLocationCoordinator {
     public void markDispatched(@NonNull Selection selection, long nowMs) {
         markDispatched(selection.fix);
         lastDispatchedAtMs = nowMs;
+    }
+
+    public boolean matchesRecentDispatchedLocation(@NonNull NavigationLocation location, long nowMs) {
+        return LiveLocationPolicy.matchesRecentFix(lastDispatchedRawFix, NavigationLocationFix.from(location), nowMs);
     }
 
     void markDispatched(@NonNull NavigationLocationFix fix) {

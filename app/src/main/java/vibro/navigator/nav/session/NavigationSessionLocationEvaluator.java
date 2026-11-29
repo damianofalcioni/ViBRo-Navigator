@@ -146,7 +146,7 @@ final class NavigationSessionLocationEvaluator {
             NavigationRequest currentRequest, NavigationSessionLocationState.Update update,
             long nowMs, long expectedUpdateIntervalMs) {
         if (update.isDropped()) {
-            return NavigationLocationUpdateResult.dropped();
+            return NavigationLocationUpdateResult.dropped(update.isAcceptedDuplicate());
         }
         acquiredFixCount++;
 

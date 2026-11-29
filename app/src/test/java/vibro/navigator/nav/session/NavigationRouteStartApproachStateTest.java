@@ -94,6 +94,47 @@ public class NavigationRouteStartApproachStateTest {
     }
 
     @Test
+    public void deferredRouteStartTurnUsesTheDueAlertWhenJoiningTheRoad() {
+        var route = new GeoJsonRoute(Arrays.asList(new LatLon(0, 0.001), new LatLon(0, 0.0011),
+                new LatLon(0.002, 0.0011)), Collections.singletonList(new VoiceHint(1, 2, 0, 0, -90)), 36, 234);
+        var state = startDeferredApproach(route);
+
+        var joined = state.evaluateLocation(location(0, 0.001, 17_000), 5f, 3f, 90.0, 17_000, 0);
+        assertTrue(joined.isStableOnRouteSample());
+        assertEquals(1, joined.turnEvents.size());
+        assertEquals(NavigationTurnEvent.Type.IMMINENT, joined.turnEvents.get(0).type);
+        assertEquals(11.1, joined.turnEvents.get(0).distanceMeters, 0.2);
+
+        var after = state.evaluateLocation(location(0.0001, 0.0011, 20_000), 5f, 3f, 0.0, 20_000, 0);
+        assertTrue(after.turnEvents.stream().allMatch(event -> event.type == NavigationTurnEvent.Type.PASSED));
+    }
+
+    @Test
+    public void deferredRouteStartTurnAnnouncesAnUpcomingTurnWhenJoiningTheRoad() {
+        var state = startDeferredApproach(routeStartingAwayFromRequestedStart());
+
+        var joined = state.evaluateLocation(location(0, 0.001, 17_000), 1.4f, 3f, 90.0, 17_000, 0);
+        assertEquals(1, joined.turnEvents.size());
+        assertEquals(NavigationTurnEvent.Type.INITIAL, joined.turnEvents.get(0).type);
+
+        var next = state.evaluateLocation(location(0, 0.00102, 20_000), 1.4f, 3f, 90.0, 20_000, 0);
+        assertTrue(next.turnEvents.isEmpty());
+    }
+
+    private static NavigationSessionRouteState startDeferredApproach(GeoJsonRoute route) {
+        var resources = TestNavigationTextResources.metric();
+        var start = new LatLon(0, 0);
+        var request = new NavigationRequest(TREKKING_PROFILE, DESTINATION,
+                route.track.get(route.track.size() - 1), Collections.emptyList());
+        var state = new NavigationSessionRouteState();
+        assertTrue(state.applyRouteResult(resources, snapshot(request, start), route,
+                location(start.lat, start.lon, 1_000), 5f, false, 1_000, 2_000, true).isEmpty());
+        state.clearMotionEvidence();
+        state.evaluateLocation(location(0, 0.0007, 12_000), 5f, 3f, 90.0, 12_000, 0);
+        return state;
+    }
+
+    @Test
     public void blockedRoadActionSkipsRouteStartApproachToNextInstruction() {
         NavigationTextResources context = TestNavigationTextResources.metric();
         NavigationSessionRouteState state = new NavigationSessionRouteState();

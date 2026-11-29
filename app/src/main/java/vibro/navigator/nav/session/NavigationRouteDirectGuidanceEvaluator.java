@@ -4,6 +4,7 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 import java.util.Collections;
+import java.util.List;
 
 import vibro.navigator.geo.LatLon;
 import vibro.navigator.nav.guidance.NavigationRouteDeviationHandler;
@@ -96,6 +97,7 @@ final class NavigationRouteDirectGuidanceEvaluator {
                 currentAccuracyMeters,
                 trustedAccuracyMeters,
                 nowMs,
+                fastChecksUntilMs,
                 singleInstructionMode
         );
         return routeStartApproach != null
@@ -121,6 +123,7 @@ final class NavigationRouteDirectGuidanceEvaluator {
             float currentAccuracyMeters,
             float trustedAccuracyMeters,
             long nowMs,
+            long fastChecksUntilMs,
             boolean singleInstructionMode
     ) {
         if (!directGuidanceState.isRouteStartApproachActive()) {
@@ -138,22 +141,30 @@ final class NavigationRouteDirectGuidanceEvaluator {
                 return null;
             }
             return NavigationRouteEvaluation.keepRoute(
-                    NavigationInitialTurnEvents.suppressForSingleInstructionMode(
-                            turnState.buildInitialTurnEventIfNeeded(
-                                    geometryState.route(),
-                                    geometryState.polylineIndex(),
-                                    new LatLon(filtered.getLatitude(), filtered.getLongitude()),
-                                    likelyStationary ? 0f : speedMps,
-                                    freshLocation ? currentAccuracyMeters : Float.MAX_VALUE
-                            ),
-                            singleInstructionMode
-                    ),
+                    freshLocation ? routeStartTurnEvents(filtered, match, likelyStationary ? 0f : speedMps,
+                            currentAccuracyMeters, nowMs, fastChecksUntilMs, singleInstructionMode)
+                            : Collections.emptyList(),
                     DIRECT_GUIDANCE_INTERVAL_MS,
                     freshLocation
             );
         }
         deviationHandler.clearDeviationEvidence();
         return evaluateActiveBeeline(filtered, speedMps, likelyStationary, nowMs);
+    }
+
+    private List<NavigationTurnEvent> routeStartTurnEvents(NavigationLocation filtered, PolylineIndex.Match match,
+            float speedMps, float accuracyMeters, long nowMs, long fastChecksUntilMs, boolean singleInstructionMode) {
+        var route = geometryState.route();
+        var index = geometryState.polylineIndex();
+        if (!turnState.hasDeferredInitialTurn()) {
+            return NavigationInitialTurnEvents.suppressForSingleInstructionMode(turnState.buildInitialTurnEventIfNeeded(
+                    route, index, new LatLon(filtered.getLatitude(), filtered.getLongitude()), speedMps, accuracyMeters),
+                    singleInstructionMode);
+        }
+        var progress = turnState.evaluate(route, index, match.alongTrackMeters, match.segmentIndex, speedMps, Float.NaN,
+                true, nowMs, fastChecksUntilMs, singleInstructionMode);
+        return turnState.resolveDeferredInitialTurn(route, index, match, speedMps, accuracyMeters, progress.turnEvents,
+                singleInstructionMode);
     }
 
     @Nullable

@@ -101,7 +101,7 @@ public class NavigationLocationControllerTest {
         long initialDeadline = controller.getNextEvaluationDeadlineElapsedMs();
 
         clock.nowMs += 2_000L;
-        controller.recordAcceptedLocationUpdate(null, false);
+        controller.recordAcceptedLocationUpdate();
 
         assertEquals(initialDeadline + 2_000L, controller.getNextEvaluationDeadlineElapsedMs());
     }

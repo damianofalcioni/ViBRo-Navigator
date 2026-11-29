@@ -58,6 +58,12 @@ final class LiveLocationPolicy {
                 && Double.compare(first.lon, second.lon) == 0;
     }
 
+    static boolean matchesRecentFix(@Nullable NavigationLocationFix accepted, @Nullable NavigationLocationFix candidate,
+            long nowMs) {
+        return accepted != null && candidate != null && candidate.timeMs <= nowMs
+                && isRecentFix(candidate, nowMs) && sameFix(accepted, candidate);
+    }
+
     static boolean shouldRemember(NavigationLocationFix gps, NavigationLocationFix network,
             NavigationLocationFix fused, NavigationLocationFix candidate) {
         if (!isValidFix(candidate)) {

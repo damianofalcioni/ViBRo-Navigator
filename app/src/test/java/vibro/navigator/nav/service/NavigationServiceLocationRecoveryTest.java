@@ -30,7 +30,8 @@ public class NavigationServiceLocationRecoveryTest {
     public void coarseOnlyNetworkUsesNormalRetryUntilItsFirstLiveFix() {
         Fixture fixture = new Fixture(false, true, true);
         var cachedSeed = new NavigationLocation(NETWORK_PROVIDER);
-        fixture.controller.recordAcceptedLocationUpdate(cachedSeed, false);
+        fixture.controller.acquisition().recordLocationDelivery(cachedSeed, false);
+        fixture.controller.recordAcceptedLocationUpdate();
         fixture.recovery.onAcceptedFix(cachedSeed, cachedSeed, false);
         assertEquals(31_000L, fixture.alarm.deadlineMs);
         fixture.clock.nowMs = 2_000L;
@@ -40,6 +41,18 @@ public class NavigationServiceLocationRecoveryTest {
         fixture.clock.nowMs = 617_000L;
         assertTrue(fixture.recovery.recoverIfStalled());
         assertEquals(647_000L, fixture.alarm.deadlineMs);
+    }
+
+    @Test
+    public void confirmingACachedFixUpdatesTheAlarmWithoutResettingItsAnchor() {
+        Fixture fixture = new Fixture(false, true, true);
+        var seed = new NavigationLocation(NETWORK_PROVIDER);
+        fixture.recovery.onAcceptedFix(seed, seed, false);
+        assertEquals(31_000L, fixture.alarm.deadlineMs);
+
+        fixture.clock.nowMs = 2_000L;
+        fixture.controller.acquisition().recordLocationDelivery(seed, true);
+        assertEquals(616_000L, fixture.alarm.deadlineMs);
     }
 
     @Test
@@ -392,7 +405,8 @@ public class NavigationServiceLocationRecoveryTest {
             location.setTime(clock.nowMs, clock.nowMs);
             location.setAccuracy(20f);
             controller.acquisition().recordRawLocation(location);
-            controller.recordAcceptedLocationUpdate(location, true);
+            controller.acquisition().recordLocationDelivery(location, true);
+            controller.recordAcceptedLocationUpdate();
             recovery.onAcceptedFix(location, location, false);
         }
     }

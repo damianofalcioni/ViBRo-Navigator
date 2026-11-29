@@ -159,11 +159,13 @@ public final class NavigationServiceLocationHandler implements NavigationLocatio
                         ? NavigationSessionContextResources.onStartupLocationSeed(
                                 navigationSession, context, location, nowMs, expectedUpdateIntervalMs)
                         : navigationSession.onRawLocationChanged(context, location, nowMs, expectedUpdateIntervalMs);
+        controllers.locationController.acquisition().recordLocationDelivery(
+                result.locationForSubscriptionEvidence(location), source == LocationSource.SUBSCRIPTION);
         if (result.isDropped()) {
             return;
         }
         NavigationLocation filtered = result.filteredLocation;
-        controllers.locationController.recordAcceptedLocationUpdate(filtered, source == LocationSource.SUBSCRIPTION);
+        controllers.locationController.recordAcceptedLocationUpdate();
         routing.apply(result, controllers.locationController, controllers.foregroundController);
         acceptedLocationSink.onAcceptedLocation(location, filtered,
                 NavigationLocationUpdateRequestPolicy.canSleep(context, navigationSession));

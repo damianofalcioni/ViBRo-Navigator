@@ -55,16 +55,6 @@ final class LiveLocationDispatchPolicy {
                 ? null : "accuracy_worse_within_time_tolerance";
     }
 
-    static boolean shouldDispatchForRequestedInterval(
-            @Nullable NavigationLocationFix lastDispatched,
-            @NonNull NavigationLocationFix candidate,
-            long elapsedSinceLastDispatchMs,
-            long expectedUpdateIntervalMs
-    ) {
-        return dispatchRejectionReason(lastDispatched, candidate, elapsedSinceLastDispatchMs,
-                expectedUpdateIntervalMs) == null;
-    }
-
     @Nullable
     static String dispatchRejectionReason(@Nullable NavigationLocationFix lastDispatched,
             @NonNull NavigationLocationFix candidate, long elapsedSinceLastDispatchMs,

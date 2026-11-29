@@ -280,10 +280,6 @@ public final class NavigationTurnState {
             float speedMps,
             float accuracyMeters
     ) {
-        if (initialTurnDeferred) {
-            // The normal progress planner gets first choice of the alert for a route applied during pause.
-            return noTurnEvents();
-        }
         PolylineIndex.Match match = lastFiltered == null ? null : polylineIndex.match(lastFiltered, -1);
         double alongTrackMeters = match == null ? 0.0 : match.alongTrackMeters;
         int segmentIndex = match == null ? -1 : match.segmentIndex;
@@ -293,6 +289,10 @@ public final class NavigationTurnState {
 
     public void deferInitialTurn() {
         initialTurnDeferred = true;
+    }
+
+    public boolean hasDeferredInitialTurn() {
+        return initialTurnDeferred;
     }
 
     public List<NavigationTurnEvent> resolveDeferredInitialTurn(GeoJsonRoute route, PolylineIndex index,

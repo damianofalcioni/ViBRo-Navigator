@@ -111,7 +111,7 @@ public final class NavigationSessionLocationState {
             boolean corrected = kalman.correctDelayedNetworkPosition(rawLocation, nowMs);
             diagnostics.dropped(corrected);
             NavigationLocationDebugLogger.dropped(rawLocation, selected, nowMs, rejectionReason, corrected);
-            return Update.dropped();
+            return Update.dropped(liveLocationCoordinator.matchesRecentDispatchedLocation(rawLocation, nowMs));
         }
         boolean reacquiringAfterLongGap = reacquisitionTracker.isReacquiring(nowMs, expectedUpdateIntervalMs);
         boolean startsNewSegment = providerRecoveryPending || reacquiringAfterLongGap;
@@ -236,14 +236,16 @@ public final class NavigationSessionLocationState {
 
     public static final class Update {
         private final boolean dropped;
+        private final boolean acceptedDuplicate;
         private final boolean verifyRoutePosition;
         private final boolean startsNewSegment;
         @Nullable
         private final NavigationLocation filteredLocation;
 
-        private Update(boolean dropped, boolean verifyRoutePosition, boolean startsNewSegment,
+        private Update(boolean dropped, boolean acceptedDuplicate, boolean verifyRoutePosition, boolean startsNewSegment,
                 @Nullable NavigationLocation filteredLocation) {
             this.dropped = dropped;
+            this.acceptedDuplicate = acceptedDuplicate;
             this.verifyRoutePosition = verifyRoutePosition;
             this.startsNewSegment = startsNewSegment;
             this.filteredLocation = filteredLocation;
@@ -251,13 +253,18 @@ public final class NavigationSessionLocationState {
 
         @NonNull
         public static Update dropped() {
-            return new Update(true, false, false, null);
+            return dropped(false);
+        }
+
+        @NonNull
+        private static Update dropped(boolean acceptedDuplicate) {
+            return new Update(true, acceptedDuplicate, false, false, null);
         }
 
         @NonNull
         private static Update accepted(NavigationLocation filteredLocation, boolean verifyRoutePosition,
                 boolean startsNewSegment) {
-            return new Update(false, verifyRoutePosition, startsNewSegment, filteredLocation);
+            return new Update(false, false, verifyRoutePosition, startsNewSegment, filteredLocation);
         }
 
         boolean startsNewSegment() {
@@ -266,6 +273,10 @@ public final class NavigationSessionLocationState {
 
         public boolean isDropped() {
             return dropped;
+        }
+
+        boolean isAcceptedDuplicate() {
+            return acceptedDuplicate;
         }
 
         boolean shouldVerifyRoutePosition() {

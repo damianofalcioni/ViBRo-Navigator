@@ -14,8 +14,9 @@ import java.util.List;
 
 public final class NavigationLocationUpdateResult {
     private static final long NO_SUGGESTED_INTERVAL = -1L;
+    private enum Status { ACCEPTED, DROPPED, ACCEPTED_DUPLICATE }
 
-    private final boolean dropped;
+    private final Status status;
     private final boolean shouldRecalculateRoute;
     private final boolean shouldSpeculativelyRecalculateRoute;
     private final boolean shouldCancelSpeculativeRouteRecalculation;
@@ -32,7 +33,7 @@ public final class NavigationLocationUpdateResult {
     public final List<NavigationTurnEvent> turnEvents;
 
     private NavigationLocationUpdateResult(
-            boolean dropped,
+            Status status,
             boolean shouldRecalculateRoute,
             boolean shouldSpeculativelyRecalculateRoute,
             boolean shouldCancelSpeculativeRouteRecalculation,
@@ -43,7 +44,7 @@ public final class NavigationLocationUpdateResult {
             @Nullable NavigationLocation filteredLocation,
             @NonNull List<NavigationTurnEvent> turnEvents
     ) {
-        this.dropped = dropped;
+        this.status = status;
         this.shouldRecalculateRoute = shouldRecalculateRoute;
         this.shouldSpeculativelyRecalculateRoute = shouldSpeculativelyRecalculateRoute;
         this.shouldCancelSpeculativeRouteRecalculation = shouldCancelSpeculativeRouteRecalculation;
@@ -57,8 +58,13 @@ public final class NavigationLocationUpdateResult {
 
     @NonNull
     public static NavigationLocationUpdateResult dropped() {
+        return dropped(false);
+    }
+
+    @NonNull
+    public static NavigationLocationUpdateResult dropped(boolean acceptedDuplicate) {
         return new NavigationLocationUpdateResult(
-                true,
+                acceptedDuplicate ? Status.ACCEPTED_DUPLICATE : Status.DROPPED,
                 false,
                 false,
                 false,
@@ -150,7 +156,7 @@ public final class NavigationLocationUpdateResult {
             long suggestedUpdateIntervalMs
     ) {
         return new NavigationLocationUpdateResult(
-                false,
+                Status.ACCEPTED,
                 shouldRecalculateRoute,
                 shouldSpeculativelyRecalculateRoute,
                 shouldCancelSpeculativeRouteRecalculation,
@@ -164,7 +170,12 @@ public final class NavigationLocationUpdateResult {
     }
 
     public boolean isDropped() {
-        return dropped;
+        return status != Status.ACCEPTED;
+    }
+
+    @Nullable
+    public NavigationLocation locationForSubscriptionEvidence(@NonNull NavigationLocation deliveredLocation) {
+        return status == Status.ACCEPTED_DUPLICATE ? deliveredLocation : filteredLocation;
     }
 
     public boolean shouldRecalculateRoute() {

@@ -113,6 +113,15 @@ public class AndroidLocationModeNavigationTest {
 
     @Test
     public void approximateResumeDoesNotTreatTheOneShotSeedAsASubscriptionFix() {
+        checkApproximateResume(false, LocationAvailability.WAITING);
+    }
+
+    @Test
+    public void approximateSubscriptionConfirmsTheSeedWithoutReprocessingIt() {
+        checkApproximateResume(true, LocationAvailability.AVAILABLE);
+    }
+
+    private void checkApproximateResume(boolean deliverMatchingSubscriptionFix, LocationAvailability afterStallCheck) {
         shadowOf(app).grantPermissions(Manifest.permission.ACCESS_COARSE_LOCATION);
         prepareProvider(LocationManager.NETWORK_PROVIDER);
         var controller = Robolectric.buildService(NavigationService.class).create();
@@ -125,18 +134,24 @@ public class AndroidLocationModeNavigationTest {
             long prePauseFix = state.get().gpsStatus.telemetry.fixElapsedRealtimeMs;
             binder.pause();
             shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(5));
-            long seedTime = SystemClock.elapsedRealtimeNanos();
-            location.simulateLocation(newFix(LocationManager.NETWORK_PROVIDER, seedTime, 1_000));
+            var seed = newFix(LocationManager.NETWORK_PROVIDER, SystemClock.elapsedRealtimeNanos(), 1_000);
+            location.simulateLocation(seed);
             shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(2));
             assertEquals(prePauseFix, state.get().gpsStatus.telemetry.fixElapsedRealtimeMs);
 
             assertTrue(binder.resume());
             shadowOf(Looper.getMainLooper()).idle();
-            assertEquals(seedTime / 1_000_000L, state.get().gpsStatus.telemetry.fixElapsedRealtimeMs);
+            assertEquals(seed.getElapsedRealtimeNanos() / 1_000_000L, state.get().gpsStatus.telemetry.fixElapsedRealtimeMs);
             assertEquals(LocationAvailability.AVAILABLE, state.get().pauseStatus.locationAvailability);
 
+            if (deliverMatchingSubscriptionFix) {
+                int acceptedFixCount = state.get().tripStatus.acceptedFixCount;
+                location.simulateLocation(seed);
+                shadowOf(Looper.getMainLooper()).idle();
+                assertEquals(acceptedFixCount, state.get().tripStatus.acceptedFixCount);
+            }
             checkForStall(service);
-            assertEquals(LocationAvailability.WAITING, state.get().pauseStatus.locationAvailability);
+            assertEquals(afterStallCheck, state.get().pauseStatus.locationAvailability);
             assertFalse(binder.isPaused());
         } finally {
             controller.destroy();

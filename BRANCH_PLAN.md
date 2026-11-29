@@ -136,3 +136,15 @@ The targeted run passed 62 F-Droid and 78 Google Play tests without failures or 
 $backgroundReviewFilters = @('--tests','*AndroidLocationModeNavigationTest','--tests','*NavigationServiceLocationRecoveryTest','--tests','*NavigationServiceUiVisibilityTest','--tests','*NavigationForeground*Test','--tests','*NavigationTripMotionExpiryTest','--tests','*NavigationStationarySleepTripStatsTest','--tests','*NavigationSessionGpxExportTest','--tests','*NavigationServiceSimulationTest')
 .\gradlew.bat testFdroidDebugUnitTest @backgroundReviewFilters testGplayDebugUnitTest @backgroundReviewFilters --tests '*ViBRoCarHostNavigationTest' --tests '*AndroidCarNavigationNotificationsGplayTest' --tests '*AndroidAutoGuidanceNotificationsTest' --offline --continue --max-workers 4
 ```
+
+## Fixes for the two remaining findings
+
+The user asked to fix both open findings. A duplicate subscription callback can now confirm the cadence of the active Android network subscription if the system delivers the exact recent measurement already accepted for guidance. The duplicate leaves the filter, route, trip statistics and receipt time of the last accepted fix intact. When a route applied during pause first joins the road, the existing progress planner now chooses any due alert before the initial turn fallback. Outgoing beeline selection and the normal handoff interval still apply.
+
+Five focused regression tests cover both fixes. The final run passed PMD, debug lint, unsigned release assembly, and the complete debug JVM suites with no failures or skips. F-Droid ran 2,344 tests and Google Play ran 2,484. Verification was automated only. No Gradle tasks are running. Local output is in `.codex-temp/location-follow-up-fixes-final.log`.
+
+```powershell
+.\gradlew.bat complexityCheck lintFdroidDebug lintGplayDebug assembleFdroidRelease assembleGplayRelease testFdroidDebugUnitTest testGplayDebugUnitTest --continue --offline --max-workers 4
+```
+
+The recorded run also used the ignored `.codex-temp/location-recovery-forks.gradle` init script with `maxParallelForks = 2` for test tasks.

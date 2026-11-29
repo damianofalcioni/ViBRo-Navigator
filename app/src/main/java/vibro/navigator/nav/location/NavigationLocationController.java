@@ -230,8 +230,7 @@ public final class NavigationLocationController {
         return nextEvaluationDeadlineElapsedMs;
     }
 
-    public void recordAcceptedLocationUpdate(@Nullable NavigationLocation filtered, boolean fromSubscription) {
-        acquisition.recordAcceptedLocation(filtered, fromSubscription);
+    public void recordAcceptedLocationUpdate() {
         if (lastRequestedProvider != null) {
             refreshNextEvaluationDeadline(lastRequestedLocationMinTimeMs);
         }
