@@ -114,3 +114,14 @@ Both temporary probes were removed. The final targeted run passed 36 F-Droid and
 $reviewFilters = @('--tests','*AndroidLocationModeNavigationTest','--tests','*NavigationServiceLocationRecoveryTest','--tests','*NavigationReadyRouteNotificationTest','--tests','*NavigationProviderRecoveryGuidanceTest')
 .\gradlew.bat testFdroidDebugUnitTest @reviewFilters testGplayDebugUnitTest @reviewFilters --tests '*ViBRoCarGuidanceGplayTest' --continue --offline --max-workers 4
 ```
+
+## Route-start handoff review
+
+The user asked again for additional meaningful regressions against `main` in normal use. A temporary route-state JVM test reproduced a missed first turn when BRouter finishes calculating during a pause and the user joins the road from the route-start beeline after resuming. The handoff calls `buildInitialTurnEventIfNeeded`, which skips a deferred turn, and returns before the regular evaluator can resolve it. The control emitted an initial alert with 11.1 meters left at the handoff. The paused case emitted no alert there and only `PASSED` three seconds later, which produces no notification. The main branch initializes the handoff without the deferral flag. Preserve alert precedence while evaluating the first trusted road fix at this handoff.
+
+Both flavors reproduced the issue. The probe was removed and the targeted run passed 27 tests per flavor without failures or skips. Verification was automated only and no Gradle tasks are running. Local output is in `.codex-temp/location-approach-review-probe.log` and `.codex-temp/location-approach-review-checks.log`.
+
+```powershell
+$handoffFilters = @('--tests','*NavigationRouteStartApproachStateTest','--tests','*RouteStartDivergenceIntegrationTest','--tests','*NavigationReadyRouteNotificationTest','--tests','*NavigationProviderRecoveryGuidanceTest','--tests','*NativeBeelineRecoveryIntegrationTest')
+.\gradlew.bat testFdroidDebugUnitTest @handoffFilters testGplayDebugUnitTest @handoffFilters --offline --continue --max-workers 4
+```
