@@ -125,3 +125,14 @@ Both flavors reproduced the issue. The probe was removed and the targeted run pa
 $handoffFilters = @('--tests','*NavigationRouteStartApproachStateTest','--tests','*RouteStartDivergenceIntegrationTest','--tests','*NavigationReadyRouteNotificationTest','--tests','*NavigationProviderRecoveryGuidanceTest','--tests','*NativeBeelineRecoveryIntegrationTest')
 .\gradlew.bat testFdroidDebugUnitTest @handoffFilters testGplayDebugUnitTest @handoffFilters --offline --continue --max-workers 4
 ```
+
+## Background and trip continuity review
+
+Reviewed background recovery, notification lifecycle, trip motion and GPX continuity, and simulation against `main` for further regressions in ordinary use. No additional meaningful regressions were confirmed. The previously reported approximate-location false stall and route-start turn alert remain open.
+
+The targeted run passed 62 F-Droid and 78 Google Play tests without failures or skips. Verification was automated only. No Gradle tasks are running. Local output is in `.codex-temp/location-background-review-checks.log`.
+
+```powershell
+$backgroundReviewFilters = @('--tests','*AndroidLocationModeNavigationTest','--tests','*NavigationServiceLocationRecoveryTest','--tests','*NavigationServiceUiVisibilityTest','--tests','*NavigationForeground*Test','--tests','*NavigationTripMotionExpiryTest','--tests','*NavigationStationarySleepTripStatsTest','--tests','*NavigationSessionGpxExportTest','--tests','*NavigationServiceSimulationTest')
+.\gradlew.bat testFdroidDebugUnitTest @backgroundReviewFilters testGplayDebugUnitTest @backgroundReviewFilters --tests '*ViBRoCarHostNavigationTest' --tests '*AndroidCarNavigationNotificationsGplayTest' --tests '*AndroidAutoGuidanceNotificationsTest' --offline --continue --max-workers 4
+```
