@@ -13,6 +13,7 @@ import vibro.navigator.nav.model.NavGpsStatus;
 import vibro.navigator.nav.model.NavGuidanceStatus;
 import vibro.navigator.nav.model.NavGpsTelemetry;
 import vibro.navigator.nav.model.NavPauseStatus;
+import vibro.navigator.nav.model.NavRouteStatus;
 import vibro.navigator.nav.model.NavState;
 import vibro.navigator.nav.model.NavManeuver;
 import vibro.navigator.nav.model.NavProgressStatus;
@@ -161,8 +162,12 @@ public final class NavStateResourceComposer {
         boolean paused = base.pauseStatus.paused;
         String title = resources.getString(disabled ? R.string.nav_paused_location_off
                 : paused ? R.string.nav_paused_waiting_for_location : R.string.nav_waiting_for_location_title);
-        var route = base.routeStatus.withGuidance(new NavGuidanceStatus(title, ""))
-                .withProgress(locationStatusProgress(resources, base.routeStatus.progress, paused, disabled));
+        var currentRoute = base.routeStatus;
+        var compass = currentRoute.compassState;
+        var route = new NavRouteStatus(new NavGuidanceStatus(title, ""),
+                locationStatusProgress(resources, currentRoute.progress, paused, disabled),
+                compass == null || compass.orientationCue == null ? compass : compass.withoutOrientationCue(),
+                currentRoute.speedLimit, currentRoute.blockedRoadActionAvailable);
         var telemetry = NavigationGpsTelemetryFormatter.withoutLiveSpeed(resources, base.gpsStatus.telemetry);
         var gps = new NavGpsStatus(telemetry.compactLine, base.gpsStatus.nextEvaluationDeadlineElapsedMs, telemetry);
         return new NavState(route, gps, new NavPauseStatus(paused, availability), base.tripStatus);

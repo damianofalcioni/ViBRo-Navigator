@@ -52,6 +52,10 @@ final class NavigationServiceLocationPause {
         return acquisitionStartedAt >= 0L;
     }
 
+    boolean canEvaluateLocation(boolean paused, boolean fromSubscription, NavigationLocation location, long nowMs) {
+        return !paused || (fromSubscription && isPostEnableFix(location, nowMs));
+    }
+
     boolean isPostEnableFix(NavigationLocation location, long nowMs) {
         long measuredAt = location.getElapsedRealtimeMs();
         return isAcquiring() && measuredAt >= acquisitionStartedAt && measuredAt <= nowMs;

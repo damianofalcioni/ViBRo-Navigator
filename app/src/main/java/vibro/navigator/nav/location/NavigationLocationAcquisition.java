@@ -61,8 +61,8 @@ public final class NavigationLocationAcquisition {
         return networkIntervalMs;
     }
 
-    void recordAcceptedLocation(@Nullable NavigationLocation location, boolean startupSeed) {
-        if (!startupSeed) {
+    void recordAcceptedLocation(@Nullable NavigationLocation location, boolean fromSubscription) {
+        if (fromSubscription) {
             networkFixAccepted = isNetworkOnly() && location != null
                     && NavigationLocationProviders.NETWORK_PROVIDER.equals(location.getProvider());
         }

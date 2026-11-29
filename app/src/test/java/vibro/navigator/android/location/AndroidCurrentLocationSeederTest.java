@@ -4,8 +4,6 @@ import static org.junit.Assert.assertEquals;
 import static org.robolectric.Shadows.shadowOf;
 
 import android.content.Context;
-import android.location.Location;
-import android.location.LocationListener;
 import android.location.LocationManager;
 import android.os.Build;
 
@@ -73,12 +71,6 @@ public class AndroidCurrentLocationSeederTest {
 
     @NonNull
     private static AndroidCurrentLocationSeeder seeder(@NonNull LocationManager locationManager) {
-        return new AndroidCurrentLocationSeeder(locationManager, new NoOpLocationListener(), Runnable::run);
-    }
-
-    private static final class NoOpLocationListener implements LocationListener {
-        @Override
-        public void onLocationChanged(@NonNull Location location) {
-        }
+        return new AndroidCurrentLocationSeeder(locationManager, seed -> { }, Runnable::run);
     }
 }

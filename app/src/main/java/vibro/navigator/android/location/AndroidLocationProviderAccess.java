@@ -1,6 +1,5 @@
 package vibro.navigator.android.location;
 
-import android.annotation.SuppressLint;
 import android.content.Context;
 import android.location.Location;
 import android.location.LocationListener;
@@ -33,8 +32,6 @@ public final class AndroidLocationProviderAccess implements NavigationLocationPr
     private final Context context;
     @Nullable
     private final LocationManager locationManager;
-    private final LocationListener listener;
-    private final Executor locationCallbackExecutor;
     private final AndroidCurrentLocationSeeder currentLocationSeeder;
     private final AndroidLocationSubscriptions subscriptions;
 
@@ -45,14 +42,10 @@ public final class AndroidLocationProviderAccess implements NavigationLocationPr
     ) {
         this.context = context;
         this.locationManager = locationManager;
-        this.listener = new AndroidLocationListenerAdapter(listener);
-        this.locationCallbackExecutor = ContextCompat.getMainExecutor(context);
+        Executor locationCallbackExecutor = ContextCompat.getMainExecutor(context);
         this.subscriptions = new AndroidLocationSubscriptions(locationManager, locationCallbackExecutor, listener);
         this.currentLocationSeeder = new AndroidCurrentLocationSeeder(
-                locationManager,
-                this.listener,
-                locationCallbackExecutor
-        );
+                locationManager, listener::onCurrentLocationSeed, locationCallbackExecutor);
     }
 
     @Override
@@ -136,7 +129,6 @@ public final class AndroidLocationProviderAccess implements NavigationLocationPr
 
     @Override
     public void removeUpdates() {
-        removeLegacyUpdates(locationManager, listener);
         subscriptions.clear();
     }
 
@@ -185,20 +177,6 @@ public final class AndroidLocationProviderAccess implements NavigationLocationPr
         } catch (Exception e) {
             AppLogger.w(TAG, "Failed to read provider state provider=" + provider, e);
             return false;
-        }
-    }
-
-    @SuppressLint("MissingPermission")
-    private static void removeLegacyUpdates(
-            @Nullable LocationManager locationManager,
-            @NonNull LocationListener listener
-    ) {
-        try {
-            if (locationManager != null) {
-                locationManager.removeUpdates(listener);
-            }
-        } catch (SecurityException e) {
-            AppLogger.w(TAG, "Permission denied while removing legacy location updates", e);
         }
     }
 

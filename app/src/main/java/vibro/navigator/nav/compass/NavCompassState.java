@@ -298,17 +298,11 @@ public final class NavCompassState {
         this.orientationCue = input.orientationCue;
     }
 
-    private NavCompassState(
-            @NonNull NavCompassState source,
-            @NonNull CompassStreetOverlay streetOverlay
-    ) {
-        this(source, source.displayMode, streetOverlay);
-    }
-
     NavCompassState(
             @NonNull NavCompassState source,
             @NonNull CompassDisplayMode displayMode,
-            @NonNull CompassStreetOverlay streetOverlay
+            @NonNull CompassStreetOverlay streetOverlay,
+            @Nullable CompassOrientationCue orientationCue
     ) {
         this.displayMode = displayMode;
         radiusState = source.radiusState;
@@ -319,7 +313,7 @@ public final class NavCompassState {
         hintPoints = source.hintPoints;
         blockedAreas = source.blockedAreas;
         this.streetOverlay = streetOverlay;
-        orientationCue = source.orientationCue;
+        this.orientationCue = orientationCue;
         routeGeometry = source.routeGeometry;
         currentLatitude = source.currentLatitude;
         currentLongitude = source.currentLongitude;
@@ -414,7 +408,12 @@ public final class NavCompassState {
 
     @NonNull
     public NavCompassState withStreetOverlay(@NonNull CompassStreetOverlay streetOverlay) {
-        return new NavCompassState(this, streetOverlay);
+        return new NavCompassState(this, displayMode, streetOverlay, orientationCue);
+    }
+
+    @NonNull
+    public NavCompassState withoutOrientationCue() {
+        return new NavCompassState(this, displayMode, streetOverlay, null);
     }
 
     private static float sanitizeVisibleRadiusMeters(float visibleRadiusMeters, float fallbackVisibleRadiusMeters) {

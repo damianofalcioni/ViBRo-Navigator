@@ -87,13 +87,13 @@ final class NavigationLocationDebugLogger {
                 ? "accuracy_improvement_below_switch_margin" : "selected_accuracy_or_provider_hysteresis";
     }
 
-    static void reacquiringAfterLongGap(@NonNull NavigationLocation selected, long gapMs) {
+    static void reacquiring(@NonNull NavigationLocation selected, long gapMs, boolean providerRestarted) {
         if (!AppLogger.isLoggingEnabled()) {
             return;
         }
         AppLogger.i(TAG, "Reacquiring NavigationLocation after interruption raw="
                 + NavigationLocationFormatter.format(selected)
-                + " gapMs=" + gapMs);
+                + " gapMs=" + gapMs + " providerRestarted=" + providerRestarted);
     }
 
     static void resettingStartupFilter(@NonNull NavigationLocation selected) {

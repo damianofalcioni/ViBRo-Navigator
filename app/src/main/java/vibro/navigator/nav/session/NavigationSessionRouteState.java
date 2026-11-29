@@ -149,7 +149,7 @@ public final class NavigationSessionRouteState {
             @Nullable Double actualBearingDegrees,
             long nowMs,
             long fastChecksUntilMs,
-            boolean reacquiringAfterLongGap
+            boolean verifyReacquiredPosition
     ) {
         boolean wasBeeline = isBeelineGuidanceActive();
         NavigationRouteEvaluation evaluation = components.routeEvaluator.evaluateLocation(
@@ -161,7 +161,7 @@ public final class NavigationSessionRouteState {
                 actualBearingDegrees,
                 nowMs,
                 fastChecksUntilMs,
-                reacquiringAfterLongGap,
+                verifyReacquiredPosition,
                 singleInstructionMode
         );
         components.headingHandoff.onLocationEvaluated(wasBeeline, filtered,

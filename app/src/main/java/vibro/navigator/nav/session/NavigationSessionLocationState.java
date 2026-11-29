@@ -30,6 +30,7 @@ public final class NavigationSessionLocationState {
     private int motionRevision;
     private final NavigationLocationDebugLogger debugLogger = new NavigationLocationDebugLogger();
     private String activeProviders;
+    private boolean providerRecoveryPending;
 
     public void reset() {
         diagnostics.reset();
@@ -39,13 +40,14 @@ public final class NavigationSessionLocationState {
         locationUpdateCount = 0;
         debugLogger.reset();
         activeProviders = null;
+        providerRecoveryPending = false;
         reacquisitionTracker.reset();
         liveLocationCoordinator.reset();
     }
 
     void prepareProviderRecovery() {
         liveLocationCoordinator.reset();
-        reacquisitionTracker.invalidatePreviousFix();
+        providerRecoveryPending = true;
     }
 
     public void onProviderDisabled(@NonNull String provider) {
@@ -112,19 +114,13 @@ public final class NavigationSessionLocationState {
             return Update.dropped();
         }
         boolean reacquiringAfterLongGap = reacquisitionTracker.isReacquiring(nowMs, expectedUpdateIntervalMs);
-        if (reacquiringAfterLongGap) {
-            kalman.reset();
-            motionModel.reset();
-            motionRevision++;
-            NavigationLocationDebugLogger.reacquiringAfterLongGap(
-                    selected,
-                    reacquisitionTracker.gapMs(nowMs)
-            );
+        boolean startsNewSegment = providerRecoveryPending || reacquiringAfterLongGap;
+        if (startsNewSegment) {
+            resetMotionFilter();
+            NavigationLocationDebugLogger.reacquiring(selected, reacquisitionTracker.gapMs(nowMs), providerRecoveryPending);
         } else if (NavigationStartupLocationSelector.shouldResetFilter(
                 motionModel.getLastFilteredLocation(), selected, nowMs, allowStartupFilterReset)) {
-            kalman.reset();
-            motionModel.reset();
-            motionRevision++;
+            resetMotionFilter();
             NavigationLocationDebugLogger.resettingStartupFilter(selected);
         }
         NavigationLocation filtered = kalman.update(selected);
@@ -139,10 +135,19 @@ public final class NavigationSessionLocationState {
         locationUpdateCount++;
         diagnostics.accepted(selected.getProvider());
         reacquisitionTracker.recordAccepted(nowMs);
+        boolean verifyRoutePosition = reacquiringAfterLongGap || (providerRecoveryPending
+                && !NavigationStartupLocationSelector.isUsableForRouteStart(filtered, nowMs));
+        providerRecoveryPending = false;
         NavigationLocationDebugLogger.accepted(locationUpdateCount, selected, filtered,
                 motionModel.isLikelyStationary(), motionModel.speedMps(filtered), motionModel.needsDepartureChecks());
         debugLogger.motion(motionModel.motionState(), motionModel.motionReason(), nowMs);
-        return Update.accepted(filtered, reacquiringAfterLongGap);
+        return Update.accepted(filtered, verifyRoutePosition, startsNewSegment);
+    }
+
+    private void resetMotionFilter() {
+        kalman.reset();
+        motionModel.reset();
+        motionRevision++;
     }
 
     private LiveLocationCoordinator.Selection selectRawLocation(NavigationLocation location, long nowMs) {
@@ -231,37 +236,40 @@ public final class NavigationSessionLocationState {
 
     public static final class Update {
         private final boolean dropped;
-        private final boolean reacquiringAfterLongGap;
+        private final boolean verifyRoutePosition;
+        private final boolean startsNewSegment;
         @Nullable
         private final NavigationLocation filteredLocation;
 
-        private Update(boolean dropped, boolean reacquiringAfterLongGap, @Nullable NavigationLocation filteredLocation) {
+        private Update(boolean dropped, boolean verifyRoutePosition, boolean startsNewSegment,
+                @Nullable NavigationLocation filteredLocation) {
             this.dropped = dropped;
-            this.reacquiringAfterLongGap = reacquiringAfterLongGap;
+            this.verifyRoutePosition = verifyRoutePosition;
+            this.startsNewSegment = startsNewSegment;
             this.filteredLocation = filteredLocation;
         }
 
         @NonNull
         public static Update dropped() {
-            return new Update(true, false, null);
+            return new Update(true, false, false, null);
         }
 
         @NonNull
-        public static Update accepted(@NonNull NavigationLocation filteredLocation) {
-            return accepted(filteredLocation, false);
+        private static Update accepted(NavigationLocation filteredLocation, boolean verifyRoutePosition,
+                boolean startsNewSegment) {
+            return new Update(false, verifyRoutePosition, startsNewSegment, filteredLocation);
         }
 
-        @NonNull
-        public static Update accepted(@NonNull NavigationLocation filteredLocation, boolean reacquiringAfterLongGap) {
-            return new Update(false, reacquiringAfterLongGap, filteredLocation);
+        boolean startsNewSegment() {
+            return startsNewSegment;
         }
 
         public boolean isDropped() {
             return dropped;
         }
 
-        public boolean isReacquiringAfterLongGap() {
-            return reacquiringAfterLongGap;
+        boolean shouldVerifyRoutePosition() {
+            return verifyRoutePosition;
         }
 
         @NonNull

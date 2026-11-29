@@ -157,7 +157,7 @@ final class NavigationSessionLocationEvaluator {
                 nowMs,
                 locationState.displaySpeedMps(filtered),
                 locationState.isLikelyStationary(nowMs),
-                update.isReacquiringAfterLongGap(),
+                update.startsNewSegment(),
                 stationarySleepEndedAtMs,
                 locationState.isMotionKnown(nowMs)
         );
@@ -216,7 +216,7 @@ final class NavigationSessionLocationEvaluator {
                 locationState.trustedActualBearingDegreesForReroute(filtered),
                 nowMs,
                 fastChecksUntilMs,
-                update.isReacquiringAfterLongGap()
+                update.shouldVerifyRoutePosition()
         );
         routeState.recordRecalculationFixPath(
                 filtered,

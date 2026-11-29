@@ -78,7 +78,7 @@ final class NavigationRouteEvaluator {
             @Nullable Double actualBearingDegrees,
             long nowMs,
             long fastChecksUntilMs,
-            boolean reacquiringAfterLongGap,
+            boolean verifyReacquiredPosition,
             boolean singleInstructionMode
     ) {
 
@@ -110,7 +110,7 @@ final class NavigationRouteEvaluator {
             return NavigationRouteEvaluation.keepRoute(Collections.emptyList(), REACQUISITION_FOLLOW_UP_INTERVAL_MS, false);
         }
         match = directGuidanceEvaluator.constrainRouteMatch(filtered, match);
-        if (reacquiringAfterLongGap && !directGuidanceEvaluator.isRouteBeelineActive()) {
+        if (verifyReacquiredPosition && !directGuidanceEvaluator.isRouteBeelineActive()) {
             return keepRouteWhileReacquiring(
                     filtered,
                     match,
@@ -390,8 +390,8 @@ final class NavigationRouteEvaluator {
             boolean singleInstructionMode,
             boolean stableOnRouteSample
     ) {
-        boolean freshLocation = NavigationMotionState.isFresh(filtered.getElapsedRealtimeOrTimeMs(), nowMs);
-        boolean trustworthyProgress = stableOnRouteSample && freshLocation;
+        boolean trustworthyProgress = stableOnRouteSample
+                && NavigationMotionState.isFresh(filtered.getElapsedRealtimeOrTimeMs(), nowMs);
         geometryState.rememberSegment(match);
         routeHistory.recordProgress(match);
         NavigationTurnState.Progress progress = turnState.evaluate(
@@ -408,7 +408,7 @@ final class NavigationRouteEvaluator {
         );
         var turnEvents = progress.turnEvents;
         float accuracyMeters = filtered.hasAccuracy() ? filtered.getAccuracy() : Float.MAX_VALUE;
-        if (freshLocation && !directGuidanceEvaluator.hasActiveDirectTarget()
+        if (trustworthyProgress && !directGuidanceEvaluator.hasActiveDirectTarget()
                 && RouteStartApproach.isInsideOriginalRouteThreshold(match, accuracyMeters)) {
             turnEvents = turnState.resolveDeferredInitialTurn(geometryState.route(), geometryState.polylineIndex(),
                     match, etaSpeedMps, accuracyMeters, turnEvents, singleInstructionMode);

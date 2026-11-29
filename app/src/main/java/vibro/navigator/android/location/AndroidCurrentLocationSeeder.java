@@ -2,7 +2,6 @@ package vibro.navigator.android.location;
 
 import android.annotation.SuppressLint;
 import android.location.Location;
-import android.location.LocationListener;
 import android.location.LocationManager;
 import android.os.Build;
 import android.os.CancellationSignal;
@@ -14,16 +13,20 @@ import java.util.concurrent.Executor;
 import java.util.function.Consumer;
 
 import vibro.navigator.logging.AppLogger;
+import vibro.navigator.nav.location.NavigationLocation;
 import vibro.navigator.nav.location.NavigationLocationFormatter;
 import vibro.navigator.nav.location.NavigationLocationProviders;
 
 final class AndroidCurrentLocationSeeder {
+    interface SeedListener {
+        void onSeed(NavigationLocation seed);
+    }
 
     private static final String TAG = "NavLocation";
 
     @Nullable
     private final LocationManager locationManager;
-    private final LocationListener listener;
+    private final SeedListener seedListener;
     private final Executor locationCallbackExecutor;
 
     @Nullable
@@ -33,11 +36,11 @@ final class AndroidCurrentLocationSeeder {
 
     AndroidCurrentLocationSeeder(
             @Nullable LocationManager locationManager,
-            @NonNull LocationListener listener,
+            @NonNull SeedListener seedListener,
             @NonNull Executor locationCallbackExecutor
     ) {
         this.locationManager = locationManager;
-        this.listener = listener;
+        this.seedListener = seedListener;
         this.locationCallbackExecutor = locationCallbackExecutor;
     }
 
@@ -138,14 +141,14 @@ final class AndroidCurrentLocationSeeder {
                 return;
             }
             clearCurrentLocationCancellation(provider, cancellationSignal);
-            if (location == null) {
-                AppLogger.d(TAG, "Current location seed returned null provider=" + provider);
+            NavigationLocation seed = AndroidLocationConverter.toNavigationLocation(location);
+            if (seed == null) {
+                AppLogger.d(TAG, "Current location seed unavailable provider=" + provider);
                 return;
             }
             AppLogger.i(TAG, "Received current location seed provider=" + provider
-                    + " location=" + NavigationLocationFormatter.format(
-                    AndroidLocationConverter.toNavigationLocation(location)));
-            listener.onLocationChanged(location);
+                    + " location=" + NavigationLocationFormatter.format(seed));
+            seedListener.onSeed(seed);
         };
         try {
             locationManager.getCurrentLocation(provider, cancellationSignal, locationCallbackExecutor, consumer);

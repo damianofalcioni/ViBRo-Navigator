@@ -105,6 +105,41 @@ public class NavigationReadyRouteNotificationTest {
         assertTrue(next.turnEvents.stream().noneMatch(event -> event.type == NavigationTurnEvent.Type.INITIAL));
     }
 
+    @Test
+    public void rerouteAppliedDuringPauseUsesTheDueApproachingAlert() {
+        Fixture fixture = new Fixture(false);
+        fixture.confirm();
+        assertTrue(fixture.session.pause());
+        fixture.deliver();
+
+        NavigationSessionContextResources.prepareProviderRecovery(fixture.session);
+        assertTrue(fixture.session.resume());
+        var resumed = fixture.accept(20_000, .0003, .0009);
+        assertEquals(1, resumed.turnEvents.size());
+        assertEquals(NavigationTurnEvent.Type.IMMINENT, resumed.turnEvents.get(0).type);
+        fixture.delivery.dispatch(resumed.turnEvents);
+        var next = fixture.accept(21_000, .0003, .00091);
+        assertTrue(next.turnEvents.isEmpty());
+        assertEquals(Arrays.asList(WARNING, TURN), fixture.foreground.posts);
+    }
+
+    @Test
+    public void rerouteAppliedDuringPauseWaitsForTrustedProgressAfterALongGap() {
+        Fixture fixture = new Fixture(false);
+        fixture.confirm();
+        assertTrue(fixture.session.pause());
+        fixture.deliver();
+
+        NavigationSessionContextResources.prepareProviderRecovery(fixture.session);
+        assertTrue(fixture.session.resume());
+        var first = fixture.accept(30_000, .0003, .0009);
+        assertFalse(first.isDropped());
+        assertTrue(first.turnEvents.isEmpty());
+        var next = fixture.accept(32_000, .0003, .00091);
+        assertEquals(1, next.turnEvents.size());
+        assertEquals(NavigationTurnEvent.Type.IMMINENT, next.turnEvents.get(0).type);
+    }
+
     private static final class Fixture {
         private final NavigationSession session = new NavigationSession();
         private final Foreground foreground = new Foreground();

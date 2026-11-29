@@ -6,6 +6,10 @@ import androidx.annotation.Nullable;
 public interface NavigationLocationListener {
     void onLocationChanged(@NonNull NavigationLocation location);
 
+    default void onCurrentLocationSeed(@NonNull NavigationLocation location) {
+        onLocationChanged(location);
+    }
+
     void onProviderEnabled(@NonNull String provider);
 
     void onProviderDisabled(@NonNull String provider);

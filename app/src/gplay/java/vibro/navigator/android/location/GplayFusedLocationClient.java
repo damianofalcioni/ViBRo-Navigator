@@ -18,8 +18,6 @@ import com.google.android.gms.location.LocationResult;
 import com.google.android.gms.location.LocationServices;
 import com.google.android.gms.location.Priority;
 
-import java.util.Collections;
-
 import vibro.navigator.logging.AppLogger;
 import vibro.navigator.nav.location.FusedLocationDiagnosticClient;
 import vibro.navigator.nav.location.NavigationLocationListener;
@@ -38,6 +36,8 @@ public final class GplayFusedLocationClient implements FusedLocationUpdateClient
     private final FusedLocationProviderClient client;
     @Nullable
     private final LocationCallback callback;
+    @Nullable
+    private final NavigationLocationListener listener;
     @NonNull
     private final GplayCurrentLocationSeedRequest currentLocationSeedRequest =
             new GplayCurrentLocationSeedRequest();
@@ -45,25 +45,16 @@ public final class GplayFusedLocationClient implements FusedLocationUpdateClient
     private final GplayFusedUpdateFailureHandler updateFailureHandler =
             new GplayFusedUpdateFailureHandler();
 
-    public GplayFusedLocationClient(
-            @NonNull Context context,
-            @NonNull NavigationLocationListener listener
-    ) {
-        this(context, createLocationCallback(listener));
+    public GplayFusedLocationClient(@NonNull Context context, @Nullable NavigationLocationListener listener) {
+        this.context = context.getApplicationContext();
+        this.client = LocationServices.getFusedLocationProviderClient(this.context);
+        this.listener = listener;
+        this.callback = listener == null ? null : createLocationCallback(listener);
     }
 
     @NonNull
     public static FusedLocationDiagnosticClient diagnosticClient(@NonNull Context context) {
-        return new GplayFusedLocationClient(context, (LocationCallback) null);
-    }
-
-    private GplayFusedLocationClient(
-            @NonNull Context context,
-            @Nullable LocationCallback callback
-    ) {
-        this.context = context.getApplicationContext();
-        this.client = LocationServices.getFusedLocationProviderClient(this.context);
-        this.callback = callback;
+        return new GplayFusedLocationClient(context, null);
     }
 
     public static boolean isRuntimeAvailable(@NonNull Context context) {
@@ -222,12 +213,13 @@ public final class GplayFusedLocationClient implements FusedLocationUpdateClient
             AppLogger.d(TAG, "Ignoring stale fused current location seed");
             return;
         }
-        if (location == null) {
-            AppLogger.d(TAG, "Fused current location seed returned null");
+        NavigationLocation seed = AndroidLocationConverter.toNavigationLocation(location);
+        if (seed == null || listener == null) {
+            AppLogger.d(TAG, "Fused current location seed unavailable");
             return;
         }
         AppLogger.i(TAG, "Received fused current location seed");
-        callback.onLocationResult(LocationResult.create(Collections.singletonList(location)));
+        listener.onCurrentLocationSeed(seed);
     }
 
     private static int runtimeStatus(@NonNull Context context) {

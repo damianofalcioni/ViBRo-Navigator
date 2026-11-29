@@ -174,6 +174,9 @@ public final class TestNavigationTextResources implements NavigationTextResource
                 R.string.nav_paused_notice,
                 "Navigation is paused. Tap Resume navigation to continue live guidance."
         );
+        strings.put(R.string.nav_paused_location_off, "Paused: Location is off");
+        strings.put(R.string.nav_paused_waiting_for_location, "Paused: Waiting for location");
+        strings.put(R.string.nav_turn_on_location_to_resume, "Turn on Location to resume navigation.");
         strings.put(R.string.format_progress_line, "%1$s: %2$s • %3$s • %4$s");
         strings.put(R.string.nav_destination_reached, "Destination reached");
         strings.put(R.string.notification_off_route_title, "Off route");

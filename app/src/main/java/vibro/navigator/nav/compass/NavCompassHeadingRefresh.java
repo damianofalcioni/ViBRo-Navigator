@@ -42,7 +42,8 @@ public final class NavCompassHeadingRefresh {
                         source.displayMode.straightLineMode,
                         headingSource
                 ),
-                source.streetOverlay
+                source.streetOverlay,
+                source.orientationCue
         );
     }
 

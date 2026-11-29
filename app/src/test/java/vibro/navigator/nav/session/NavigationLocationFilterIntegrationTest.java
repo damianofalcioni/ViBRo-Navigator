@@ -36,10 +36,10 @@ public class NavigationLocationFilterIntegrationTest {
         state.onRawLocationChanged(walking, 1000, false, 60000);
         walking = fix(61000, 84);
         walking.setSpeed(1.4f);
-        assertFalse(state.onRawLocationChanged(walking, 61000, false, 60000).isReacquiringAfterLongGap());
+        assertFalse(state.onRawLocationChanged(walking, 61000, false, 60000).shouldVerifyRoutePosition());
         NavigationSessionLocationState.Update stop = state.onRawLocationChanged(fix(121000, 0), 121000, false, 60000);
         assertFalse(stop.isDropped());
-        assertFalse(stop.isReacquiringAfterLongGap());
+        assertFalse(stop.shouldVerifyRoutePosition());
         for (long time = 124000; time <= 136000; time += 3000) {
             NavigationSessionLocationState.Update next = state.onRawLocationChanged(fix(time, 0), time, false, 3000);
             assertFalse(next.isDropped());

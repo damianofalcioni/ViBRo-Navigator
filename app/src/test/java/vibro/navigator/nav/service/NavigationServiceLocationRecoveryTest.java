@@ -30,7 +30,7 @@ public class NavigationServiceLocationRecoveryTest {
     public void coarseOnlyNetworkUsesNormalRetryUntilItsFirstLiveFix() {
         Fixture fixture = new Fixture(false, true, true);
         var cachedSeed = new NavigationLocation(NETWORK_PROVIDER);
-        fixture.controller.recordAcceptedLocationUpdate(cachedSeed, true);
+        fixture.controller.recordAcceptedLocationUpdate(cachedSeed, false);
         fixture.recovery.onAcceptedFix(cachedSeed, cachedSeed, false);
         assertEquals(31_000L, fixture.alarm.deadlineMs);
         fixture.clock.nowMs = 2_000L;
@@ -392,7 +392,7 @@ public class NavigationServiceLocationRecoveryTest {
             location.setTime(clock.nowMs, clock.nowMs);
             location.setAccuracy(20f);
             controller.acquisition().recordRawLocation(location);
-            controller.recordAcceptedLocationUpdate(location, false);
+            controller.recordAcceptedLocationUpdate(location, true);
             recovery.onAcceptedFix(location, location, false);
         }
     }

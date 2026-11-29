@@ -197,7 +197,7 @@ public class NavigationSessionLocationStateTest {
                 state.onRawLocationChanged(reacquiredLocation, 17_000L);
         NavigationLocation filtered = accepted.getFilteredLocation();
 
-        assertTrue(accepted.isReacquiringAfterLongGap());
+        assertTrue(accepted.shouldVerifyRoutePosition());
         assertEquals(reacquiredLocation.getLatitude(), filtered.getLatitude(), 0.0);
         assertEquals(reacquiredLocation.getLongitude(), filtered.getLongitude(), 0.0);
         assertEquals(0.0f, state.speedMps(filtered), 0.0f);
@@ -267,7 +267,7 @@ public class NavigationSessionLocationStateTest {
                 5_000L
         );
 
-        assertFalse(accepted.isReacquiringAfterLongGap());
+        assertFalse(accepted.shouldVerifyRoutePosition());
     }
 
     @Test
@@ -283,7 +283,7 @@ public class NavigationSessionLocationStateTest {
                 60_000L
         );
 
-        assertFalse(accepted.isReacquiringAfterLongGap());
+        assertFalse(accepted.shouldVerifyRoutePosition());
     }
 
     @Test

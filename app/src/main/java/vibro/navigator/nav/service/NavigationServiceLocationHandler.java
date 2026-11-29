@@ -2,7 +2,6 @@ package vibro.navigator.nav.service;
 
 import vibro.navigator.nav.location.NavigationLocationController;
 import vibro.navigator.nav.location.NavigationLocationFormatter;
-import vibro.navigator.nav.location.NavigationLocationUpdateResult;
 import vibro.navigator.nav.session.NavigationSession;
 import vibro.navigator.nav.session.NavigationSessionContextResources;
 import vibro.navigator.nav.time.ElapsedRealtimeClock;
@@ -18,6 +17,7 @@ import vibro.navigator.logging.NavigationEvaluationTrace;
 import vibro.navigator.android.power.AndroidNavigationBatteryLogger;
 
 public final class NavigationServiceLocationHandler implements NavigationLocationListener {
+    private enum LocationSource { SUBSCRIPTION, CURRENT_SEED, STARTUP_SEED, SIMULATION }
 
     public interface CurrentLocationSeedPolicy {
         boolean isCurrentLocationSeedAllowed();
@@ -70,7 +70,7 @@ public final class NavigationServiceLocationHandler implements NavigationLocatio
         this.stateEmitter = stateEmitter;
         batteryLogger = new AndroidNavigationBatteryLogger(context);
         simulation = new NavigationServiceSimulation(context, navigationSession, elapsedRealtimeClock,
-                location -> handleLocation(location, false));
+                location -> handleLocation(location, LocationSource.SIMULATION));
     }
 
     NavigationServiceSimulation simulation() { return simulation; }
@@ -99,7 +99,7 @@ public final class NavigationServiceLocationHandler implements NavigationLocatio
         NavigationLocation seed = controller.getBestStartupLastKnownLocation(nowMs);
         if (seed != null) {
             AppLogger.i(TAG, "Using last known location as seed " + NavigationLocationFormatter.format(seed));
-            handleLocation(seed, true);
+            handleLocation(seed, LocationSource.STARTUP_SEED);
         } else {
             AppLogger.w(TAG, "No usable cached location available at navigation start "
                     + controller.describeAvailability());
@@ -108,25 +108,35 @@ public final class NavigationServiceLocationHandler implements NavigationLocatio
 
     @Override
     public void onLocationChanged(@NonNull NavigationLocation location) {
+        handlePhysicalLocation(location, LocationSource.SUBSCRIPTION);
+    }
+
+    @Override
+    public void onCurrentLocationSeed(@NonNull NavigationLocation location) {
+        handlePhysicalLocation(location, LocationSource.CURRENT_SEED);
+    }
+
+    private void handlePhysicalLocation(NavigationLocation location, LocationSource source) {
         if (simulation.ignorePhysicalProviders() && !currentLocationSeedPolicy.isCurrentLocationSeedAllowed()) {
             return;
         }
         NavigationServiceLocationControllers controllers = this.controllers;
-        if (simulation.acceptPhysical(location, accepted -> handleLocation(accepted, false)) && controllers != null) {
+        if (simulation.acceptPhysical(location, accepted -> handleLocation(accepted, source)) && controllers != null) {
             controllers.locationController.finishSimulationOrigin();
         }
     }
 
-    private void handleLocation(@NonNull NavigationLocation location, boolean startupSeed) {
+    private void handleLocation(@NonNull NavigationLocation location, LocationSource source) {
         long nowMs = elapsedRealtimeClock.elapsedRealtimeMs();
-        if (navigationSession.isPaused() && (startupSeed || !locationPause.isPostEnableFix(location, nowMs))) {
+        if (!locationPause.canEvaluateLocation(navigationSession.isPaused(), source == LocationSource.SUBSCRIPTION,
+                location, nowMs)) {
             return;
         }
         NavigationEvaluationTrace.run(location.getProvider(), location.getElapsedRealtimeOrTimeMs(),
-                () -> evaluateLocation(location, startupSeed, nowMs));
+                () -> evaluateLocation(location, source, nowMs));
     }
 
-    private void evaluateLocation(@NonNull NavigationLocation location, boolean startupSeed, long nowMs) {
+    private void evaluateLocation(@NonNull NavigationLocation location, LocationSource source, long nowMs) {
         AppLogger.d(TAG, "Location evaluation received elapsedRealtimeMs=" + elapsedRealtimeClock.elapsedRealtimeMs()
                 + " uptimeMs=" + elapsedRealtimeClock.uptimeMs());
         NavigationServiceLocationControllers controllers = this.controllers;
@@ -142,12 +152,18 @@ public final class NavigationServiceLocationHandler implements NavigationLocatio
         controllers.locationController.acquisition().recordRawLocation(location);
         navigationSession.setActiveLocationProviders(controllers.locationController.activeProviderSummary());
         batteryLogger.record(nowMs, controllers.locationController.activeProviderSummary(), expectedUpdateIntervalMs);
-        NavigationLocationUpdateResult result = evaluateSession(location, startupSeed, nowMs, expectedUpdateIntervalMs);
+        var result = navigationSession.isPaused()
+                ? NavigationSessionContextResources.onRecoveryLocation(navigationSession, context, location, nowMs,
+                        expectedUpdateIntervalMs, locationPause::onRecoveryFixAccepted)
+                : source == LocationSource.STARTUP_SEED
+                        ? NavigationSessionContextResources.onStartupLocationSeed(
+                                navigationSession, context, location, nowMs, expectedUpdateIntervalMs)
+                        : navigationSession.onRawLocationChanged(context, location, nowMs, expectedUpdateIntervalMs);
         if (result.isDropped()) {
             return;
         }
         NavigationLocation filtered = result.filteredLocation;
-        controllers.locationController.recordAcceptedLocationUpdate(filtered, startupSeed);
+        controllers.locationController.recordAcceptedLocationUpdate(filtered, source == LocationSource.SUBSCRIPTION);
         routing.apply(result, controllers.locationController, controllers.foregroundController);
         acceptedLocationSink.onAcceptedLocation(location, filtered,
                 NavigationLocationUpdateRequestPolicy.canSleep(context, navigationSession));
@@ -160,17 +176,6 @@ public final class NavigationServiceLocationHandler implements NavigationLocatio
                 controllers.foregroundController
         );
         stateEmitter.run();
-    }
-
-    private NavigationLocationUpdateResult evaluateSession(NavigationLocation location, boolean startupSeed,
-            long nowMs, long intervalMs) {
-        if (navigationSession.isPaused()) {
-            return NavigationSessionContextResources.onRecoveryLocation(
-                    navigationSession, context, location, nowMs, intervalMs, locationPause::onRecoveryFixAccepted);
-        }
-        return startupSeed ? NavigationSessionContextResources.onStartupLocationSeed(
-                navigationSession, context, location, nowMs, intervalMs)
-                : navigationSession.onRawLocationChanged(context, location, nowMs, intervalMs);
     }
 
     @Override

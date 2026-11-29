@@ -91,3 +91,15 @@ Reviewed route continuity, stop and destination arrival, ordinary BRouter road h
 $reviewFilters = @('--tests','*AndroidLocationModeNavigationTest','--tests','*NavigationArrival*Test','--tests','*NavigationRoundTripArrival*Test','--tests','*RouteStartDivergenceIntegrationTest','--tests','*NativeBeelineRecoveryIntegrationTest')
 .\gradlew.bat testFdroidDebugUnitTest @reviewFilters testGplayDebugUnitTest @reviewFilters --tests '*ViBRoCarHostNavigationTest' --tests '*ViBRoCarGuidanceGplayTest' --continue --offline --max-workers 4
 ```
+
+## Remaining review fixes
+
+The user asked to fix all four open findings. Provider restoration now re-anchors the filter and trip segment separately from the route-position check. A brief restart can process a precise on-route fix through the usual turn planner. Actual long gaps and coarse recovery fixes still require verification. Deferred initial alerts wait for trusted progress and give a due approaching alert priority. The phone and car hide the compass direction cue while Location is unavailable. The Android and Google location adapters deliver one-shot results separately from subscription fixes, so a seed can update guidance without extending the stall deadline.
+
+Six new tests cover the four reproductions and a longer-gap control. The final run passed PMD, debug lint, unsigned release assembly, and both full debug JVM suites. F-Droid ran 2,339 tests and Google Play ran 2,479, with zero failures or skips. Verification was automated only. No Gradle tasks are running. The existing Gradle deprecation notice remains. Local output is in `.codex-temp/location-recovery-final-checks.log`.
+
+```powershell
+.\gradlew.bat complexityCheck lintFdroidDebug lintGplayDebug assembleFdroidRelease assembleGplayRelease testFdroidDebugUnitTest testGplayDebugUnitTest --continue --offline --max-workers 4
+```
+
+The recorded run also used an ignored temporary Gradle init script at `.codex-temp/location-recovery-forks.gradle` with `maxParallelForks = 2` for test tasks.

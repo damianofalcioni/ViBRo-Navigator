@@ -112,6 +112,38 @@ public class AndroidLocationModeNavigationTest {
     }
 
     @Test
+    public void approximateResumeDoesNotTreatTheOneShotSeedAsASubscriptionFix() {
+        shadowOf(app).grantPermissions(Manifest.permission.ACCESS_COARSE_LOCATION);
+        prepareProvider(LocationManager.NETWORK_PROVIDER);
+        var controller = Robolectric.buildService(NavigationService.class).create();
+        try {
+            var state = new AtomicReference<NavState>();
+            var service = controller.get();
+            var binder = start(service, state);
+            location.simulateLocation(newFix(LocationManager.NETWORK_PROVIDER, SystemClock.elapsedRealtimeNanos(), 1_000));
+            shadowOf(Looper.getMainLooper()).idle();
+            long prePauseFix = state.get().gpsStatus.telemetry.fixElapsedRealtimeMs;
+            binder.pause();
+            shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(5));
+            long seedTime = SystemClock.elapsedRealtimeNanos();
+            location.simulateLocation(newFix(LocationManager.NETWORK_PROVIDER, seedTime, 1_000));
+            shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(2));
+            assertEquals(prePauseFix, state.get().gpsStatus.telemetry.fixElapsedRealtimeMs);
+
+            assertTrue(binder.resume());
+            shadowOf(Looper.getMainLooper()).idle();
+            assertEquals(seedTime / 1_000_000L, state.get().gpsStatus.telemetry.fixElapsedRealtimeMs);
+            assertEquals(LocationAvailability.AVAILABLE, state.get().pauseStatus.locationAvailability);
+
+            checkForStall(service);
+            assertEquals(LocationAvailability.WAITING, state.get().pauseStatus.locationAvailability);
+            assertFalse(binder.isPaused());
+        } finally {
+            controller.destroy();
+        }
+    }
+
+    @Test
     public void locationOffClearsLiveSpeedInThePublishedSnapshot() {
         prepareLocation();
         var controller = Robolectric.buildService(NavigationService.class).create();
