@@ -72,3 +72,13 @@ After removing the temporary reproduction, all 17 focused F-Droid and 29 focused
 ```powershell
 .\gradlew.bat testFdroidDebugUnitTest --tests '*NavigationRoadOrientationCueTest' --tests '*NavigationReadyRouteNotificationTest' --tests '*AndroidLocationModeNavigationTest' testGplayDebugUnitTest --tests '*NavigationRoadOrientationCueTest' --tests '*NavigationReadyRouteNotificationTest' --tests '*AndroidLocationModeNavigationTest' --tests '*ViBRoCarGuidanceGplayTest' --continue --offline --max-workers 4
 ```
+
+## Third follow-up review
+
+The user asked for another review of meaningful regressions against `main`. A temporary Robolectric test reproduced an approximate-location recovery regression in both flavors with the Android network provider. Manually pause navigation, allow Android to obtain an updated cached network fix while paused, then resume with no callbacks from the ongoing subscription. The one-shot `getCurrentLocation()` result is accepted through the live callback. Acquisition treats it as the subscription's first accepted fix and schedules recovery after 615 seconds. The app still reports Location as available at the 40-second check. The previous code used the normal 30-second stall window for this request cadence. Keep cached and one-shot fixes usable for guidance and require an actual subscription fix before extending its stall window.
+
+The temporary probe was removed. A clean focused run passed 24 tests in each flavor with no failures or skips. Verification was automated. No Gradle tasks are running.
+
+```powershell
+.\gradlew.bat testFdroidDebugUnitTest --tests '*AndroidLocationModeNavigationTest' --tests '*NavigationServiceLocationRecoveryTest' testGplayDebugUnitTest --tests '*AndroidLocationModeNavigationTest' --tests '*NavigationServiceLocationRecoveryTest' --continue --offline --max-workers 4
+```
