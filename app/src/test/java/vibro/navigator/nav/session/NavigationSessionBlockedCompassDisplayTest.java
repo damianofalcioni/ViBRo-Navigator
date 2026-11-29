@@ -41,7 +41,7 @@ public class NavigationSessionBlockedCompassDisplayTest extends NavigationSessio
                 currentLocation.getElapsedRealtimeOrTimeMs()
         );
 
-        List<NogoPoint> blockedPoints = state.addBlockedPointsAhead(currentLocation, 10_000L);
+        List<NogoPoint> blockedPoints = state.components.blockedPointSelector.addBlockedPointsAhead(currentLocation, 10_000L);
         NavState navState = state.buildState(
                 textResources,
                 currentLocation,

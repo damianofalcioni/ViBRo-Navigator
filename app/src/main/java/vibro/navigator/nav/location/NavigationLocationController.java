@@ -230,7 +230,8 @@ public final class NavigationLocationController {
         return nextEvaluationDeadlineElapsedMs;
     }
 
-    public void recordAcceptedLocationUpdate() {
+    public void recordAcceptedLocationUpdate(@Nullable NavigationLocation filtered, boolean startupSeed) {
+        acquisition.recordAcceptedLocation(filtered, startupSeed);
         if (lastRequestedProvider != null) {
             refreshNextEvaluationDeadline(lastRequestedLocationMinTimeMs);
         }
@@ -259,13 +260,13 @@ public final class NavigationLocationController {
     }
 
     private void clearActiveLocationRequest() {
-        acquisition.reset();
         nextEvaluationDeadlineElapsedMs = NavState.NO_DEADLINE;
         lastRequestedLocationMinTimeMs = -1L;
         lastRequestedProvider = null;
         gnssStatusTracker.reset();
         fusedLocationUpdateClient.removeUpdates();
         providerAccess.removeUpdates();
+        acquisition.reset();
     }
 
     private void refreshNextEvaluationDeadline(long minTimeMs) {

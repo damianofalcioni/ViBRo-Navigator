@@ -16,6 +16,7 @@ import vibro.navigator.nav.location.NavigationLocationController;
 import vibro.navigator.nav.startup.NavigationStartupLocationSelector;
 import vibro.navigator.nav.route.NavigationRouteGeometryState;
 import vibro.navigator.nav.route.PolylineIndex;
+import vibro.navigator.nav.route.RouteStartApproach;
 import vibro.navigator.nav.routing.NavigationRouteRecalculationReason;
 import vibro.navigator.logging.AppLogger;
 
@@ -389,8 +390,8 @@ final class NavigationRouteEvaluator {
             boolean singleInstructionMode,
             boolean stableOnRouteSample
     ) {
-        boolean trustworthyProgress = stableOnRouteSample && NavigationMotionState.isFresh(
-                filtered.getElapsedRealtimeOrTimeMs(), nowMs);
+        boolean freshLocation = NavigationMotionState.isFresh(filtered.getElapsedRealtimeOrTimeMs(), nowMs);
+        boolean trustworthyProgress = stableOnRouteSample && freshLocation;
         geometryState.rememberSegment(match);
         routeHistory.recordProgress(match);
         NavigationTurnState.Progress progress = turnState.evaluate(
@@ -405,8 +406,15 @@ final class NavigationRouteEvaluator {
                 fastChecksUntilMs,
                 singleInstructionMode
         );
+        var turnEvents = progress.turnEvents;
+        float accuracyMeters = filtered.hasAccuracy() ? filtered.getAccuracy() : Float.MAX_VALUE;
+        if (freshLocation && !directGuidanceEvaluator.hasActiveDirectTarget()
+                && RouteStartApproach.isInsideOriginalRouteThreshold(match, accuracyMeters)) {
+            turnEvents = turnState.resolveDeferredInitialTurn(geometryState.route(), geometryState.polylineIndex(),
+                    match, etaSpeedMps, accuracyMeters, turnEvents, singleInstructionMode);
+        }
         return NavigationRouteEvaluation.keepForwardRoute(
-                progress.turnEvents,
+                turnEvents,
                 progress.suggestedUpdateIntervalMs,
                 trustworthyProgress,
                 progressTracker.assessDirection(match.alongTrackMeters, nowMs).status

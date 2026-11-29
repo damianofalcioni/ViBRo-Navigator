@@ -131,6 +131,7 @@ final class NavigationServicePause {
 
     private void suspendGuidance() {
         var runtime = runtimeProvider.runtime();
+        runtime.locationRecovery.suspend();
         runtime.stopTrackingAndOrientation();
         runtime.stopManeuverSpeech();
         updateNotification.run();

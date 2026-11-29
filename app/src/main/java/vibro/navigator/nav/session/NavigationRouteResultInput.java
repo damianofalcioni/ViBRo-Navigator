@@ -24,6 +24,7 @@ final class NavigationRouteResultInput {
     public final long beganAt;
     public final long appliedAtElapsedMs;
     public final boolean singleInstructionMode;
+    public final boolean paused;
 
     NavigationRouteResultInput(
             @NonNull NavigationTextResources textResources,
@@ -34,7 +35,8 @@ final class NavigationRouteResultInput {
             boolean likelyStationary,
             long beganAt,
             long appliedAtElapsedMs,
-            boolean singleInstructionMode
+            boolean singleInstructionMode,
+            boolean paused
     ) {
         this.textResources = textResources;
         this.snapshot = snapshot;
@@ -45,6 +47,7 @@ final class NavigationRouteResultInput {
         this.beganAt = beganAt;
         this.appliedAtElapsedMs = appliedAtElapsedMs;
         this.singleInstructionMode = singleInstructionMode;
+        this.paused = paused;
     }
 
     boolean hasFreshLocation() {

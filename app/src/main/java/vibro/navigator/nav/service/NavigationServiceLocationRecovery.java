@@ -71,17 +71,13 @@ final class NavigationServiceLocationRecovery {
     }
 
     boolean isWaitingForFix() {
-        return waitingForFix;
-    }
-
-    void onAcceptedFix() {
-        waitingForFix = false;
-        stallMonitor.recordAcceptedFix(clock.elapsedRealtimeMs());
-        scheduleNextCheck();
+        return running && waitingForFix;
     }
 
     void onAcceptedFix(NavigationLocation raw, NavigationLocation filtered, boolean eligible) {
-        onAcceptedFix();
+        waitingForFix = false;
+        stallMonitor.recordAcceptedFix(clock.elapsedRealtimeMs());
+        scheduleNextCheck();
         NavigationStationarySleep sleep = stationarySleep;
         if (running && sleep != null && sleep.observe(raw, filtered, eligible, clock.elapsedRealtimeMs())) {
             enterStationarySleep(sleep);
@@ -184,11 +180,15 @@ final class NavigationServiceLocationRecovery {
     }
 
     void stop() {
+        suspend();
+        waitingForFix = false;
+    }
+
+    void suspend() {
         if (running && locationController.isStationarySuspended()) {
             stationarySleepEnded.onSleepEnded(clock.elapsedRealtimeMs());
         }
         running = false;
-        waitingForFix = false;
         scheduler.removeCallbacks(sleepCheck);
         if (stationarySleep != null) {
             stationarySleep.reset();
@@ -212,7 +212,6 @@ final class NavigationServiceLocationRecovery {
 
     private long expectedIntervalMs() {
         return locationController.acquisition().expectedUpdateIntervalMs(
-                locationController.getLastRequestedLocationMinTimeMsOrDefault(DEFAULT_UPDATE_INTERVAL_MS),
-                locationController.activeProviderSummary());
+                locationController.getLastRequestedLocationMinTimeMsOrDefault(DEFAULT_UPDATE_INTERVAL_MS));
     }
 }

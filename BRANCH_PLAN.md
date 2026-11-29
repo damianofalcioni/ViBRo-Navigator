@@ -31,3 +31,19 @@ $locationPauseFilters = @('--tests','*LocationModeNavigationTest','--tests','*Na
 ```
 
 The recorded run also used a temporary Gradle init script setting `maxParallelForks = 2` for test tasks and `--max-workers 3`. These affect scheduling only. No Gradle commands are running. The maintained requirements are in `SPECIFICATION.md` section 4.5.5. Remove this plan on the working branch before any separately approved merge.
+
+## Additional review fixes
+
+The user requested fixes for all three additional findings. Keep the normal retry deadline until a live fix establishes the Android coarse network stream. Generate the first turn of a route applied during pause from fresh on-route evidence after resume. Preserve a known location stall through manual pause and resume until a new fix is accepted. Verification remains automated only.
+
+Implemented in `NavigationLocationAcquisition`, `NavigationServiceLocationRecovery`, and the route result and turn evaluation path. Added focused coverage in `NavigationServiceLocationRecoveryTest`, `AndroidLocationModeNavigationTest`, and `NavigationReadyRouteNotificationTest`.
+
+The first combined run passed PMD. Lint flagged APIs unavailable on Android 6 in the deferred turn handling. Replaced them with a loop and canceled the superseded run before repeating validation.
+
+The final combined run passed PMD, lint, unsigned release assembly, and the full debug JVM suites for both flavors. F-Droid ran 2,333 tests and Google Play ran 2,473, with zero failures or skips. No Gradle tasks are running.
+
+```powershell
+.\gradlew.bat complexityCheck lintFdroidDebug lintGplayDebug assembleFdroidRelease assembleGplayRelease testFdroidDebugUnitTest testGplayDebugUnitTest --continue --offline --max-workers 4
+```
+
+The recorded run also used a temporary Gradle init script setting `maxParallelForks = 2` for test tasks. This affected scheduling only.

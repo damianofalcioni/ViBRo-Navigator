@@ -227,6 +227,7 @@ public class NavigationService extends AndroidLocalizedService {
         navigationSession.stop();
         runtime().resetStreetOverlay();
         foregroundCoordinator.stopMonitoring();
+        runtime().locationRecovery.stop();
         runtime().stopTrackingAndOrientation();
         runtime().stopManeuverSpeech();
         stateBroadcaster.dispatchStopped();

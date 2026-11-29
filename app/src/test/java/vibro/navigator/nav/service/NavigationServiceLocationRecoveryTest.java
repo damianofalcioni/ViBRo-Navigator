@@ -24,6 +24,53 @@ import static org.junit.Assert.assertTrue;
 public class NavigationServiceLocationRecoveryTest {
     private static final String GPS_PROVIDER = "gps";
     private static final String NETWORK_PROVIDER = "network";
+    private static final String FUSED_PROVIDER = "fused";
+
+    @Test
+    public void coarseOnlyNetworkUsesNormalRetryUntilItsFirstLiveFix() {
+        Fixture fixture = new Fixture(false, true, true);
+        var cachedSeed = new NavigationLocation(NETWORK_PROVIDER);
+        fixture.controller.recordAcceptedLocationUpdate(cachedSeed, true);
+        fixture.recovery.onAcceptedFix(cachedSeed, cachedSeed, false);
+        assertEquals(31_000L, fixture.alarm.deadlineMs);
+        fixture.clock.nowMs = 2_000L;
+        fixture.accept(NETWORK_PROVIDER);
+        assertEquals(617_000L, fixture.alarm.deadlineMs);
+
+        fixture.clock.nowMs = 617_000L;
+        assertTrue(fixture.recovery.recoverIfStalled());
+        assertEquals(647_000L, fixture.alarm.deadlineMs);
+    }
+
+    @Test
+    public void losingTheCoarseNetworkSubscriptionRestoresTheNormalDeadline() {
+        Fixture fixture = new Fixture(false, true, true);
+        fixture.clock.nowMs = 2_000L;
+        fixture.accept(NETWORK_PROVIDER);
+        fixture.provider.networkAvailable = false;
+        fixture.controller.requestFastLocationUpdates();
+
+        assertEquals("none", fixture.controller.activeProviderSummary());
+        assertEquals(32_000L, fixture.alarm.deadlineMs);
+    }
+
+    @Test
+    public void coarseOnlyFusedAndMissingSubscriptionsUseTheNormalDeadline() {
+        Fixture fused = new Fixture(true, true, true);
+        assertEquals(31_000L, fused.alarm.deadlineMs);
+        fused.clock.nowMs = 2_000L;
+        fused.accept(FUSED_PROVIDER);
+        assertEquals(32_000L, fused.alarm.deadlineMs);
+        fused.clock.nowMs = 32_000L;
+        assertTrue(fused.recovery.recoverIfStalled());
+        assertEquals(NETWORK_PROVIDER, fused.controller.activeProviderSummary());
+        assertEquals(62_000L, fused.alarm.deadlineMs);
+
+        Fixture missing = new Fixture(false, true, false);
+        assertEquals("none", missing.controller.activeProviderSummary());
+        assertEquals(31_000L, missing.alarm.deadlineMs);
+    }
+
     @Test
     public void existingWakeSourcesReportTheirActualEntryPointWithoutNewScheduledWork() {
         for (boolean timer : new boolean[] {false, true}) {
@@ -88,7 +135,7 @@ public class NavigationServiceLocationRecoveryTest {
     public void fusedProgressUsesStreamStallDeadlineWithoutGpsHealthAlarm() {
         Fixture fixture = new Fixture(true);
         fixture.clock.nowMs = 11_000L;
-        fixture.accept("fused");
+        fixture.accept(FUSED_PROVIDER);
         assertEquals(41_000L, fixture.alarm.deadlineMs);
         assertEquals(0, fixture.provider.requests);
         int scheduledBefore = fixture.alarm.scheduleCalls;
@@ -162,7 +209,7 @@ public class NavigationServiceLocationRecoveryTest {
     public void delayedMeasurementClusterKeepsFallbackAcquisitionActive() {
         for (boolean useFused : new boolean[] {false, true}) {
             Fixture fixture = new Fixture(useFused);
-            String providerName = useFused ? "fused" : GPS_PROVIDER;
+            String providerName = useFused ? FUSED_PROVIDER : GPS_PROVIDER;
             fixture.enableSleep();
             for (long time = 1_000; time <= 22_000; time += 3_000) {
                 fixture.acceptStoppedObservation(providerName, time, time);
@@ -282,6 +329,12 @@ public class NavigationServiceLocationRecoveryTest {
         private final NavigationServiceLocationRecovery recovery;
 
         Fixture(boolean fused) {
+            this(fused, false, true);
+        }
+
+        Fixture(boolean fused, boolean coarseOnly, boolean networkAvailable) {
+            provider.coarseOnly = coarseOnly;
+            provider.networkAvailable = networkAvailable;
             controller = new NavigationLocationController(provider, new Gnss(), this.fused, () -> fused, clock);
             recovery = new NavigationServiceLocationRecovery(controller, new NavigationLocationStallMonitor(), alarm, clock,
                     diagnostics::add);
@@ -313,7 +366,7 @@ public class NavigationServiceLocationRecoveryTest {
 
         void acceptSpeedlessFused(long time) {
             clock.nowMs = time;
-            NavigationLocation location = new NavigationLocation("fused");
+            NavigationLocation location = new NavigationLocation(FUSED_PROVIDER);
             location.setTime(time, time);
             location.setAccuracy(10f);
             recovery.onAcceptedFix(location, location, true);
@@ -339,7 +392,8 @@ public class NavigationServiceLocationRecoveryTest {
             location.setTime(clock.nowMs, clock.nowMs);
             location.setAccuracy(20f);
             controller.acquisition().recordRawLocation(location);
-            recovery.onAcceptedFix();
+            controller.recordAcceptedLocationUpdate(location, false);
+            recovery.onAcceptedFix(location, location, false);
         }
     }
 
@@ -367,10 +421,16 @@ public class NavigationServiceLocationRecoveryTest {
         private long networkIntervalMs;
         private int requests;
         private int seeds;
-        @Override public boolean hasFineLocationPermission() { return true; }
+        private boolean coarseOnly;
+        private boolean networkAvailable;
+        @Override public boolean hasFineLocationPermission() { return !coarseOnly; }
         @Override public boolean hasCoarseLocationPermission() { return true; }
+        @Override public long minimumExpectedUpdateIntervalMs() { return coarseOnly ? 600_000L : 0L; }
         @Override public List<String> enabledPermittedProviders(boolean fine, boolean coarse) {
-            return Arrays.asList(GPS_PROVIDER, NETWORK_PROVIDER);
+            if (fine) {
+                return Arrays.asList(GPS_PROVIDER, NETWORK_PROVIDER);
+            }
+            return networkAvailable ? List.of(NETWORK_PROVIDER) : List.of();
         }
         @Override public List<String> requestProviderUpdates(List<String> providers, long interval) {
             return requestProviderUpdates(providers, interval, interval);

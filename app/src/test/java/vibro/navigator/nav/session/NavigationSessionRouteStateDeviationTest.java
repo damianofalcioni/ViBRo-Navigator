@@ -484,8 +484,9 @@ public class NavigationSessionRouteStateDeviationTest extends NavigationSessionR
                 500L
         );
 
-        List<NogoPoint> first = state.addBlockedPointsAhead(currentLocation, 10_000L);
-        List<NogoPoint> second = state.addBlockedPointsAhead(currentLocation, 12_000L);
+        var selector = state.components.blockedPointSelector;
+        List<NogoPoint> first = selector.addBlockedPointsAhead(currentLocation, 10_000L);
+        List<NogoPoint> second = selector.addBlockedPointsAhead(currentLocation, 12_000L);
 
         assertEquals(1, first.size());
         assertEquals(12.0, first.get(0).radiusMeters, 0.0);

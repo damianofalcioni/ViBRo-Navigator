@@ -23,6 +23,15 @@ final class NavigationTurnSignalEvents {
         return events;
     }
 
+    static boolean containsImminent(List<NavigationTurnEvent> events) {
+        for (NavigationTurnEvent event : events) {
+            if (event.type == NavigationTurnEvent.Type.IMMINENT) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     private static void append(List<NavigationTurnEvent> events, TurnEventPlanner.TurnSignal signal) {
         if (NavigationTurnManeuverCueState.isSyntheticArrivalHint(signal.hint)) {
             return;

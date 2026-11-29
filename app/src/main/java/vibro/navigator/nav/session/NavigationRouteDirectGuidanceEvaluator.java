@@ -64,6 +64,10 @@ final class NavigationRouteDirectGuidanceEvaluator {
         return directGuidanceState.isRouteBeelineActive();
     }
 
+    boolean hasActiveDirectTarget() {
+        return directGuidanceState.activeDirectTarget() != null;
+    }
+
     boolean shouldHoldRouteDeviationWhileStationary(boolean likelyStationary) {
         return directGuidanceState.shouldHoldRouteDeviationWhileStationary(likelyStationary);
     }

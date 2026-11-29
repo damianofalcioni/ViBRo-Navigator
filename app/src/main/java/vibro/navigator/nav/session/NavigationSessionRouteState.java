@@ -215,11 +215,6 @@ public final class NavigationSessionRouteState {
     }
 
     @NonNull
-    public List<NogoPoint> addBlockedPointsAhead(@Nullable NavigationLocation lastFiltered, long nowMs) {
-        return components.blockedPointSelector.addBlockedPointsAhead(lastFiltered, nowMs);
-    }
-
-    @NonNull
     NavigationBlockedRoadActionResult performBlockedRoadAction(
             @Nullable NavigationLocation lastFiltered,
             long nowMs
@@ -260,6 +255,14 @@ public final class NavigationSessionRouteState {
             long beganAt,
             long appliedAtElapsedMs
     ) {
+        return applyRouteResult(textResources, snapshot, newRoute, lastFiltered, speedMps, likelyStationary,
+                beganAt, appliedAtElapsedMs, false);
+    }
+
+    @NonNull
+    List<NavigationTurnEvent> applyRouteResult(NavigationTextResources textResources,
+            NavigationRouteRequestSnapshot snapshot, GeoJsonRoute newRoute, @Nullable NavigationLocation lastFiltered,
+            float speedMps, boolean likelyStationary, long beganAt, long appliedAtElapsedMs, boolean paused) {
         components.deviationHandler.reset();
         components.progressTracker.reset();
         boolean wasBeeline = isBeelineGuidanceActive();
@@ -272,7 +275,8 @@ public final class NavigationSessionRouteState {
                 likelyStationary,
                 beganAt,
                 appliedAtElapsedMs,
-                singleInstructionMode
+                singleInstructionMode,
+                paused
         ));
         components.headingHandoff.onRouteApplied(wasBeeline);
         return events;

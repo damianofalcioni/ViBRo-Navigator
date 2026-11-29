@@ -2,7 +2,8 @@ package vibro.navigator.nav.location;
 
 import java.util.List;
 
-import vibro.navigator.nav.simulation.NavigationSimulator;
+import androidx.annotation.Nullable;
+
 import vibro.navigator.nav.time.ElapsedRealtimeClock;
 
 /** Legacy acquisition health is independent of fused-stream and navigation-dispatch health. */
@@ -19,6 +20,7 @@ public final class NavigationLocationAcquisition {
     private String activeProviders;
     private long gpsIntervalMs = -1L;
     private long networkIntervalMs = -1L;
+    private boolean networkFixAccepted;
 
     NavigationLocationAcquisition(NavigationLocationProvider providers, ElapsedRealtimeClock clock,
             IntervalRequester intervalRequester) {
@@ -33,6 +35,8 @@ public final class NavigationLocationAcquisition {
         activeProviders = null;
         gpsIntervalMs = -1L;
         networkIntervalMs = -1L;
+        networkFixAccepted = false;
+        stateListener.run();
     }
 
     long intervalForRequest(boolean preferFused, long intervalMs) {
@@ -46,6 +50,7 @@ public final class NavigationLocationAcquisition {
 
     void requested(String summary, long intervalMs, long networkMinTimeMs) {
         activeProviders = summary;
+        networkFixAccepted &= isNetworkOnly();
         gpsIntervalMs = intervalMs;
         networkIntervalMs = networkMinTimeMs;
         diagnostics.requested(summary, intervalMs, networkMinTimeMs, clock.elapsedRealtimeMs());
@@ -56,9 +61,16 @@ public final class NavigationLocationAcquisition {
         return networkIntervalMs;
     }
 
-    public long expectedUpdateIntervalMs(long requestedIntervalMs, String providerSummary) {
-        return NavigationSimulator.PROVIDER.equals(providerSummary) ? requestedIntervalMs
-                : Math.max(requestedIntervalMs, providers.minimumExpectedUpdateIntervalMs());
+    void recordAcceptedLocation(@Nullable NavigationLocation location, boolean startupSeed) {
+        if (!startupSeed) {
+            networkFixAccepted = isNetworkOnly() && location != null
+                    && NavigationLocationProviders.NETWORK_PROVIDER.equals(location.getProvider());
+        }
+    }
+
+    public long expectedUpdateIntervalMs(long requestedIntervalMs) {
+        return networkFixAccepted ? Math.max(requestedIntervalMs, providers.minimumExpectedUpdateIntervalMs())
+                : requestedIntervalMs;
     }
 
     public void setStateListener(Runnable listener) {
@@ -92,5 +104,9 @@ public final class NavigationLocationAcquisition {
 
     private boolean isLegacyGpsActive() {
         return activeProviders != null && activeProviders.contains(NavigationLocationProviders.GPS_PROVIDER);
+    }
+
+    private boolean isNetworkOnly() {
+        return NavigationLocationProviders.NETWORK_PROVIDER.equals(activeProviders);
     }
 }

@@ -22,6 +22,7 @@ public final class NavigationTurnState {
     private boolean notified20;
     private boolean notified5;
     private boolean initialTurnNotificationSent;
+    private boolean initialTurnDeferred;
     private boolean destinationReached;
     private int intermediateDestinationReachedTrackIndex = -1;
     private boolean startupIntervalRampPending;
@@ -34,6 +35,7 @@ public final class NavigationTurnState {
         notified20 = false;
         notified5 = false;
         initialTurnNotificationSent = false;
+        initialTurnDeferred = false;
         destinationReached = false;
         intermediateDestinationReachedTrackIndex = -1;
         startupIntervalRampPending = false;
@@ -207,6 +209,7 @@ public final class NavigationTurnState {
         notified20 = false;
         notified5 = false;
         initialTurnNotificationSent = false;
+        initialTurnDeferred = false;
         destinationReached = false;
         intermediateDestinationReachedTrackIndex = -1;
         startupIntervalRampPending = true;
@@ -232,6 +235,7 @@ public final class NavigationTurnState {
         notified20 = false;
         notified5 = false;
         initialTurnNotificationSent = true;
+        initialTurnDeferred = false;
         destinationReached = true;
         intermediateDestinationReachedTrackIndex = -1;
         startupIntervalRampPending = false;
@@ -243,6 +247,7 @@ public final class NavigationTurnState {
     @NonNull
     public List<NavigationTurnEvent> onIntermediateDestinationReached(int trackIndex) {
         initialTurnNotificationSent = true;
+        initialTurnDeferred = false;
         notified20 = false;
         notified5 = false;
         intermediateDestinationReachedTrackIndex = trackIndex;
@@ -275,17 +280,38 @@ public final class NavigationTurnState {
             float speedMps,
             float accuracyMeters
     ) {
-        if (initialTurnNotificationSent) {
-            return noTurnEvents();
-        }
-        if (!hasPendingInitialTurnSignal()) {
-            return noTurnEvents();
-        }
-
         PolylineIndex.Match match = lastFiltered == null ? null : polylineIndex.match(lastFiltered, -1);
         double alongTrackMeters = match == null ? 0.0 : match.alongTrackMeters;
         int segmentIndex = match == null ? -1 : match.segmentIndex;
 
+        return buildInitialTurn(route, polylineIndex, alongTrackMeters, segmentIndex, speedMps, accuracyMeters);
+    }
+
+    public void deferInitialTurn() {
+        initialTurnDeferred = true;
+    }
+
+    public List<NavigationTurnEvent> resolveDeferredInitialTurn(GeoJsonRoute route, PolylineIndex index,
+            PolylineIndex.Match match, float speedMps, float accuracyMeters, List<NavigationTurnEvent> progressEvents,
+            boolean singleInstructionMode) {
+        if (!initialTurnDeferred) {
+            return progressEvents;
+        }
+        if (!progressEvents.isEmpty()) {
+            initialTurnNotificationSent = NavigationTurnSignalEvents.containsImminent(progressEvents);
+            initialTurnDeferred = !initialTurnNotificationSent;
+            return progressEvents;
+        }
+        return singleInstructionMode ? progressEvents
+                : buildInitialTurn(route, index, match.alongTrackMeters, match.segmentIndex, speedMps, accuracyMeters);
+    }
+
+    private List<NavigationTurnEvent> buildInitialTurn(GeoJsonRoute route, PolylineIndex polylineIndex,
+            double alongTrackMeters, int segmentIndex, float speedMps, float accuracyMeters) {
+        var hint = guidanceHints.nextHint();
+        if (initialTurnNotificationSent || hint == null || NavigationTurnManeuverCueState.isSyntheticArrivalHint(hint)) {
+            return noTurnEvents();
+        }
         TurnEventPlanner.TurnSignal initialSignal = turnEventPlanner.buildInitialSignal(
                 route,
                 polylineIndex,
@@ -302,14 +328,8 @@ public final class NavigationTurnState {
             return noTurnEvents();
         }
         initialTurnNotificationSent = true;
+        initialTurnDeferred = false;
         return NavigationTurnSignalEvents.single(initialSignal);
-    }
-
-    private boolean hasPendingInitialTurnSignal() {
-        return !guidanceHints.hints().isEmpty()
-                && guidanceHints.nextIndex() >= 0
-                && guidanceHints.nextIndex() < guidanceHints.hints().size()
-                && !NavigationTurnManeuverCueState.isSyntheticArrivalHint(guidanceHints.nextHint());
     }
 
     private void syncNextRouteHintIndex(@NonNull GeoJsonRoute route) {

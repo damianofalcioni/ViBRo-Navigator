@@ -146,9 +146,10 @@ public final class NavigationServiceLocationHandler implements NavigationLocatio
         if (result.isDropped()) {
             return;
         }
-        controllers.locationController.recordAcceptedLocationUpdate();
+        NavigationLocation filtered = result.filteredLocation;
+        controllers.locationController.recordAcceptedLocationUpdate(filtered, startupSeed);
         routing.apply(result, controllers.locationController, controllers.foregroundController);
-        acceptedLocationSink.onAcceptedLocation(location, navigationSession.getLastFilteredLocation(),
+        acceptedLocationSink.onAcceptedLocation(location, filtered,
                 NavigationLocationUpdateRequestPolicy.canSleep(context, navigationSession));
         if (result.getWrongDirectionNotice() != null) {
             controllers.foregroundController.sendWrongDirectionNotification(result.getWrongDirectionNotice());

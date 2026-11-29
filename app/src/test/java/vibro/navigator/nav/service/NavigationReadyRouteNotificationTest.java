@@ -8,6 +8,7 @@ import org.junit.Test;
 import vibro.navigator.geo.LatLon;
 import vibro.navigator.nav.format.TestNavigationTextResources;
 import vibro.navigator.nav.guidance.NavigationRerouteNotice;
+import vibro.navigator.nav.guidance.NavigationTurnEvent;
 import vibro.navigator.nav.guidance.NavigationTurnEventDispatcher;
 import vibro.navigator.nav.location.NavigationLocation;
 import vibro.navigator.nav.location.NavigationLocationUpdateResult;
@@ -17,18 +18,20 @@ import vibro.navigator.nav.route.VoiceHint;
 import vibro.navigator.nav.routing.NavigationRouteRecalculationReason;
 import vibro.navigator.nav.routing.NavigationRouteRequestSnapshot;
 import vibro.navigator.nav.session.NavigationSession;
+import vibro.navigator.nav.session.NavigationSessionContextResources;
 import vibro.navigator.nav.session.NavigationSessionResourceAdapter;
 import vibro.navigator.nav.session.NavigationSessionSpeculativeRoutes;
 import static org.junit.Assert.*;
 
 public class NavigationReadyRouteNotificationTest {
     private static final String WARNING = "warning";
+    private static final String TURN = "turn";
     @Test
     public void readyRoutePostsUsefulGuidanceImmediatelyWithoutACompetingWarning() {
         Fixture fixture = new Fixture(false);
         fixture.deliver();
         fixture.confirm();
-        assertEquals(Collections.singletonList("turn"), fixture.foreground.posts);
+        assertEquals(Collections.singletonList(TURN), fixture.foreground.posts);
         assertEquals(3, fixture.foreground.command);
         assertEquals(1, fixture.fastRequests);
         assertEquals("calculationMs=700 callbackWaitMs=100 confirmationWaitMs=200 applicationMs=0 totalMs=1050",
@@ -54,7 +57,7 @@ public class NavigationReadyRouteNotificationTest {
         assertTrue(fixture.foreground.notice.routeRecalculationExpected);
         assertEquals(0, fixture.fastRequests);
         fixture.deliver();
-        assertEquals(Arrays.asList(WARNING, "turn"), fixture.foreground.posts);
+        assertEquals(Arrays.asList(WARNING, TURN), fixture.foreground.posts);
         assertEquals("calculationMs=700 callbackWaitMs=500 confirmationWaitMs=0 applicationMs=0 totalMs=1250",
                 fixture.snapshot.timing.applicationCompleted());
     }
@@ -80,9 +83,32 @@ public class NavigationReadyRouteNotificationTest {
         assertEquals(1, fixture.fastRequests);
     }
 
+    @Test
+    public void rerouteAppliedDuringPauseAnnouncesTheTurnFromTheFirstFreshOnRouteFix() {
+        Fixture fixture = new Fixture(false);
+        fixture.confirm();
+        assertTrue(fixture.session.pause());
+        fixture.deliver();
+        assertEquals(Collections.singletonList(WARNING), fixture.foreground.posts);
+
+        NavigationSessionContextResources.prepareProviderRecovery(fixture.session);
+        assertTrue(fixture.session.resume());
+        NavigationLocationUpdateResult resumed = fixture.accept(15_000, .0003, .00025);
+        assertFalse(resumed.isDropped());
+        assertEquals(1, resumed.turnEvents.size());
+        assertEquals(NavigationTurnEvent.Type.INITIAL, resumed.turnEvents.get(0).type);
+        assertEquals(83, resumed.turnEvents.get(0).distanceMeters, 1);
+        fixture.delivery.dispatch(resumed.turnEvents);
+        assertEquals(Arrays.asList(WARNING, TURN), fixture.foreground.posts);
+
+        var next = fixture.accept(17_000, .0003, .00025);
+        assertTrue(next.turnEvents.stream().noneMatch(event -> event.type == NavigationTurnEvent.Type.INITIAL));
+    }
+
     private static final class Fixture {
         private final NavigationSession session = new NavigationSession();
         private final Foreground foreground = new Foreground();
+        private final NavigationServiceTurnEvents delivery = new NavigationServiceTurnEvents(session);
         private final NavigationServiceRouteCallback callback;
         private final NavigationRouteRequestSnapshot snapshot;
         private int fastRequests;
@@ -103,9 +129,9 @@ public class NavigationReadyRouteNotificationTest {
             snapshot.timing.start(() -> nowMs);
             nowMs = 12_700;
             snapshot.timing.calculationCompleted();
-            NavigationTurnEventDispatcher events = new NavigationTurnEventDispatcher(foreground::sendImminentTurnNotification);
+            delivery.attachDispatcher(new NavigationTurnEventDispatcher(foreground::sendImminentTurnNotification));
             callback = new NavigationServiceRouteCallback(TestNavigationTextResources.metric(), () -> singleInstruction,
-                    session, NoOpNavigationOrientation.create(13_000), foreground, events::dispatch,
+                    session, NoOpNavigationOrientation.create(13_000), foreground, delivery,
                     () -> { fastRequests++; nowMs += 50; return nowMs; }, () -> { }, pending -> { }, () -> nowMs);
         }
 
@@ -126,10 +152,14 @@ public class NavigationReadyRouteNotificationTest {
         }
 
         private NavigationLocationUpdateResult accept(long time, double north) {
+            return accept(time, north, time == 13_000 ? .0002 : 0);
+        }
+
+        private NavigationLocationUpdateResult accept(long time, double north, double east) {
             NavigationLocation location = new NavigationLocation("gps");
             location.setTime(time, time);
             location.setLatitude(north);
-            location.setLongitude(time == 13_000 ? .0002 : 0);
+            location.setLongitude(east);
             location.setAccuracy(5);
             return NavigationSessionResourceAdapter.onRawLocationChanged(session, TestNavigationTextResources.metric(), location, time);
         }
@@ -149,7 +179,7 @@ public class NavigationReadyRouteNotificationTest {
             this.notice = notice;
         }
         @Override public void sendImminentTurnNotification(VoiceHint hint, double distance, double time) {
-            posts.add("turn");
+            posts.add(TURN);
             command = hint.command;
         }
     }

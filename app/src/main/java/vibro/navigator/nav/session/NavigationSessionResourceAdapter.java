@@ -180,19 +180,8 @@ public final class NavigationSessionResourceAdapter {
         if (!session.components.routeRequestManager.onRouteApplied(snapshot)) {
             return Collections.emptyList();
         }
-        session.components.warmupController.onRouteApplied(routeAppliedAtElapsedMs);
-        NavigationLocation lastFiltered = session.components.locationState.getLastFilteredLocation();
-        float speedMps = session.lastFilteredSpeedMps();
-        List<NavigationTurnEvent> turnEvents = session.components.routeState.applyRouteResult(
-                textResources,
-                snapshot,
-                newRoute,
-                lastFiltered,
-                speedMps,
-                session.components.locationState.isLikelyStationary(routeAppliedAtElapsedMs),
-                beganAt,
-                routeAppliedAtElapsedMs
-        );
+        List<NavigationTurnEvent> turnEvents = installRoute(session, textResources, snapshot, newRoute,
+                beganAt, routeAppliedAtElapsedMs);
         session.components.speculativeRouteState.onRouteApplied(snapshot);
         return turnEvents;
     }
@@ -244,18 +233,24 @@ public final class NavigationSessionResourceAdapter {
         }
         session.components.routeRequestManager.onDeferredSpeculativeRouteApplied();
         session.components.routeState.setSingleInstructionMode(singleInstructionMode);
+        return installRoute(session, textResources, result.snapshot, result.route, result.beganAt,
+                routeAppliedAtElapsedMs);
+    }
+
+    private static List<NavigationTurnEvent> installRoute(NavigationSession session, NavigationTextResources textResources,
+            NavigationRouteRequestSnapshot snapshot, GeoJsonRoute route, long beganAt, long routeAppliedAtElapsedMs) {
         session.components.warmupController.onRouteApplied(routeAppliedAtElapsedMs);
         NavigationLocation lastFiltered = session.components.locationState.getLastFilteredLocation();
-        float speedMps = lastFiltered != null ? session.components.locationState.speedMps(lastFiltered) : 0f;
         return session.components.routeState.applyRouteResult(
                 textResources,
-                result.snapshot,
-                result.route,
+                snapshot,
+                route,
                 lastFiltered,
-                speedMps,
+                session.lastFilteredSpeedMps(),
                 session.components.locationState.isLikelyStationary(routeAppliedAtElapsedMs),
-                result.beganAt,
-                routeAppliedAtElapsedMs
+                beganAt,
+                routeAppliedAtElapsedMs,
+                session.isPaused()
         );
     }
 

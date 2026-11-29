@@ -207,6 +207,38 @@ public class AndroidLocationModeNavigationTest {
     }
 
     @Test
+    public void manualResumeKeepsTheStallVisibleUntilAFreshFixArrives() {
+        prepareLocation();
+        var controller = Robolectric.buildService(NavigationService.class).create();
+        try {
+            var state = new AtomicReference<NavState>();
+            var service = controller.get();
+            var binder = start(service, state);
+            deliverFix(SystemClock.elapsedRealtimeNanos(), 5);
+            long lastFix = state.get().gpsStatus.telemetry.fixElapsedRealtimeMs;
+            checkForStall(service);
+            assertEquals(LocationAvailability.WAITING, state.get().pauseStatus.locationAvailability);
+
+            binder.pause();
+            assertTrue(binder.isPaused());
+            assertEquals(LocationAvailability.AVAILABLE, state.get().pauseStatus.locationAvailability);
+            assertTrue(binder.resume());
+            shadowOf(Looper.getMainLooper()).idle();
+            assertFalse(binder.isPaused());
+            assertEquals(lastFix, state.get().gpsStatus.telemetry.fixElapsedRealtimeMs);
+            assertEquals(LocationAvailability.WAITING, state.get().pauseStatus.locationAvailability);
+            assertTrue(state.get().routeStatus.guidance.maneuvers.isEmpty());
+
+            shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(2));
+            deliverFix(SystemClock.elapsedRealtimeNanos(), 5);
+            assertEquals(LocationAvailability.AVAILABLE, state.get().pauseStatus.locationAvailability);
+            assertFalse(state.get().routeStatus.guidance.maneuvers.isEmpty());
+        } finally {
+            controller.destroy();
+        }
+    }
+
+    @Test
     @Config(sdk = 26)
     @SuppressWarnings("deprecation") // Verify the legacy master setting independently of provider state.
     public void legacyLocationModeUsesTheMasterSetting() {

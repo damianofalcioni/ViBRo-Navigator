@@ -129,7 +129,6 @@ final class NavigationServiceRuntime {
     }
 
     void stopTrackingAndOrientation() {
-        locationRecovery.stop();
         tracking.locationController.stopTracking();
         tracking.orientationController.stop();
     }

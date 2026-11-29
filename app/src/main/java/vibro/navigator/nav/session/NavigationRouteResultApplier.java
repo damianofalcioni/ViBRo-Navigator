@@ -164,6 +164,9 @@ final class NavigationRouteResultApplier {
             float accuracyMeters,
             boolean suppressInitialTurnEvent
     ) {
+        if (input.paused) {
+            return deferTurnGuidance(input, route);
+        }
         if (!input.snapshot.isRoundTrip()
                 && input.lastFiltered != null
                 && arrivalDetector.isDestinationReached(input.lastFiltered, accuracyMeters, null, input.appliedAtElapsedMs)) {
@@ -183,6 +186,13 @@ final class NavigationRouteResultApplier {
         return reachedIntermediateTrackIndex != null
                 ? turnState.onIntermediateDestinationReached(reachedIntermediateTrackIndex)
                 : initialEvents;
+    }
+
+    private List<NavigationTurnEvent> deferTurnGuidance(NavigationRouteResultInput input, GeoJsonRoute route) {
+        var events = turnState.onRouteApplied(route, geometryState.polylineIndex(), input.snapshot.intermediates,
+                null, 0f, Float.MAX_VALUE);
+        turnState.deferInitialTurn();
+        return events;
     }
 
     private List<NavigationTurnEvent> initializeTurnGuidance(NavigationRouteResultInput input,
