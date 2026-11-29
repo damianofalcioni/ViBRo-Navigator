@@ -82,3 +82,12 @@ The temporary probe was removed. A clean focused run passed 24 tests in each fla
 ```powershell
 .\gradlew.bat testFdroidDebugUnitTest --tests '*AndroidLocationModeNavigationTest' --tests '*NavigationServiceLocationRecoveryTest' testGplayDebugUnitTest --tests '*AndroidLocationModeNavigationTest' --tests '*NavigationServiceLocationRecoveryTest' --continue --offline --max-workers 4
 ```
+
+## Fourth follow-up review
+
+Reviewed route continuity, stop and destination arrival, ordinary BRouter road handoffs, and Android Auto state and ownership against `main`. No additional meaningful regressions were confirmed. The previous findings remain open. The targeted automated run passed 36 F-Droid and 58 Google Play tests without failures or skips. No Gradle tasks are running.
+
+```powershell
+$reviewFilters = @('--tests','*AndroidLocationModeNavigationTest','--tests','*NavigationArrival*Test','--tests','*NavigationRoundTripArrival*Test','--tests','*RouteStartDivergenceIntegrationTest','--tests','*NativeBeelineRecoveryIntegrationTest')
+.\gradlew.bat testFdroidDebugUnitTest @reviewFilters testGplayDebugUnitTest @reviewFilters --tests '*ViBRoCarHostNavigationTest' --tests '*ViBRoCarGuidanceGplayTest' --continue --offline --max-workers 4
+```
