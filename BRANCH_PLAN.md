@@ -59,3 +59,16 @@ After removing the temporary test, a fresh run passed all 2,333 F-Droid and 2,47
 ```powershell
 .\gradlew.bat testFdroidDebugUnitTest testGplayDebugUnitTest --continue --offline --max-workers 4
 ```
+
+## Second follow-up review
+
+The user asked for other meaningful regressions against `main`. A temporary JVM reproduction confirmed two more issues on an already-loaded route. Neither requires a route result to arrive during the pause.
+
+- The compass keeps its red turn cue when Location is switched off. The first valid fix after Location returns can place the user past that turn while the app still shows the marker and “Turn left” at 0 m. The same post-turn fix on an uninterrupted trip clears the cue and advances the instruction. The Location status composer preserves the compass as-is, and the first recovery evaluation suppresses retirement of the passed maneuver.
+- A brief Location pause can drop the final five-second alert entirely. The uninterrupted control emitted it with 3.7 seconds remaining. Recovery on the same fix emitted no alert and accepted the next fix three seconds later beyond the turn, emitting only `PASSED`. Provider recovery marks even a short gap as a long reacquisition, which withholds the normal turn planner from the first fix.
+
+After removing the temporary reproduction, all 17 focused F-Droid and 29 focused Google Play tests passed with no failures or skips. Verification was automated only. No Gradle tasks are running.
+
+```powershell
+.\gradlew.bat testFdroidDebugUnitTest --tests '*NavigationRoadOrientationCueTest' --tests '*NavigationReadyRouteNotificationTest' --tests '*AndroidLocationModeNavigationTest' testGplayDebugUnitTest --tests '*NavigationRoadOrientationCueTest' --tests '*NavigationReadyRouteNotificationTest' --tests '*AndroidLocationModeNavigationTest' --tests '*ViBRoCarGuidanceGplayTest' --continue --offline --max-workers 4
+```
