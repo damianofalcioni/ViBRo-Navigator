@@ -103,3 +103,14 @@ Six new tests cover the four reproductions and a longer-gap control. The final r
 ```
 
 The recorded run also used an ignored temporary Gradle init script at `.codex-temp/location-recovery-forks.gradle` with `maxParallelForks = 2` for test tasks.
+
+## Review after the recovery fixes
+
+The user asked for additional meaningful regressions against `main` in normal use. A temporary Robolectric test reproduced a false stall in both flavors when using Android approximate location. After manual resume, a one-shot callback updates guidance. When the active network subscription delivers the same valid measurement, guidance deduplication drops it before the service can use it as evidence of subscription delivery. The app shows “Waiting for location” at the 40-second check and hides the current guidance, even though the stream has delivered a fix and Android limits the coarse-only cadence to ten minutes. `main` can retry the stream after 30 seconds but continues showing guidance. A fix should let the subscription confirm a matching recent accepted seed without processing it twice or granting a longer deadline to a seed alone. A separate test confirmed that a replacement trip starts with fresh stall state.
+
+Both temporary probes were removed. The final targeted run passed 36 F-Droid and 48 Google Play tests with zero failures or skips. Verification was automated only. No Gradle tasks are running. Local output is in `.codex-temp/location-follow-up-review-coarse.log` and `.codex-temp/location-follow-up-review-checks.log`.
+
+```powershell
+$reviewFilters = @('--tests','*AndroidLocationModeNavigationTest','--tests','*NavigationServiceLocationRecoveryTest','--tests','*NavigationReadyRouteNotificationTest','--tests','*NavigationProviderRecoveryGuidanceTest')
+.\gradlew.bat testFdroidDebugUnitTest @reviewFilters testGplayDebugUnitTest @reviewFilters --tests '*ViBRoCarGuidanceGplayTest' --continue --offline --max-workers 4
+```
