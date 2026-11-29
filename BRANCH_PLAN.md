@@ -47,3 +47,15 @@ The final combined run passed PMD, lint, unsigned release assembly, and the full
 ```
 
 The recorded run also used a temporary Gradle init script setting `maxParallelForks = 2` for test tasks. This affected scheduling only.
+
+## Follow-up branch review
+
+The user requested a review against `main` for additional meaningful regressions in normal navigation flows, excluding rare edge cases. One additional issue was reproduced. When a route is applied during an automatic Location pause and the first accepted fix after re-enabling Location is already within the normal alert window, `NavigationRouteEvaluator` can post the deferred initial turn before the progress planner is allowed to emit the due alert. The next eligible fix posts an approaching alert for the same maneuver. A temporary JVM test measured `INITIAL` at 11.1 m and 10.0 s remaining, then `IMMINENT` for the same hint one second later at 10.5 m and 9.4 s remaining. The temporary test was removed after reproducing the issue. No production changes were made.
+
+If a fix is requested, preserve the early route announcement when a maneuver is farther away and give the first due approaching alert precedence during reacquisition. Cover both cases at the session boundary. Keep verification automated only.
+
+After removing the temporary test, a fresh run passed all 2,333 F-Droid and 2,473 Google Play JVM tests with zero failures or skips. No Gradle tasks are running.
+
+```powershell
+.\gradlew.bat testFdroidDebugUnitTest testGplayDebugUnitTest --continue --offline --max-workers 4
+```
