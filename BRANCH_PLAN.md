@@ -148,3 +148,14 @@ Five focused regression tests cover both fixes. The final run passed PMD, debug 
 ```
 
 The recorded run also used the ignored `.codex-temp/location-recovery-forks.gradle` init script with `maxParallelForks = 2` for test tasks.
+
+## Native beeline handoff review
+
+The user requested another review against `main` for meaningful regressions in ordinary navigation. A temporary JVM test reproduced a duplicate turn alert in both flavors. When a route with an initial BRouter beeline is applied during pause, joining the road can announce an imminent turn without resolving the deferred initial announcement. The first road fix emitted an imminent alert at 20.0 m and 4.4 s remaining. One second later the next road fix emitted an initial alert for the same turn at 15.6 m and 2.6 s remaining. The unpaused control emitted only the imminent alert. The native beeline completion path returns the normal planner's events without resolving the deferred initial alert. A fix should consume the deferral when a turn is announced at the handoff, while holding road guidance for any following active beeline.
+
+The probe was removed. The focused run passed 59 F-Droid and 81 Google Play JVM tests with zero failures or skips. Verification was automated. Gradle finished. Local output is in `.codex-temp/location-native-handoff-review-probe.log` and `.codex-temp/location-native-handoff-review-checks.log`.
+
+```powershell
+$reviewFilters = @('--tests','*AndroidLocationModeNavigationTest','--tests','*NavigationServiceLocationRecoveryTest','--tests','*NavigationReadyRouteNotificationTest','--tests','*NavigationProviderRecoveryGuidanceTest','--tests','*NavigationRouteStartApproachStateTest','--tests','*NavigationRouteBeelineStateTest','--tests','*NativeBeelineRecoveryIntegrationTest')
+.\gradlew.bat testFdroidDebugUnitTest @reviewFilters testGplayDebugUnitTest @reviewFilters --tests '*ViBRoCarGuidanceGplayTest' --tests '*ViBRoCarHostNavigationTest' --offline --continue --max-workers 4
+```
