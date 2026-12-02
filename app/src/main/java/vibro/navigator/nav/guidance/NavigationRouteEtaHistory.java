@@ -2,14 +2,20 @@ package vibro.navigator.nav.guidance;
 
 import java.util.ArrayDeque;
 import java.util.Objects;
+
+import androidx.annotation.Nullable;
+
 import vibro.navigator.nav.location.NavigationLocation;
 import vibro.navigator.nav.location.NavigationMotionState;
+import vibro.navigator.nav.route.PolylineIndex;
 
 /** Live route velocity uses observation time and independently confirmed motion. */
 public final class NavigationRouteEtaHistory {
     private static final long MAX_SAMPLE_AGE_MS = 65_000L;
     private final ArrayDeque<RouteProgressSample> samples = new ArrayDeque<>();
+    private final NavigationTurnRecoveryTiming recoveryTiming = new NavigationTurnRecoveryTiming();
     private String provider;
+    private float latestAccuracy;
 
     public void reset() {
         samples.clear();
@@ -42,6 +48,7 @@ public final class NavigationRouteEtaHistory {
         RouteMotionEstimate estimate = resolve(location, alongMeters, accuracy, confirmedMoving, nowMs);
         if (samples.isEmpty() || measuredMs > samples.peekLast().timeMs) {
             samples.addLast(new RouteProgressSample(alongMeters, measuredMs));
+            latestAccuracy = accuracy;
         }
         return estimate;
     }
@@ -57,14 +64,28 @@ public final class NavigationRouteEtaHistory {
         return RouteEtaMotionEstimator.resolve(samples, location.getElapsedRealtimeOrTimeMs(), alongMeters, accuracy, false);
     }
 
-    /** Estimate the turn time from the fresh reading while along-route speed history is rebuilding. */
-    public RouteMotionEstimate resolveForGuidance(NavigationLocation location, double alongMeters, float accuracy,
-            boolean confirmedMoving, long nowMs, boolean providerRestored) {
-        if (providerRestored && NavigationMotionState.isFresh(location.getElapsedRealtimeOrTimeMs(), nowMs)) {
-            return RouteMotionEstimate.speedOnly(NavigationAcquisitionQuality.trustworthyNativeSpeedMps(location));
-        }
-        return resolve(location, alongMeters, accuracy, confirmedMoving, nowMs);
+    public void preserveRecoveryAnchor() {
+        recoveryTiming.preserve(provider, samples.peekLast(), latestAccuracy);
     }
+
+    public void clearRecoveryAnchor() {
+        recoveryTiming.clear();
+    }
+
+    public GuidanceTiming resolveForGuidance(NavigationLocation location, PolylineIndex.Match match, float accuracy,
+            boolean confirmedMoving, @Nullable Double actualBearingDegrees, long nowMs, boolean recoveryEligible) {
+        var estimate = resolve(location, match.alongTrackMeters, accuracy, confirmedMoving, nowMs);
+        if (!recoveryEligible || match.distanceToTrackMeters > RouteDeviationPolicy.resolveOffTrackThresholdMeters(accuracy)) {
+            return new GuidanceTiming(estimate, false);
+        }
+        boolean movingAway = recoveryTiming.movingAway(location, match, actualBearingDegrees, nowMs);
+        if (!movingAway && estimate.speedMps <= 0) {
+            estimate = recoveryTiming.resolve(location, match.alongTrackMeters, nowMs);
+        }
+        return new GuidanceTiming(estimate, movingAway);
+    }
+
+    public record GuidanceTiming(RouteMotionEstimate estimate, boolean movingAway) { }
 
     private boolean reversesLatestProgress(long measuredMs, double alongMeters) {
         return !samples.isEmpty() && measuredMs > samples.peekLast().timeMs

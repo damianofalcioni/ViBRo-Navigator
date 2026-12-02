@@ -48,6 +48,7 @@ public final class NavigationSessionLocationState {
     void prepareProviderRecovery() {
         liveLocationCoordinator.reset();
         providerRecoveryPending = true;
+        reacquisitionTracker.beginTurnRecovery();
     }
 
     public void onProviderDisabled(@NonNull String provider) {
@@ -137,11 +138,12 @@ public final class NavigationSessionLocationState {
         reacquisitionTracker.recordAccepted(nowMs);
         boolean verifyRoutePosition = reacquiringAfterLongGap || (providerRecoveryPending
                 && !NavigationStartupLocationSelector.isUsableForRouteStart(filtered, nowMs));
+        boolean recoveryTurnTiming = reacquisitionTracker.takeTurnRecovery(filtered, nowMs, reacquiringAfterLongGap);
         providerRecoveryPending = false;
         NavigationLocationDebugLogger.accepted(locationUpdateCount, selected, filtered,
                 motionModel.isLikelyStationary(), motionModel.speedMps(filtered), motionModel.needsDepartureChecks());
         debugLogger.motion(motionModel.motionState(), motionModel.motionReason(), nowMs);
-        return Update.accepted(filtered, verifyRoutePosition, startsNewSegment);
+        return Update.accepted(filtered, verifyRoutePosition, startsNewSegment, recoveryTurnTiming);
     }
 
     private void resetMotionFilter() {
@@ -239,15 +241,17 @@ public final class NavigationSessionLocationState {
         private final boolean acceptedDuplicate;
         private final boolean verifyRoutePosition;
         private final boolean startsNewSegment;
+        private final boolean recoveryTurnTiming;
         @Nullable
         private final NavigationLocation filteredLocation;
 
         private Update(boolean dropped, boolean acceptedDuplicate, boolean verifyRoutePosition, boolean startsNewSegment,
-                @Nullable NavigationLocation filteredLocation) {
+                boolean recoveryTurnTiming, @Nullable NavigationLocation filteredLocation) {
             this.dropped = dropped;
             this.acceptedDuplicate = acceptedDuplicate;
             this.verifyRoutePosition = verifyRoutePosition;
             this.startsNewSegment = startsNewSegment;
+            this.recoveryTurnTiming = recoveryTurnTiming;
             this.filteredLocation = filteredLocation;
         }
 
@@ -258,13 +262,13 @@ public final class NavigationSessionLocationState {
 
         @NonNull
         private static Update dropped(boolean acceptedDuplicate) {
-            return new Update(true, acceptedDuplicate, false, false, null);
+            return new Update(true, acceptedDuplicate, false, false, false, null);
         }
 
         @NonNull
         private static Update accepted(NavigationLocation filteredLocation, boolean verifyRoutePosition,
-                boolean startsNewSegment) {
-            return new Update(false, false, verifyRoutePosition, startsNewSegment, filteredLocation);
+                boolean startsNewSegment, boolean recoveryTurnTiming) {
+            return new Update(false, false, verifyRoutePosition, startsNewSegment, recoveryTurnTiming, filteredLocation);
         }
 
         boolean startsNewSegment() {
@@ -281,6 +285,10 @@ public final class NavigationSessionLocationState {
 
         boolean shouldVerifyRoutePosition() {
             return verifyRoutePosition;
+        }
+
+        boolean shouldUseRecoveryTurnTiming() {
+            return recoveryTurnTiming;
         }
 
         @NonNull

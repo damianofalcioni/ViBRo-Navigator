@@ -59,7 +59,7 @@ public class RouteStartDivergenceIntegrationTest {
         evaluate(state, 0, 1_000);
         evaluate(state, -0.002, 4_000);
         evaluate(state, -0.002, 7_000);
-        state.clearMotionEvidence();
+        state.clearMotionEvidence(false);
         for (long now = 10_000; now <= 28_000; now += 3_000) {
             assertFalse(evaluate(state, -0.002, now).shouldSpeculativelyRecalculateRoute());
         }

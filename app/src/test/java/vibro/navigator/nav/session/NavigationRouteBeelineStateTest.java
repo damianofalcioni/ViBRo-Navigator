@@ -80,7 +80,7 @@ public class NavigationRouteBeelineStateTest extends NavigationSessionRouteState
         var applied = state.applyRouteResult(TestNavigationTextResources.metric(), snapshot(request), route, start,
                 4.5f, false, 1_000, 2_000, true);
         assertTrue(applied.isEmpty());
-        state.clearMotionEvidence();
+        state.clearMotionEvidence(false);
 
         state.evaluateLocation(location(0, .0004, 12_000, 3f), 4.5f, 3f, 90.0, 12_000, 0);
         var joined = state.evaluateLocation(location(0, .001, 28_000, 3f), 4.5f, 3f, 90.0, 28_000, 0);

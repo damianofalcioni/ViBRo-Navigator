@@ -97,7 +97,7 @@ public class NavigationBeelineHeadingHandoffTest {
     public void pauseMotionResetRequiresFreshForwardEvidenceAndSessionResetClearsHandoff() {
         NavigationSessionRouteState state = routedBeeline();
         evaluate(state, fix(0, 0.001, 4_000), false);
-        state.clearMotionEvidence();
+        state.clearMotionEvidence(false);
         evaluate(state, fix(0.0002, 0.001, 7_000), false);
         assertTrue(state.usesLocationHeading());
         evaluate(state, fix(0.0004, 0.001, 10_000), false);

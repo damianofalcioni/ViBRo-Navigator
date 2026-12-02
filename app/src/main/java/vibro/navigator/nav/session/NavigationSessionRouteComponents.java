@@ -75,6 +75,7 @@ final class NavigationSessionRouteComponents {
     );
 
     void reset() {
+        progressTracker.etaHistory().clearRecoveryAnchor();
         geometryState.reset();
         displayState.reset();
         deviationHandler.reset();

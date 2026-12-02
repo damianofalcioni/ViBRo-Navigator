@@ -129,7 +129,7 @@ public class NavigationRouteStartApproachStateTest {
         var state = new NavigationSessionRouteState();
         assertTrue(state.applyRouteResult(resources, snapshot(request, start), route,
                 location(start.lat, start.lon, 1_000), 5f, false, 1_000, 2_000, true).isEmpty());
-        state.clearMotionEvidence();
+        state.clearMotionEvidence(false);
         state.evaluateLocation(location(0, 0.0007, 12_000), 5f, 3f, 90.0, 12_000, 0);
         return state;
     }

@@ -79,7 +79,7 @@ final class NavigationRouteEvaluator {
             long nowMs,
             long fastChecksUntilMs,
             boolean verifyReacquiredPosition,
-            boolean providerRestored,
+            boolean recoveryTurnTiming,
             boolean singleInstructionMode
     ) {
 
@@ -133,7 +133,7 @@ final class NavigationRouteEvaluator {
                 actualBearingDegrees,
                 nowMs,
                 fastChecksUntilMs,
-                providerRestored,
+                recoveryTurnTiming,
                 singleInstructionMode
         );
     }
@@ -155,7 +155,7 @@ final class NavigationRouteEvaluator {
             @Nullable Double actualBearingDegrees,
             long nowMs,
             long fastChecksUntilMs,
-            boolean providerRestored,
+            boolean recoveryTurnTiming,
             boolean singleInstructionMode
     ) {
 
@@ -178,10 +178,10 @@ final class NavigationRouteEvaluator {
             return directGuidance;
         }
         double expectedBearingDegrees = geometryState.expectedBearingDegrees(match);
-        var etaMotion = progressTracker.etaHistory().resolveForGuidance(
-                filtered, match.alongTrackMeters, accuracyMeters, confirmedMoving, nowMs, providerRestored);
-        float etaSpeedMps = etaMotion.speedMps;
-        float etaAccelerationMps2 = etaMotion.accelerationMps2;
+        var turnTiming = progressTracker.etaHistory().resolveForGuidance(filtered, match, accuracyMeters,
+                confirmedMoving, actualBearingDegrees, nowMs, recoveryTurnTiming && !likelyStationary);
+        float etaSpeedMps = turnTiming.estimate().speedMps;
+        float etaAccelerationMps2 = turnTiming.estimate().accelerationMps2;
         NavigationRouteProgressTracker.DirectionAssessment directionOfProgress = progressTracker.assessDirection(
                 match.alongTrackMeters,
                 nowMs
@@ -249,7 +249,7 @@ final class NavigationRouteEvaluator {
                     nowMs,
                     fastChecksUntilMs,
                     singleInstructionMode,
-                    deviationDecision.isStableOnRouteSample()
+                    deviationDecision.isStableOnRouteSample() && !turnTiming.movingAway()
             );
         }
 
@@ -263,7 +263,7 @@ final class NavigationRouteEvaluator {
                 nowMs,
                 fastChecksUntilMs,
                 singleInstructionMode,
-                true
+                !turnTiming.movingAway()
         );
     }
 

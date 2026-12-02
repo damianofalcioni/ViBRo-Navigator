@@ -28,7 +28,10 @@ public final class NavigationSessionRouteState {
         displayedHistoryRevision = -1;
     }
 
-    void clearMotionEvidence() {
+    void clearMotionEvidence(boolean preserveRecoveryAnchor) {
+        if (preserveRecoveryAnchor) {
+            components.progressTracker.etaHistory().preserveRecoveryAnchor();
+        }
         components.deviationHandler.reset();
         components.progressTracker.reset();
         components.geometryState.clearArrivalEvidence();
@@ -166,7 +169,7 @@ public final class NavigationSessionRouteState {
             long nowMs,
             long fastChecksUntilMs,
             boolean verifyReacquiredPosition,
-            boolean providerRestored
+            boolean recoveryTurnTiming
     ) {
         boolean wasBeeline = isBeelineGuidanceActive();
         NavigationRouteEvaluation evaluation = components.routeEvaluator.evaluateLocation(
@@ -179,7 +182,7 @@ public final class NavigationSessionRouteState {
                 nowMs,
                 fastChecksUntilMs,
                 verifyReacquiredPosition,
-                providerRestored,
+                recoveryTurnTiming,
                 singleInstructionMode
         );
         components.headingHandoff.onLocationEvaluated(wasBeeline, filtered,
@@ -281,6 +284,7 @@ public final class NavigationSessionRouteState {
     List<NavigationTurnEvent> applyRouteResult(NavigationTextResources textResources,
             NavigationRouteRequestSnapshot snapshot, GeoJsonRoute newRoute, @Nullable NavigationLocation lastFiltered,
             float speedMps, boolean likelyStationary, long beganAt, long appliedAtElapsedMs, boolean paused) {
+        components.progressTracker.etaHistory().clearRecoveryAnchor();
         components.deviationHandler.reset();
         components.progressTracker.reset();
         boolean wasBeeline = isBeelineGuidanceActive();

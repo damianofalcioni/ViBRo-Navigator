@@ -217,7 +217,7 @@ final class NavigationSessionLocationEvaluator {
                 nowMs,
                 fastChecksUntilMs,
                 update.shouldVerifyRoutePosition(),
-                update.startsNewSegment() && !update.shouldVerifyRoutePosition()
+                update.shouldUseRecoveryTurnTiming()
         );
         routeState.recordRecalculationFixPath(
                 filtered,

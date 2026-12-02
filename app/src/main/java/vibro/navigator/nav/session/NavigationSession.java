@@ -58,7 +58,7 @@ public final class NavigationSession {
         }
         paused = true;
         components.headingResolver.clearRouteDisagreement();
-        components.routeState.clearMotionEvidence();
+        components.routeState.clearMotionEvidence(true);
         components.straightLineState.clearMotionEvidence();
         return true;
     }
@@ -70,7 +70,7 @@ public final class NavigationSession {
         paused = false;
         components.headingResolver.clearRouteDisagreement();
         // A route result may have seeded evidence while location evaluation was paused.
-        components.routeState.clearMotionEvidence();
+        components.routeState.clearMotionEvidence(false);
         components.straightLineState.clearMotionEvidence();
         components.locationEvaluator.resetDepartureMonitoring();
         return true;

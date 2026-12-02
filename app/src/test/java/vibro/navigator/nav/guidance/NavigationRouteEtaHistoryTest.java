@@ -4,6 +4,7 @@ import org.junit.Test;
 import vibro.navigator.nav.location.NavigationLocation;
 import vibro.navigator.nav.location.NavigationLocationProviders;
 import vibro.navigator.nav.location.NavigationMotionState;
+import vibro.navigator.nav.route.PolylineIndex;
 import static org.junit.Assert.*;
 
 public class NavigationRouteEtaHistoryTest {
@@ -128,14 +129,34 @@ public class NavigationRouteEtaHistoryTest {
     @Test
     public void recoverySpeedRequiresFreshConfidentMeasurementAndDoesNotAnchorHistory() {
         NavigationLocation recovered = fix(20_000);
+        var match = new PolylineIndex.Match(0, 100, 90, 0);
         recovered.setSpeed(7.5f);
-        assertUnavailable(history.resolveForGuidance(recovered, 100, 3, false, 20_000, true));
+        assertUnavailable(history.resolveForGuidance(recovered, match, 3, false, null, 20_000, true).estimate());
 
         recovered.setSpeedAccuracyMetersPerSecond(0.2f);
-        assertEquals(7.5, history.resolveForGuidance(recovered, 100, 3, false, 20_000, true).speedMps, 0);
-        assertUnavailable(history.resolveForGuidance(recovered, 100, 3, false, 31_000, true));
-        assertUnavailable(history.resolveForGuidance(recovered, 100, 3, false, 19_000, true));
+        assertEquals(7.5, history.resolveForGuidance(recovered, match, 3, false, null, 20_000, true).estimate().speedMps, 0);
+        assertUnavailable(history.resolveForGuidance(recovered, match, 3, false, null, 31_000, true).estimate());
+        assertUnavailable(history.resolveForGuidance(recovered, match, 3, false, null, 19_000, true).estimate());
         assertUnavailable(record(23_000, 122, 23_000, NavigationMotionState.MOVING));
+    }
+
+    @Test
+    public void positionalRecoveryRequiresRecentSameProviderProgressBeyondAccuracy() {
+        var recovery = new NavigationTurnRecoveryTiming();
+        var anchor = new RouteProgressSample(100, 4_000);
+        recovery.preserve(NavigationLocationProviders.GPS_PROVIDER, anchor, 3);
+        NavigationLocation recovered = fix(8_000);
+        recovered.setAccuracy(3);
+
+        assertEquals(2.5, recovery.resolve(recovered, 110, 8_000).speedMps, 0);
+        assertUnavailable(recovery.resolve(recovered, 105, 8_000));
+        assertUnavailable(recovery.resolve(recovered, 110, 14_001));
+        recovered.setSpeed(0);
+        assertUnavailable(recovery.resolve(recovered, 110, 8_000));
+        var network = new NavigationLocation(NavigationLocationProviders.NETWORK_PROVIDER);
+        network.setTime(8_000, 8_000);
+        network.setAccuracy(3);
+        assertUnavailable(recovery.resolve(network, 110, 8_000));
     }
 
     @Test
