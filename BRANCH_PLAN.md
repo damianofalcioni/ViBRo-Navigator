@@ -216,3 +216,16 @@ No production code was changed. The probe source is in the ignored `.codex-temp/
 $extraReviewFilters = @('--tests','*AndroidLocationModeNavigationTest','--tests','*NavigationServiceLocationRecoveryTest','--tests','*NavigationLocationControllerProviderModeTest','--tests','*NavigationForeground*Test','--tests','*NavigationSpeechForegroundControllerTest','--tests','*StraightLineQualityRecoveryTest','--tests','*NavigationSessionGpxExportTest','--tests','*NavigationTripMotionExpiryTest')
 .\gradlew.bat --init-script .codex-temp/location-recovery-forks.gradle testFdroidDebugUnitTest @extraReviewFilters testGplayDebugUnitTest @extraReviewFilters --tests '*ViBRoCarHostNavigationTest' --tests '*ViBRoCarGuidanceGplayTest' --tests '*AndroidCarNavigationNotificationsGplayTest' --continue --offline --max-workers 4
 ```
+
+## First precise GPS fix after a coarse network fix
+
+The user requested further review of meaningful regressions. A temporary JVM probe reproduced a missed final alert in both flavors when the Android network provider delivered a coarse fix before GPS during a brief Location restart. The 80 m network fix resumed the trip. The first precise GPS fix arrived one second later with reliable speed, was accepted, and emitted no final alert. The next fix was already beyond the turn. The uninterrupted control received the same callbacks and alerted at 2.8 seconds. Recovery directly to the same precise GPS fix alerted at 3.0 seconds.
+
+The coarse fix correctly defers route-position guidance but also clears the provider recovery flag. That ends eligibility for the short-gap turn-timing override before the first precise GPS fix. If a fix is requested, separate trip resumption and segmentation from the bounded timing recovery window. Preserve the approximate-only resume behavior and the normal direction and long-gap checks.
+
+The probe source is in the ignored `.codex-temp/location-network-first-review/NavigationProviderRecoveryGuidanceTest.java`. It ran via JUnit against the Gradle-compiled F-Droid and Google Play classes. To repeat with Gradle, temporarily copy it over its matching test source, run both debug unit test tasks with `--tests '*NavigationProviderRecoveryGuidanceTest.reviewProbeFirstPreciseFixAfterNetworkRecoveryCanIssueFinalAlert'` for each task, and restore the existing source. No production code was changed. The focused run passed 55 F-Droid and 65 Google Play tests with no failures or skips. Verification was automated only. Gradle finished. Local output is in `.codex-temp/location-network-first-review-checks.log`.
+
+```powershell
+$handoverReviewFilters = @('--tests','*LocationProviderHandoverTest','--tests','*AndroidLocationProviderAccessTest','--tests','*AndroidLocationModeNavigationTest','--tests','*NavigationProviderRecoveryGuidanceTest','--tests','*NavigationReadyRouteNotificationTest','--tests','*NavigationArrivalLifecycleTest','--tests','*NavigationBeelineArrivalOrderingTest','--tests','*NavigationRouteBeelineStateTest','--tests','*NavigationServiceSimulationTest')
+.\gradlew.bat --init-script .codex-temp/location-recovery-forks.gradle testFdroidDebugUnitTest @handoverReviewFilters testGplayDebugUnitTest @handoverReviewFilters --tests '*ViBRoCarHostNavigationTest' --continue --offline --max-workers 4
+```
