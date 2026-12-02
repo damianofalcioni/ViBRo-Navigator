@@ -324,3 +324,13 @@ The temporary probe was removed. Its source, XML results, and logs are in the ig
 $reviewFilters = @('--tests','*AndroidLocationModeNavigationTest','--tests','*NavigationServiceLocationRecoveryTest','--tests','*NavigationProviderRecoveryGuidanceTest','--tests','*NavigationRouteEtaHistoryTest','--tests','*TurnEventPlannerTest','--tests','*NavigationReadyRouteNotificationTest','--tests','*NavigationRouteStartApproachStateTest','--tests','*NavigationRouteBeelineStateTest','--tests','*NativeBeelineRecoveryIntegrationTest','--tests','*RouteStartDivergenceIntegrationTest','--tests','*NavigationBeelineHeadingHandoffTest','--tests','*NavigationBeelineArrivalOrderingTest','--tests','*NavigationArrivalLifecycleTest','--tests','*StraightLineQualityRecoveryTest','--tests','*NavigationSessionGpxExportTest','--tests','*NavigationStationarySleepTripStatsTest')
 .\gradlew.bat --init-script .codex-temp/location-recovery-forks.gradle testFdroidDebugUnitTest @reviewFilters testGplayDebugUnitTest @reviewFilters --tests '*ViBRoCarGuidanceGplayTest' --tests '*ViBRoCarHostNavigationTest' --continue --offline --max-workers 4
 ```
+
+## Trip continuity and signal-loss follow-up
+
+The user asked for other meaningful regressions in normal navigation. Reviewed against `main` how the service recovers from ordinary signal loss, restores a paused trip, retains reached and skipped stops, preserves GPX and trip motion accounting, and publishes state to the phone and Android Auto. No additional meaningful regressions were confirmed. The precise-GPS passed-turn and beeline final-alert findings remain open.
+
+The full debug JVM suites passed. F-Droid ran 2,356 tests and Google Play ran 2,496, with no failures or skips. Verification was automated only. Gradle finished. Local output is in `.codex-temp/location-continuity-followup-review.log`.
+
+```powershell
+.\gradlew.bat --init-script .codex-temp/location-recovery-forks.gradle testFdroidDebugUnitTest testGplayDebugUnitTest --continue --offline --max-workers 4
+```
