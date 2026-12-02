@@ -216,7 +216,8 @@ final class NavigationSessionLocationEvaluator {
                 locationState.trustedActualBearingDegreesForReroute(filtered),
                 nowMs,
                 fastChecksUntilMs,
-                update.shouldVerifyRoutePosition()
+                update.shouldVerifyRoutePosition(),
+                update.startsNewSegment() && !update.shouldVerifyRoutePosition()
         );
         routeState.recordRecalculationFixPath(
                 filtered,

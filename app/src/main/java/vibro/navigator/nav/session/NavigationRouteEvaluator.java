@@ -79,6 +79,7 @@ final class NavigationRouteEvaluator {
             long nowMs,
             long fastChecksUntilMs,
             boolean verifyReacquiredPosition,
+            boolean providerRestored,
             boolean singleInstructionMode
     ) {
 
@@ -132,6 +133,7 @@ final class NavigationRouteEvaluator {
                 actualBearingDegrees,
                 nowMs,
                 fastChecksUntilMs,
+                providerRestored,
                 singleInstructionMode
         );
     }
@@ -153,6 +155,7 @@ final class NavigationRouteEvaluator {
             @Nullable Double actualBearingDegrees,
             long nowMs,
             long fastChecksUntilMs,
+            boolean providerRestored,
             boolean singleInstructionMode
     ) {
 
@@ -175,8 +178,8 @@ final class NavigationRouteEvaluator {
             return directGuidance;
         }
         double expectedBearingDegrees = geometryState.expectedBearingDegrees(match);
-        var etaMotion = progressTracker.etaHistory().resolve(
-                filtered, match.alongTrackMeters, accuracyMeters, confirmedMoving, nowMs);
+        var etaMotion = progressTracker.etaHistory().resolveForGuidance(
+                filtered, match.alongTrackMeters, accuracyMeters, confirmedMoving, nowMs, providerRestored);
         float etaSpeedMps = etaMotion.speedMps;
         float etaAccelerationMps2 = etaMotion.accelerationMps2;
         NavigationRouteProgressTracker.DirectionAssessment directionOfProgress = progressTracker.assessDirection(

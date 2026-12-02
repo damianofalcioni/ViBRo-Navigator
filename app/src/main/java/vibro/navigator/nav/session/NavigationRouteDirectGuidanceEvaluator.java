@@ -336,6 +336,7 @@ final class NavigationRouteDirectGuidanceEvaluator {
                 filtered,
                 completed.match,
                 likelyStationary ? 0f : speedMps,
+                trustedAccuracyMeters,
                 nowMs,
                 fastChecksUntilMs,
                 singleInstructionMode
@@ -360,14 +361,18 @@ final class NavigationRouteDirectGuidanceEvaluator {
             @NonNull NavigationLocation filtered,
             @NonNull PolylineIndex.Match match,
             float speedMps,
+            float accuracyMeters,
             long nowMs,
             long fastChecksUntilMs,
             boolean singleInstructionMode
     ) {
-        boolean trustworthyProgress = NavigationMotionState.isFresh(filtered.getElapsedRealtimeOrTimeMs(), nowMs);
+        boolean trustworthyProgress = !directGuidanceState.isRouteBeelineActive()
+                && NavigationMotionState.isFresh(filtered.getElapsedRealtimeOrTimeMs(), nowMs);
+        var route = geometryState.route();
+        var index = geometryState.polylineIndex();
         NavigationTurnState.Progress progress = turnState.evaluate(
-                geometryState.route(),
-                geometryState.polylineIndex(),
+                route,
+                index,
                 match.alongTrackMeters,
                 match.segmentIndex,
                 speedMps,
@@ -377,10 +382,14 @@ final class NavigationRouteDirectGuidanceEvaluator {
                 fastChecksUntilMs,
                 singleInstructionMode
         );
+        var turnEvents = trustworthyProgress
+                ? turnState.resolveDeferredInitialTurn(route, index, match, speedMps, accuracyMeters,
+                        progress.turnEvents, singleInstructionMode)
+                : progress.turnEvents;
         return NavigationRouteEvaluation.keepRoute(
-                progress.turnEvents,
+                turnEvents,
                 progress.suggestedUpdateIntervalMs,
-                trustworthyProgress && !directGuidanceState.isRouteBeelineActive()
+                trustworthyProgress
         );
     }
 }

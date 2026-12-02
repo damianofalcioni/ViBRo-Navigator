@@ -126,6 +126,19 @@ public class NavigationRouteEtaHistoryTest {
     }
 
     @Test
+    public void recoverySpeedRequiresFreshConfidentMeasurementAndDoesNotAnchorHistory() {
+        NavigationLocation recovered = fix(20_000);
+        recovered.setSpeed(7.5f);
+        assertUnavailable(history.resolveForGuidance(recovered, 100, 3, false, 20_000, true));
+
+        recovered.setSpeedAccuracyMetersPerSecond(0.2f);
+        assertEquals(7.5, history.resolveForGuidance(recovered, 100, 3, false, 20_000, true).speedMps, 0);
+        assertUnavailable(history.resolveForGuidance(recovered, 100, 3, false, 31_000, true));
+        assertUnavailable(history.resolveForGuidance(recovered, 100, 3, false, 19_000, true));
+        assertUnavailable(record(23_000, 122, 23_000, NavigationMotionState.MOVING));
+    }
+
+    @Test
     public void duplicateCallbacksDoNotAddAnAccelerationAnchor() {
         record(1_000, 0, 1_000, NavigationMotionState.MOVING);
         record(1_000, 0, 2_000, NavigationMotionState.MOVING);

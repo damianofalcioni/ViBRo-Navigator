@@ -57,6 +57,15 @@ public final class NavigationRouteEtaHistory {
         return RouteEtaMotionEstimator.resolve(samples, location.getElapsedRealtimeOrTimeMs(), alongMeters, accuracy, false);
     }
 
+    /** Estimate the turn time from the fresh reading while along-route speed history is rebuilding. */
+    public RouteMotionEstimate resolveForGuidance(NavigationLocation location, double alongMeters, float accuracy,
+            boolean confirmedMoving, long nowMs, boolean providerRestored) {
+        if (providerRestored && NavigationMotionState.isFresh(location.getElapsedRealtimeOrTimeMs(), nowMs)) {
+            return RouteMotionEstimate.speedOnly(NavigationAcquisitionQuality.trustworthyNativeSpeedMps(location));
+        }
+        return resolve(location, alongMeters, accuracy, confirmedMoving, nowMs);
+    }
+
     private boolean reversesLatestProgress(long measuredMs, double alongMeters) {
         return !samples.isEmpty() && measuredMs > samples.peekLast().timeMs
                 && alongMeters < samples.peekLast().alongTrackMeters;

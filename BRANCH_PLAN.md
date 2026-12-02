@@ -178,3 +178,15 @@ The focused Gradle run passed 48 F-Droid and 72 Google Play JVM tests with zero 
 $reviewFilters = @('--tests','*AndroidLocationModeNavigationTest','--tests','*NavigationServiceUiVisibilityTest','--tests','*NavigationForegroundCoordinatorTest','--tests','*NavigationStartupCoordinatorTest','--tests','*NavigationSessionRouteStateDisplayTest')
 .\gradlew.bat testFdroidDebugUnitTest @reviewFilters testGplayDebugUnitTest @reviewFilters --tests '*ViBRoCarGuidanceGplayTest' --tests '*ViBRoCarScreenLifecycleTest' --tests '*ViBRoCarHostNavigationTest' --offline --continue --max-workers 4
 ```
+
+## Fixes for the two remaining turn alerts
+
+The user asked to fix both open findings. The implementation uses a fresh, confident speed reading for turn timing on the first precise road fix after brief Location recovery. Motion confirmation, trip segments and long-gap route verification retain their existing evidence rules. When completing a BRouter beeline onto the road, the current maneuver alert resolves the deferred route announcement. Following beelines keep road alerts on hold.
+
+Verification was automated. The full run passed PMD, debug lint, unsigned release assembly, and both debug JVM suites. F-Droid ran 2,347 tests and Google Play ran 2,487, with zero failures or skips. Gradle finished and reported the existing deprecation notice. Local output is in `.codex-temp/location-turn-fixes-final.log`.
+
+```powershell
+.\gradlew.bat --init-script .codex-temp/location-recovery-forks.gradle complexityCheck lintFdroidDebug lintGplayDebug assembleFdroidRelease assembleGplayRelease testFdroidDebugUnitTest testGplayDebugUnitTest --continue --max-workers 4
+```
+
+The ignored init script sets `maxParallelForks = 2` for test tasks.

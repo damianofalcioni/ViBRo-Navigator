@@ -12,11 +12,13 @@ import org.junit.Test;
 
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.List;
 
 import vibro.navigator.R;
 import vibro.navigator.geo.LatLon;
 import vibro.navigator.nav.format.NavigationTextResources;
 import vibro.navigator.nav.format.TestNavigationTextResources;
+import vibro.navigator.nav.guidance.NavigationTurnEvent;
 import vibro.navigator.nav.location.NavigationLocation;
 import vibro.navigator.nav.model.NavState;
 import vibro.navigator.nav.model.NavigationRequest;
@@ -64,6 +66,29 @@ public class NavigationRouteBeelineStateTest extends NavigationSessionRouteState
                 atStart,
                 20.0
         ));
+    }
+
+    @Test
+    public void imminentAlertAtNativeBeelineHandoffConsumesDeferredInitialAlert() {
+        var route = new GeoJsonRoute(List.of(new LatLon(0, 0), new LatLon(0, .001),
+                new LatLon(0, .00118), new LatLon(.002, .00118)),
+                List.of(new VoiceHint(0, RouteStartApproach.BEELINE_COMMAND, 0, 110, 0),
+                        new VoiceHint(2, 2, 0, 20, -90)), 60, 353);
+        var request = new NavigationRequest(TREKKING_PROFILE, DESTINATION, route.track.get(3), List.of());
+        var state = new NavigationSessionRouteState();
+        var start = location(0, 0, 1_000, 3f);
+        var applied = state.applyRouteResult(TestNavigationTextResources.metric(), snapshot(request), route, start,
+                4.5f, false, 1_000, 2_000, true);
+        assertTrue(applied.isEmpty());
+        state.clearMotionEvidence();
+
+        state.evaluateLocation(location(0, .0004, 12_000, 3f), 4.5f, 3f, 90.0, 12_000, 0);
+        var joined = state.evaluateLocation(location(0, .001, 28_000, 3f), 4.5f, 3f, 90.0, 28_000, 0);
+        assertTrue(joined.turnEvents.stream().anyMatch(event -> event.type == NavigationTurnEvent.Type.IMMINENT
+                && event.hint.indexInTrack == 2 && event.timeSeconds <= 5));
+
+        var next = state.evaluateLocation(location(0, .00104, 29_000, 3f), 4.5f, 3f, 90.0, 29_000, 0);
+        assertTrue(next.turnEvents.isEmpty());
     }
 
     @Test

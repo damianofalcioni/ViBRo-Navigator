@@ -151,6 +151,23 @@ public final class NavigationSessionRouteState {
             long fastChecksUntilMs,
             boolean verifyReacquiredPosition
     ) {
+        return evaluateLocation(filtered, speedMps, likelyStationary, confirmedMoving, accuracyMeters,
+                actualBearingDegrees, nowMs, fastChecksUntilMs, verifyReacquiredPosition, false);
+    }
+
+    @NonNull
+    NavigationRouteEvaluation evaluateLocation(
+            @NonNull NavigationLocation filtered,
+            float speedMps,
+            boolean likelyStationary,
+            boolean confirmedMoving,
+            float accuracyMeters,
+            @Nullable Double actualBearingDegrees,
+            long nowMs,
+            long fastChecksUntilMs,
+            boolean verifyReacquiredPosition,
+            boolean providerRestored
+    ) {
         boolean wasBeeline = isBeelineGuidanceActive();
         NavigationRouteEvaluation evaluation = components.routeEvaluator.evaluateLocation(
                 filtered,
@@ -162,6 +179,7 @@ public final class NavigationSessionRouteState {
                 nowMs,
                 fastChecksUntilMs,
                 verifyReacquiredPosition,
+                providerRestored,
                 singleInstructionMode
         );
         components.headingHandoff.onLocationEvaluated(wasBeeline, filtered,
@@ -292,7 +310,12 @@ public final class NavigationSessionRouteState {
             @NonNull NavigationDisplaySnapshot snapshot,
             boolean showNextManeuverCue
     ) {
-        synchronizeDisplayHistory();
+        if (displayedHistoryRevision != components.routeHistory.revision()) {
+            components.displayState.compassMemory.synchronizeHistory(components.routeHistory.entryMeters(),
+                    components.routeHistory.archivedSegmentsSnapshot(),
+                    components.routeHistory.recalculationBridgeSegmentsSnapshot());
+            displayedHistoryRevision = components.routeHistory.revision();
+        }
         NavState state = components.displayState.buildState(
                 snapshot,
                 components.geometryState,
@@ -310,15 +333,6 @@ public final class NavigationSessionRouteState {
         }
         components.displayState.rememberRenderedState(state, snapshot);
         return state;
-    }
-
-    private void synchronizeDisplayHistory() {
-        if (displayedHistoryRevision != components.routeHistory.revision()) {
-            components.displayState.compassMemory.synchronizeHistory(components.routeHistory.entryMeters(),
-                    components.routeHistory.archivedSegmentsSnapshot(),
-                    components.routeHistory.recalculationBridgeSegmentsSnapshot());
-            displayedHistoryRevision = components.routeHistory.revision();
-        }
     }
 
     @NonNull

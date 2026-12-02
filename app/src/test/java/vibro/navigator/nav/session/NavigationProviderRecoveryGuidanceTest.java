@@ -70,40 +70,72 @@ public class NavigationProviderRecoveryGuidanceTest {
         assertTrue(next.turnEvents.stream().noneMatch(event -> event.type == NavigationTurnEvent.Type.IMMINENT));
     }
 
+    @Test
+    public void firstFixAlertsInTimeWhenTheRiderIsMovingFasterThanTheRouteEstimate() {
+        var destination = new LatLon(.0015, .0038);
+        var route = new GeoJsonRoute(List.of(new LatLon(0, 0), new LatLon(0, .0012),
+                new LatLon(.00055, .00215), destination), List.of(new VoiceHint(1, 2, 0, 0, -30)),
+                List.of(0d, 39d, 75d, 132d), 132, 465);
+        var trip = new Fixture(route);
+        trip.accept(14_000, .00027);
+        var earlier = trip.accept(18_000, .00054);
+        var beforePause = trip.accept(22_000, .00081);
+        assertTrue(hasApproachingAlert(earlier) || hasApproachingAlert(beforePause));
+        assertFalse(hasFinalAlert(earlier));
+        assertFalse(hasFinalAlert(beforePause));
+
+        var resumed = trip.recover(25_000, .001012);
+        assertTrue(hasFinalAlert(resumed));
+        var next = trip.accept(fix(28_000, .000007, .001212));
+        assertTrue(next.filteredLocation.getLongitude() > .0012);
+        assertFalse(hasFinalAlert(next));
+    }
+
     private static boolean hasFinalAlert(NavigationLocationUpdateResult result) {
         return result.turnEvents.stream().anyMatch(event -> event.type == NavigationTurnEvent.Type.IMMINENT
                 && event.timeSeconds <= 5);
+    }
+
+    private static boolean hasApproachingAlert(NavigationLocationUpdateResult result) {
+        return result.turnEvents.stream().anyMatch(event -> event.type == NavigationTurnEvent.Type.IMMINENT);
     }
 
     private static final class Fixture {
         private final NavigationSession session = new NavigationSession();
 
         Fixture() {
-            session.loadRequest(new NavigationRequest("trekking", "Target", new LatLon(0, .004), List.of()));
-            assertTrue(NavigationSessionResourceAdapter.start(session, TEXT, 10_000));
-            accept(10_000, 0);
-            var route = new GeoJsonRoute(List.of(new LatLon(0, 0), new LatLon(0, TURN_LONGITUDE),
+            this(new GeoJsonRoute(List.of(new LatLon(0, 0), new LatLon(0, TURN_LONGITUDE),
                     new LatLon(0, .002), new LatLon(0, .004)),
-                    List.of(new VoiceHint(1, 2, 0, 0, -75)), 80, 444);
-            NavigationSessionResourceAdapter.applyRouteResult(session, TEXT, session.prepareRouteRequest(true, 10_000),
-                    route, 10_000, 10_000);
+                    List.of(new VoiceHint(1, 2, 0, 0, -75)), 80, 444));
             accept(14_000, .0002);
             accept(18_000, .00045);
             accept(22_000, .00063);
+        }
+
+        Fixture(GeoJsonRoute route) {
+            session.loadRequest(new NavigationRequest("trekking", "Target", route.track.get(route.track.size() - 1), List.of()));
+            assertTrue(NavigationSessionResourceAdapter.start(session, TEXT, 10_000));
+            accept(10_000, 0);
+            NavigationSessionResourceAdapter.applyRouteResult(session, TEXT, session.prepareRouteRequest(true, 10_000),
+                    route, 10_000, 10_000);
         }
 
         NavigationLocationUpdateResult recover(long time, double longitude) {
             assertTrue(session.pause());
             NavigationSessionContextResources.prepareProviderRecovery(session);
             var result = session.components.locationEvaluator.onRecoveryLocation(TEXT, session.currentNavigationRequest(),
-                    fix(time, longitude), time, 1_000L, () -> assertTrue(session.resume()));
+                    fix(time, 0, longitude), time, 1_000L, () -> assertTrue(session.resume()));
             assertFalse(result.isDropped());
             assertFalse(session.isPaused());
             return result;
         }
 
         NavigationLocationUpdateResult accept(long time, double longitude) {
-            var result = NavigationSessionResourceAdapter.onRawLocationChanged(session, TEXT, fix(time, longitude), time);
+            return accept(fix(time, 0, longitude));
+        }
+
+        NavigationLocationUpdateResult accept(NavigationLocation fix) {
+            var result = NavigationSessionResourceAdapter.onRawLocationChanged(session, TEXT, fix, fix.getElapsedRealtimeMs());
             assertFalse(result.isDropped());
             return result;
         }
@@ -114,10 +146,10 @@ public class NavigationProviderRecoveryGuidanceTest {
         }
     }
 
-    private static NavigationLocation fix(long time, double longitude) {
+    private static NavigationLocation fix(long time, double latitude, double longitude) {
         var location = new NavigationLocation("gps");
         location.setTime(time, time);
-        location.setLatitude(0);
+        location.setLatitude(latitude);
         location.setLongitude(longitude);
         location.setAccuracy(3);
         location.setSpeed(7);
