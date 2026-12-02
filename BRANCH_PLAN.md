@@ -190,3 +190,16 @@ Verification was automated. The full run passed PMD, debug lint, unsigned releas
 ```
 
 The ignored init script sets `maxParallelForks = 2` for test tasks.
+
+## Turn timing when the recovery fix lacks speed confidence
+
+The user requested another review against `main` for meaningful regressions in normal navigation. Two temporary JVM probes reproduced the same remaining problem in both flavors. A brief Location pause clears the route ETA history. When the first accurate on-route fix supplies position only or reports speed without its uncertainty, guidance falls back to the route model. The uninterrupted controls posted the final alert with 4.4 seconds remaining for position-only fused fixes at running pace and 2.8 seconds remaining for a cycling fix with speed but without speed uncertainty. In the corresponding recovery runs, the first fix resumed guidance and the next fix was beyond the turn without a final alert.
+
+If a fix is requested, preserve the trip segmentation and long-gap verification, and keep a suitably bounded source of turn-timing evidence through a brief interruption. Cover both optional speed-field combinations through the accepted-fix path. No production code was changed. The temporary test changes were removed, with a copy in the ignored `.codex-temp/location-position-only-alert-probe.patch`. Both probes were verified using JUnit against the Gradle-compiled F-Droid and Google Play classes. To repeat them, apply the patch locally, run both debug unit test tasks with `--tests '*NavigationProviderRecoveryGuidanceTest.reviewProbe*'` for each task, then reverse the patch. Verification is automated only.
+
+After the probes were removed, 65 focused F-Droid and 77 focused Google Play JVM tests passed with no failures or skips. Gradle finished. Local output is in `.codex-temp/location-position-only-alert-review-checks.log`.
+
+```powershell
+$reviewFilters = @('--tests','*AndroidLocationModeNavigationTest','--tests','*NavigationProviderRecoveryGuidanceTest','--tests','*NavigationRouteEtaHistoryTest','--tests','*NavigationRouteStartApproachStateTest','--tests','*NavigationRouteBeelineStateTest','--tests','*NavigationServiceLocationRecoveryTest')
+.\gradlew.bat --init-script .codex-temp/location-recovery-forks.gradle testFdroidDebugUnitTest @reviewFilters testGplayDebugUnitTest @reviewFilters --tests '*ViBRoCarGuidanceGplayTest' --continue --offline --max-workers 4
+```
