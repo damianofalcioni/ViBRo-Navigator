@@ -261,3 +261,17 @@ The temporary test was removed from the source tree. Its source and results are 
 ```powershell
 .\gradlew.bat --init-script .codex-temp/location-recovery-forks.gradle testFdroidDebugUnitTest testGplayDebugUnitTest --continue --offline --max-workers 4
 ```
+
+
+## Final turn alert after an early recovery fix
+
+The user requested further review of meaningful regressions in ordinary navigation. Two temporary JVM probes reproduced a missed final alert in both flavors after a brief Location interruption. In the first, the 20 m network fix resumed the trip without a speed reading. A GPS fix one second later reported reliable speed. In the second, the first GPS fix had 3 m horizontal accuracy and reported speed without its uncertainty. A GPS fix three seconds later reported reliable speed. The uninterrupted controls announced the turn with 2.8 and 2.2 seconds left respectively. Both recovery trips passed the turn without the final alert. Recovery directly to the later GPS fix emitted the alert in both examples.
+
+The recovery window is consumed when the first fresh fix meets the route-start position accuracy threshold, before checking if the normal route ETA has enough motion evidence. A subsequent fix can therefore fall back to the slower route model even when it reports reliable speed within the window. If fixed, preserve the bounded timing support until the ordinary route ETA can take over, applying the existing checks for contradictory travel direction.
+
+The temporary tests were removed. The source and XML results are in the ignored `.codex-temp/location-followup-first-precise-review` directory. To reproduce, copy `FollowupLocationRecoveryProbeTest.java` to `app/src/test/java/vibro/navigator/nav/session/` and run each debug JVM task with both `--tests '*FollowupLocationRecoveryProbeTest.secondGpsFixCanTimeATurnWhenTheFirstFixCouldNot'` and `--tests '*FollowupLocationRecoveryProbeTest.preciseButSpeedlessNetworkFixDoesNotConsumeRecoveryTiming'`. Remove the copied source before running the existing suites. The targeted run passed 104 F-Droid and 126 Google Play tests with no failures or skips. Verification was automated only. Gradle finished. Local output is in `.codex-temp/location-followup-first-precise-review-checks.log`.
+
+```powershell
+$reviewFilters = @('--tests','*NavigationProviderRecoveryGuidanceTest','--tests','*NavigationRouteEtaHistoryTest','--tests','*TurnEventPlannerTest','--tests','*NavigationReadyRouteNotificationTest','--tests','*AndroidLocationModeNavigationTest','--tests','*NavigationServiceLocationRecoveryTest','--tests','*LocationProviderHandoverTest','--tests','*NavigationRouteStartApproachStateTest','--tests','*NavigationRouteBeelineStateTest')
+.\gradlew.bat --init-script .codex-temp/location-recovery-forks.gradle testFdroidDebugUnitTest @reviewFilters testGplayDebugUnitTest @reviewFilters --tests '*ViBRoCarGuidanceGplayTest' --tests '*ViBRoCarHostNavigationTest' --continue --offline --max-workers 4
+```
