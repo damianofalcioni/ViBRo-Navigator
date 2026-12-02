@@ -167,3 +167,14 @@ The user requested further review of meaningful regressions in ordinary navigati
 The earlier short-gap fix allows the planner to run on the first precise recovery fix. This finding concerns the time estimate available to that planner. Keep the route verification and trip-segment rules while restoring a timely alert when reliable fresh speed and on-route position support it.
 
 The reproduction ran through both debug Gradle test tasks after online dependency resolution. Its assertion failed only on the recovery case. The temporary test was removed. All 65 existing focused JVM tests per flavor passed when run directly with JUnit against the Gradle-compiled classes. The classes were `NavigationProviderRecoveryGuidanceTest`, `NavigationRouteEtaHistoryTest`, `TurnEventPlannerTest`, `NavigationReadyRouteNotificationTest`, and `NavigationServiceLocationRecoveryTest`. Verification was automated. Gradle finished. Reproduction output is in `.codex-temp/location-recovery-timing-review-online.log`.
+
+## Session reopen and route status review
+
+Reviewed reopening an existing trip from the phone and Android Auto, the foreground notification lifecycle, route-error presentation during ordinary signal loss, and navigation startup against `main`. No additional meaningful regressions were confirmed. The native beeline duplicate alert and the missed final alert after Location recovery remain open.
+
+The focused Gradle run passed 48 F-Droid and 72 Google Play JVM tests with zero failures or skips. Verification was automated. Gradle finished. Local output is in `.codex-temp/location-reopen-review-checks.log`.
+
+```powershell
+$reviewFilters = @('--tests','*AndroidLocationModeNavigationTest','--tests','*NavigationServiceUiVisibilityTest','--tests','*NavigationForegroundCoordinatorTest','--tests','*NavigationStartupCoordinatorTest','--tests','*NavigationSessionRouteStateDisplayTest')
+.\gradlew.bat testFdroidDebugUnitTest @reviewFilters testGplayDebugUnitTest @reviewFilters --tests '*ViBRoCarGuidanceGplayTest' --tests '*ViBRoCarScreenLifecycleTest' --tests '*ViBRoCarHostNavigationTest' --offline --continue --max-workers 4
+```
