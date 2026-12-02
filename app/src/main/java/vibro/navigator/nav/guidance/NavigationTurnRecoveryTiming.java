@@ -34,6 +34,11 @@ final class NavigationTurnRecoveryTiming {
                 && anchor.progress().alongTrackMeters - match.alongTrackMeters > combinedAccuracy(location);
     }
 
+    boolean confirmsForwardProgress(NavigationLocation location, double alongMeters, long nowMs) {
+        return hasRecentAnchor(location, nowMs)
+                && alongMeters - anchor.progress().alongTrackMeters > combinedAccuracy(location);
+    }
+
     RouteMotionEstimate resolve(NavigationLocation location, double alongMeters, long nowMs) {
         if (!NavigationMotionState.isFresh(location.getElapsedRealtimeOrTimeMs(), nowMs)) {
             return RouteMotionEstimate.unavailable();

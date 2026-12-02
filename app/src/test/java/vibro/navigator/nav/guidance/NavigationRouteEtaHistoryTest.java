@@ -141,6 +141,22 @@ public class NavigationRouteEtaHistoryTest {
     }
 
     @Test
+    public void recoverySpeedDoesNotReturnAfterOrdinaryRouteTimingResumes() {
+        history.preserveRecoveryAnchor();
+        record(4_000, 100, 4_000, NavigationMotionState.MOVING);
+        var recovered = fix(7_000);
+        recovered.setAccuracy(3);
+        recovered.setSpeed(7.5f);
+        recovered.setSpeedAccuracyMetersPerSecond(0.2f);
+        var match = new PolylineIndex.Match(0, 109, 90, 0);
+        assertEquals(3, history.resolveForGuidance(recovered, match, 3, true, null, 7_000, true).estimate().speedMps, 0);
+
+        // A subsequent provider change or loss of motion confidence can reset live samples.
+        history.reset();
+        assertUnavailable(history.resolveForGuidance(recovered, match, 3, false, null, 7_000, true).estimate());
+    }
+
+    @Test
     public void positionalRecoveryRequiresRecentSameProviderProgressBeyondAccuracy() {
         var recovery = new NavigationTurnRecoveryTiming();
         var anchor = new RouteProgressSample(100, 4_000);

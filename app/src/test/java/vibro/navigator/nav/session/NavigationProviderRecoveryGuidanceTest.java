@@ -61,6 +61,36 @@ public class NavigationProviderRecoveryGuidanceTest {
     }
 
     @Test
+    public void forwardRecoveryPastAJunctionRetiresTheTurnEvenWithAnIncomingBearing() {
+        var route = new GeoJsonRoute(List.of(new LatLon(0, 0), new LatLon(0, TURN_LONGITUDE),
+                new LatLon(.00042, TURN_LONGITUDE), new LatLon(.00042, .003)),
+                List.of(new VoiceHint(1, 2, 0, 0, -75), new VoiceHint(2, 5, 0, 0, 75)), 65, 380);
+        for (boolean bearingAgrees : new boolean[] {false, true}) {
+            var trip = new Fixture(route);
+            trip.approachFirstTurn();
+            assertTrue(hasFinalAlert(trip.accept(26_000, .0009)));
+            assertNotNull(trip.display(26_000).routeStatus.compassState.orientationCue);
+
+            var recovered = fix(31_000, .00021, TURN_LONGITUDE);
+            recovered.setAccuracy(18);
+            recovered.setBearing(bearingAgrees ? 0 : 90);
+            recovered.setBearingAccuracyDegrees(3);
+            var update = trip.recover(recovered);
+
+            var status = trip.display(31_000).routeStatus;
+            assertTrue(status.guidance.nextLine.contains("Turn right"));
+            assertEquals(bearingAgrees, hasApproachingAlert(update));
+            if (!bearingAgrees) {
+                assertNull(status.compassState.orientationCue);
+                var continuing = fix(33_000, .00034, TURN_LONGITUDE);
+                continuing.setBearing(0);
+                continuing.setBearingAccuracyDegrees(3);
+                assertTrue(hasFinalAlert(trip.accept(continuing)));
+            }
+        }
+    }
+
+    @Test
     public void firstReliableFixAfterABriefPauseCanIssueTheFinalAlert() {
         Fixture trip = new Fixture();
         var resumed = trip.recover(26_000, .00082);
@@ -127,15 +157,39 @@ public class NavigationProviderRecoveryGuidanceTest {
     }
 
     @Test
-    public void coarseNetworkRecoveryLeavesTurnTimingAvailableForTheFirstPreciseFix() {
-        var trip = cyclingApproach();
-        trip.session.setActiveLocationProviders("gps+network");
-        var coarse = trip.recover(positionFix("network", 24_000, 0, .000945, 80));
-        assertEquals("network", coarse.filteredLocation.getProvider());
-        assertFalse(hasFinalAlert(coarse));
+    public void networkRecoveryKeepsTurnTimingAvailableForTheNextGpsFix() {
+        for (float accuracy : new float[] {20, 80}) {
+            var trip = cyclingApproach();
+            trip.session.setActiveLocationProviders("gps+network");
+            var network = trip.recover(positionFix("network", 24_000, 0, .000945, accuracy));
+            assertEquals("network", network.filteredLocation.getProvider());
+            assertFalse(hasFinalAlert(network));
 
-        assertTrue(hasFinalAlert(trip.accept(25_000, .001012)));
-        assertFalse(hasFinalAlert(trip.accept(fix(28_000, .000014, .001225))));
+            assertTrue("network accuracy=" + accuracy, hasFinalAlert(trip.accept(25_000, .001012)));
+            assertFalse(hasFinalAlert(trip.accept(fix(28_000, .000014, .001225))));
+        }
+    }
+
+    @Test
+    public void firstRecoveryFixWithoutSpeedAccuracyCanLeaveTimingForTheNextGpsFix() {
+        var trip = cyclingApproach();
+        var early = positionFix("gps", 24_000, 0, .00086, 3);
+        early.setSpeed(7);
+        assertFalse(hasFinalAlert(trip.recover(early)));
+
+        assertTrue(hasFinalAlert(trip.accept(27_000, .00104)));
+        assertFalse(hasFinalAlert(trip.accept(fix(30_000, .00002, .001234))));
+    }
+
+    @Test
+    public void recoveryTimingExpiresRelativeToTheLastFixBeforeThePause() {
+        for (long gpsTime : new long[] {36_000, 37_000}) {
+            var trip = cyclingApproach();
+            trip.session.setActiveLocationProviders("gps+network");
+            trip.recover(positionFix("network", 33_000, 0, .000945, 80));
+
+            assertEquals(gpsTime < 37_000, hasFinalAlert(trip.accept(gpsTime, .001012)));
+        }
     }
 
     private static Fixture cyclingApproach() {
@@ -172,6 +226,10 @@ public class NavigationProviderRecoveryGuidanceTest {
             this(new GeoJsonRoute(List.of(new LatLon(0, 0), new LatLon(0, TURN_LONGITUDE),
                     new LatLon(0, .002), new LatLon(0, .004)),
                     List.of(new VoiceHint(1, 2, 0, 0, -75)), 80, 444));
+            approachFirstTurn();
+        }
+
+        void approachFirstTurn() {
             accept(14_000, .0002);
             accept(18_000, .00045);
             accept(22_000, .00063);

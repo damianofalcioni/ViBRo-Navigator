@@ -234,8 +234,20 @@ public final class TurnEventPlanner {
                 currentSegmentIndex,
                 RouteMotionEstimate.speedOnly(speedMps),
                 true,
+                true,
                 TurnNotificationPlan.from(singleInstructionMode)
         );
+    }
+
+    @NonNull
+    Progress advance(@NonNull GeoJsonRoute route, @NonNull PolylineIndex polylineIndex,
+            @NonNull List<VoiceHint> hints, @NonNull List<Double> hintAlongTrackMeters, int nextHintIdx,
+            boolean notified20, boolean notified5, double alongTrackMeters, int currentSegmentIndex,
+            float speedMps, float accelerationMps2, boolean trustworthyProgress,
+            @NonNull TurnNotificationPlan notificationPlan) {
+        return advance(route, polylineIndex, hints, hintAlongTrackMeters, nextHintIdx, notified20, notified5,
+                alongTrackMeters, currentSegmentIndex, speedMps, accelerationMps2, trustworthyProgress,
+                trustworthyProgress, notificationPlan);
     }
 
     @NonNull
@@ -251,7 +263,8 @@ public final class TurnEventPlanner {
             int currentSegmentIndex,
             float speedMps,
             float accelerationMps2,
-            boolean trustworthyProgress,
+            boolean canAdvance,
+            boolean canAnnounce,
             @NonNull TurnNotificationPlan notificationPlan
     ) {
         return advance(
@@ -265,7 +278,8 @@ public final class TurnEventPlanner {
                 alongTrackMeters,
                 currentSegmentIndex,
                 RouteMotionEstimate.withAcceleration(speedMps, accelerationMps2),
-                trustworthyProgress,
+                canAdvance,
+                canAnnounce,
                 notificationPlan
         );
     }
@@ -282,10 +296,11 @@ public final class TurnEventPlanner {
             double alongTrackMeters,
             int currentSegmentIndex,
             @NonNull RouteMotionEstimate motionEstimate,
-            boolean trustworthyProgress,
+            boolean canAdvance,
+            boolean canAnnounce,
             @NonNull TurnNotificationPlan notificationPlan
     ) {
-        if (!trustworthyProgress || hints.isEmpty() || nextHintIdx >= hints.size()) {
+        if (!canAdvance || hints.isEmpty() || nextHintIdx >= hints.size()) {
             return new Progress(nextHintIdx, notified20, notified5, false, Collections.emptyList(),
                     NavigationGuidanceDecision.pending(hints, hintAlongTrackMeters, nextHintIdx, alongTrackMeters));
         }
@@ -307,7 +322,7 @@ public final class TurnEventPlanner {
                 consumed.advancedPastInstruction
         );
 
-        if (cursor.nextHintIdx >= hints.size()
+        if (!canAnnounce || cursor.nextHintIdx >= hints.size()
                 || NavigationTurnManeuverCueState.isSyntheticArrivalHint(hints.get(cursor.nextHintIdx))) {
             return cursor.toProgress(signals,
                     NavigationGuidanceDecision.pending(hints, hintAlongTrackMeters, cursor.nextHintIdx, alongTrackMeters));

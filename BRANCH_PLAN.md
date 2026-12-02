@@ -287,3 +287,14 @@ The targeted JVM run passed 80 F-Droid and 104 Google Play tests with no failure
 $reviewFilters = @('--tests','*AndroidLocationModeNavigationTest','--tests','*NavigationServiceLocationRecoveryTest','--tests','*NavigationServiceUiVisibilityTest','--tests','*NavigationForeground*Test','--tests','*NavigationSpeechForegroundControllerTest','--tests','*NavigationSpeculativeRouteReuseTest','--tests','*NavigationSessionRouteStateDeviationTest','--tests','*NavigationRouteDeviationHandlerTest','--tests','*RouteStartDivergenceIntegrationTest','--tests','*NativeBeelineRecoveryIntegrationTest','--tests','*NavigationServiceSimulationTest','--tests','*NavigationStationarySleepTripStatsTest')
 .\gradlew.bat --init-script .codex-temp/location-recovery-forks.gradle testFdroidDebugUnitTest @reviewFilters testGplayDebugUnitTest @reviewFilters --tests '*ViBRoCarGuidanceGplayTest' --tests '*ViBRoCarHostNavigationTest' --tests '*AndroidCarNavigationNotificationsGplayTest' --continue --offline --max-workers 4
 ```
+
+
+## Fixes for passed-turn and early-fix recovery
+
+The user requested fixes for both open regressions with automated verification. Stable forward progress beyond the combined uncertainty of same-provider fixes can retire a passed maneuver when the recovery bearing disagrees. The planner holds approaching and deferred initial alerts on that fix and preserves their pending flags. The recovery timing window remains tied to the last accepted pre-interruption fix. Ordinary along-route speed closes the fallback, so a later loss of motion confidence cannot revive it. Recovery speed stays separate from live ETA history and trip accounting.
+
+All three reproduced cases failed on the previous production code. The final focused run covered the first turn after a junction, the missed alert with both provider sequences, the original deadline, and the handoff back to ordinary timing. The full automated run passed PMD, debug lint, unsigned release assembly, and both debug JVM suites with zero failures or skips. F-Droid ran 2,356 tests and Google Play ran 2,496. Gradle finished and reported its existing deprecation notice. Local output is in `.codex-temp/location-final-two-verification.log`.
+
+```powershell
+.\gradlew.bat --init-script .codex-temp/location-recovery-forks.gradle complexityCheck lintFdroidDebug lintGplayDebug assembleFdroidRelease assembleGplayRelease testFdroidDebugUnitTest testGplayDebugUnitTest --continue --offline --max-workers 4
+```

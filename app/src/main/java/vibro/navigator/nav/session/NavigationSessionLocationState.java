@@ -138,7 +138,7 @@ public final class NavigationSessionLocationState {
         reacquisitionTracker.recordAccepted(nowMs);
         boolean verifyRoutePosition = reacquiringAfterLongGap || (providerRecoveryPending
                 && !NavigationStartupLocationSelector.isUsableForRouteStart(filtered, nowMs));
-        boolean recoveryTurnTiming = reacquisitionTracker.takeTurnRecovery(filtered, nowMs, reacquiringAfterLongGap);
+        boolean recoveryTurnTiming = reacquisitionTracker.canUseTurnRecovery(filtered, nowMs, reacquiringAfterLongGap);
         providerRecoveryPending = false;
         NavigationLocationDebugLogger.accepted(locationUpdateCount, selected, filtered,
                 motionModel.isLikelyStationary(), motionModel.speedMps(filtered), motionModel.needsDepartureChecks());

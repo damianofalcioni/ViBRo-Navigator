@@ -33,17 +33,13 @@ final class NavigationLocationReacquisitionTracker {
         turnRecoveryDeadlineMs = lastAcceptedUpdateMs <= 0L ? -1L : lastAcceptedUpdateMs + LONG_LOCATION_UPDATE_GAP_MS;
     }
 
-    boolean takeTurnRecovery(NavigationLocation location, long nowMs, boolean longGap) {
+    boolean canUseTurnRecovery(NavigationLocation location, long nowMs, boolean longGap) {
         if (longGap || nowMs >= turnRecoveryDeadlineMs) {
             turnRecoveryDeadlineMs = -1L;
             return false;
         }
-        if (!NavigationMotionState.isFresh(location.getElapsedRealtimeOrTimeMs(), nowMs)
-                || !NavigationStartupLocationSelector.isUsableForRouteStart(location, nowMs)) {
-            return false;
-        }
-        turnRecoveryDeadlineMs = -1L;
-        return true;
+        return NavigationMotionState.isFresh(location.getElapsedRealtimeOrTimeMs(), nowMs)
+                && NavigationStartupLocationSelector.isUsableForRouteStart(location, nowMs);
     }
 
     void recordAccepted(long nowMs) {

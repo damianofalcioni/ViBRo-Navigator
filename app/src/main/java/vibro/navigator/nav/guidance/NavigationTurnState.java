@@ -127,6 +127,14 @@ public final class NavigationTurnState {
     }
 
     @NonNull
+    public Progress evaluate(@NonNull GeoJsonRoute route, @NonNull PolylineIndex polylineIndex,
+            double alongTrackMeters, int currentSegmentIndex, float speedMps, float accelerationMps2,
+            boolean trustworthyProgress, long nowMs, long fastChecksUntilMs, boolean singleInstructionMode) {
+        return evaluate(route, polylineIndex, alongTrackMeters, currentSegmentIndex, speedMps, accelerationMps2,
+                trustworthyProgress, trustworthyProgress, nowMs, fastChecksUntilMs, singleInstructionMode);
+    }
+
+    @NonNull
     public Progress evaluate(
             @NonNull GeoJsonRoute route,
             @NonNull PolylineIndex polylineIndex,
@@ -134,7 +142,8 @@ public final class NavigationTurnState {
             int currentSegmentIndex,
             float speedMps,
             float accelerationMps2,
-            boolean trustworthyProgress,
+            boolean canAdvance,
+            boolean canAnnounce,
             long nowMs,
             long fastChecksUntilMs,
             boolean singleInstructionMode
@@ -151,7 +160,8 @@ public final class NavigationTurnState {
                 currentSegmentIndex,
                 speedMps,
                 accelerationMps2,
-                trustworthyProgress,
+                canAdvance,
+                canAnnounce,
                 TurnNotificationPlan.from(singleInstructionMode)
         );
         guidanceHints.advanceTo(progress.nextHintIdx);
@@ -159,7 +169,7 @@ public final class NavigationTurnState {
         notified20 = progress.notified20;
         notified5 = progress.notified5;
         maneuverCueState.update(progress.signals);
-        if (trustworthyProgress) {
+        if (canAdvance) {
             maneuverCueState.clearIfPassed(polylineIndex, alongTrackMeters);
             clearIntermediateDestinationReachedIfPassed(polylineIndex, alongTrackMeters);
         }
@@ -189,7 +199,7 @@ public final class NavigationTurnState {
                 nowMs
         );
         diagnostics.record(progress.decision, suggestedUpdateIntervalMs, updateScheduler.intervalReason(),
-                trustworthyProgress, progress.signals.size(), nowMs);
+                canAnnounce, progress.signals.size(), nowMs);
         return new Progress(NavigationTurnSignalEvents.convert(progress.signals), suggestedUpdateIntervalMs);
     }
 
@@ -281,10 +291,10 @@ public final class NavigationTurnState {
             float accuracyMeters
     ) {
         PolylineIndex.Match match = lastFiltered == null ? null : polylineIndex.match(lastFiltered, -1);
-        double alongTrackMeters = match == null ? 0.0 : match.alongTrackMeters;
-        int segmentIndex = match == null ? -1 : match.segmentIndex;
-
-        return buildInitialTurn(route, polylineIndex, alongTrackMeters, segmentIndex, speedMps, accuracyMeters);
+        if (match == null) {
+            return buildInitialTurn(route, polylineIndex, 0.0, -1, speedMps, accuracyMeters);
+        }
+        return buildInitialTurn(route, polylineIndex, match.alongTrackMeters, match.segmentIndex, speedMps, accuracyMeters);
     }
 
     public void deferInitialTurn() {

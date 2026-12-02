@@ -178,10 +178,6 @@ final class NavigationRouteEvaluator {
             return directGuidance;
         }
         double expectedBearingDegrees = geometryState.expectedBearingDegrees(match);
-        var turnTiming = progressTracker.etaHistory().resolveForGuidance(filtered, match, accuracyMeters,
-                confirmedMoving, actualBearingDegrees, nowMs, recoveryTurnTiming && !likelyStationary);
-        float etaSpeedMps = turnTiming.estimate().speedMps;
-        float etaAccelerationMps2 = turnTiming.estimate().accelerationMps2;
         NavigationRouteProgressTracker.DirectionAssessment directionOfProgress = progressTracker.assessDirection(
                 match.alongTrackMeters,
                 nowMs
@@ -232,39 +228,24 @@ final class NavigationRouteEvaluator {
                     NavigationRouteRecalculationReason.ROUTE_DEVIATION
             );
         }
-        if (deviationDecision.shouldKeepCurrentRoute()) {
-            if (deviationDecision.isDeviationConfirmationPending()) {
-                progressTracker.etaHistory().reset();
-                return NavigationRouteEvaluation.waitForDeviationConfirmation(
-                        deviationDecision.getPendingDeviationReason()
-                );
-            }
-            progressTracker.etaHistory().recordTrustedProgress(filtered, match.alongTrackMeters,
-                    accuracyMeters, confirmedMoving, nowMs, deviationDecision.isStableOnRouteSample());
-            return keepCurrentRoute(
-                    filtered,
-                    match,
-                    etaSpeedMps,
-                    etaAccelerationMps2,
-                    nowMs,
-                    fastChecksUntilMs,
-                    singleInstructionMode,
-                    deviationDecision.isStableOnRouteSample() && !turnTiming.movingAway()
+        if (deviationDecision.isDeviationConfirmationPending()) {
+            progressTracker.etaHistory().reset();
+            return NavigationRouteEvaluation.waitForDeviationConfirmation(
+                    deviationDecision.getPendingDeviationReason()
             );
         }
 
-        progressTracker.rememberAlongTrackSample(match.alongTrackMeters, nowMs);
-        progressTracker.etaHistory().record(filtered, match.alongTrackMeters, accuracyMeters, confirmedMoving, nowMs);
-        return keepCurrentRoute(
-                filtered,
-                match,
-                etaSpeedMps,
-                etaAccelerationMps2,
-                nowMs,
-                fastChecksUntilMs,
-                singleInstructionMode,
-                !turnTiming.movingAway()
-        );
+        var etaHistory = progressTracker.etaHistory();
+        boolean stable = deviationDecision.isStableOnRouteSample();
+        var turnTiming = etaHistory.resolveForGuidance(filtered, match, accuracyMeters,
+                confirmedMoving, actualBearingDegrees, nowMs, recoveryTurnTiming && stable && !likelyStationary);
+        if (!deviationDecision.shouldKeepCurrentRoute()) {
+            progressTracker.rememberAlongTrackSample(match.alongTrackMeters, nowMs);
+        }
+        etaHistory.recordTrustedProgress(filtered, match.alongTrackMeters, accuracyMeters, confirmedMoving, nowMs, stable);
+        return keepCurrentRoute(filtered, match, turnTiming.estimate().speedMps, turnTiming.estimate().accelerationMps2,
+                nowMs, fastChecksUntilMs, singleInstructionMode,
+                stable && turnTiming.canAdvance(), stable && turnTiming.canAnnounce());
     }
 
     @NonNull
@@ -298,16 +279,8 @@ final class NavigationRouteEvaluator {
             );
         }
         progressTracker.rememberAlongTrackSample(match.alongTrackMeters, nowMs);
-        return keepCurrentRoute(
-                filtered,
-                match,
-                likelyStationary ? 0f : speedMps,
-                Float.NaN,
-                nowMs,
-                fastChecksUntilMs,
-                singleInstructionMode,
-                false
-        );
+        return keepCurrentRoute(filtered, match, likelyStationary ? 0f : speedMps, Float.NaN,
+                nowMs, fastChecksUntilMs, singleInstructionMode, false, false);
     }
 
     private boolean rememberTrustedRouteMatchForReacquisition(
@@ -391,10 +364,12 @@ final class NavigationRouteEvaluator {
             long nowMs,
             long fastChecksUntilMs,
             boolean singleInstructionMode,
-            boolean stableOnRouteSample
+            boolean canAdvance,
+            boolean canAnnounce
     ) {
-        boolean trustworthyProgress = stableOnRouteSample
-                && NavigationMotionState.isFresh(filtered.getElapsedRealtimeOrTimeMs(), nowMs);
+        boolean fresh = NavigationMotionState.isFresh(filtered.getElapsedRealtimeOrTimeMs(), nowMs);
+        boolean allowPassage = fresh && canAdvance;
+        boolean allowAlerts = fresh && canAnnounce;
         geometryState.rememberSegment(match);
         routeHistory.recordProgress(match);
         NavigationTurnState.Progress progress = turnState.evaluate(
@@ -404,14 +379,15 @@ final class NavigationRouteEvaluator {
                 match.segmentIndex,
                 etaSpeedMps,
                 etaAccelerationMps2,
-                trustworthyProgress,
+                allowPassage,
+                allowAlerts,
                 nowMs,
                 fastChecksUntilMs,
                 singleInstructionMode
         );
         var turnEvents = progress.turnEvents;
         float accuracyMeters = filtered.hasAccuracy() ? filtered.getAccuracy() : Float.MAX_VALUE;
-        if (trustworthyProgress && !directGuidanceEvaluator.hasActiveDirectTarget()
+        if (allowAlerts && !directGuidanceEvaluator.hasActiveDirectTarget()
                 && RouteStartApproach.isInsideOriginalRouteThreshold(match, accuracyMeters)) {
             turnEvents = turnState.resolveDeferredInitialTurn(geometryState.route(), geometryState.polylineIndex(),
                     match, etaSpeedMps, accuracyMeters, turnEvents, singleInstructionMode);
@@ -419,7 +395,7 @@ final class NavigationRouteEvaluator {
         return NavigationRouteEvaluation.keepForwardRoute(
                 turnEvents,
                 progress.suggestedUpdateIntervalMs,
-                trustworthyProgress,
+                allowAlerts,
                 progressTracker.assessDirection(match.alongTrackMeters, nowMs).status
                         == NavigationRouteProgressTracker.DirectionStatus.FORWARD
         );

@@ -16,6 +16,7 @@ public final class NavigationRouteEtaHistory {
     private final NavigationTurnRecoveryTiming recoveryTiming = new NavigationTurnRecoveryTiming();
     private String provider;
     private float latestAccuracy;
+    private boolean normalTurnTimingRestored;
 
     public void reset() {
         samples.clear();
@@ -66,6 +67,7 @@ public final class NavigationRouteEtaHistory {
 
     public void preserveRecoveryAnchor() {
         recoveryTiming.preserve(provider, samples.peekLast(), latestAccuracy);
+        normalTurnTimingRestored = false;
     }
 
     public void clearRecoveryAnchor() {
@@ -75,17 +77,20 @@ public final class NavigationRouteEtaHistory {
     public GuidanceTiming resolveForGuidance(NavigationLocation location, PolylineIndex.Match match, float accuracy,
             boolean confirmedMoving, @Nullable Double actualBearingDegrees, long nowMs, boolean recoveryEligible) {
         var estimate = resolve(location, match.alongTrackMeters, accuracy, confirmedMoving, nowMs);
-        if (!recoveryEligible || match.distanceToTrackMeters > RouteDeviationPolicy.resolveOffTrackThresholdMeters(accuracy)) {
-            return new GuidanceTiming(estimate, false);
+        if (!recoveryEligible || normalTurnTimingRestored
+                || match.distanceToTrackMeters > RouteDeviationPolicy.resolveOffTrackThresholdMeters(accuracy)) {
+            return new GuidanceTiming(estimate, true, true);
         }
-        boolean movingAway = recoveryTiming.movingAway(location, match, actualBearingDegrees, nowMs);
-        if (!movingAway && estimate.speedMps <= 0) {
-            estimate = recoveryTiming.resolve(location, match.alongTrackMeters, nowMs);
+        if (recoveryTiming.movingAway(location, match, actualBearingDegrees, nowMs)) {
+            boolean forwardProgress = recoveryTiming.confirmsForwardProgress(location, match.alongTrackMeters, nowMs);
+            return new GuidanceTiming(estimate, forwardProgress, false);
         }
-        return new GuidanceTiming(estimate, movingAway);
+        normalTurnTimingRestored = estimate.hasUsableSpeed(RouteTimeEstimator.MIN_LIVE_SPEED_METERS_PER_SECOND);
+        return new GuidanceTiming(normalTurnTimingRestored ? estimate
+                : recoveryTiming.resolve(location, match.alongTrackMeters, nowMs), true, true);
     }
 
-    public record GuidanceTiming(RouteMotionEstimate estimate, boolean movingAway) { }
+    public record GuidanceTiming(RouteMotionEstimate estimate, boolean canAdvance, boolean canAnnounce) { }
 
     private boolean reversesLatestProgress(long measuredMs, double alongMeters) {
         return !samples.isEmpty() && measuredMs > samples.peekLast().timeMs
