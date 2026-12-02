@@ -203,3 +203,16 @@ After the probes were removed, 65 focused F-Droid and 77 focused Google Play JVM
 $reviewFilters = @('--tests','*AndroidLocationModeNavigationTest','--tests','*NavigationProviderRecoveryGuidanceTest','--tests','*NavigationRouteEtaHistoryTest','--tests','*NavigationRouteStartApproachStateTest','--tests','*NavigationRouteBeelineStateTest','--tests','*NavigationServiceLocationRecoveryTest')
 .\gradlew.bat --init-script .codex-temp/location-recovery-forks.gradle testFdroidDebugUnitTest @reviewFilters testGplayDebugUnitTest @reviewFilters --tests '*ViBRoCarGuidanceGplayTest' --continue --offline --max-workers 4
 ```
+
+## Turn alert while riding away after Location recovery
+
+The user requested further review of meaningful regressions. A temporary JVM probe reproduced an incorrect final turn alert in each flavor when a cyclist turned around near an upcoming junction during a brief Location interruption. The first recovery fix arrived six seconds after the last accepted fix. It put the rider 31.7 m from the turn, farther away than the previous fix. It reported 7 m/s, 18 m horizontal uncertainty and a westbound bearing with 3-degree uncertainty on an eastbound route. Recovery announced the turn as imminent with 4.5 seconds remaining. The uninterrupted control stayed quiet on the same fix.
+
+The recovery speed override treats the reported ground speed as forward progress. The normal deviation policy ignores bearing for positions above 15 m uncertainty, while the recovery override can run up to the 25 m route-start accuracy threshold. If a fix is requested, keep the short-gap timing benefit for riders moving toward the turn and withhold the override when credible course evidence contradicts forward motion. This finding is separate from missed alerts on fixes without speed confidence.
+
+No production code was changed. The probe source is in the ignored `.codex-temp/location-reverse-review/NavigationProviderRecoveryGuidanceTest.java` and ran via JUnit against both flavors' Gradle-compiled classes. To repeat with Gradle, temporarily copy it over its matching test source and run both debug unit test tasks with `--tests '*NavigationProviderRecoveryGuidanceTest.reviewProbeRecoveryDoesNotAnnounceTurnBehindTheRider'` for each task. The unchanged branch passed 60 focused F-Droid tests and 84 Google Play tests with no failures or skips. Verification was automated only. Gradle finished. Local output is in `.codex-temp/location-additional-branch-review.log`.
+
+```powershell
+$extraReviewFilters = @('--tests','*AndroidLocationModeNavigationTest','--tests','*NavigationServiceLocationRecoveryTest','--tests','*NavigationLocationControllerProviderModeTest','--tests','*NavigationForeground*Test','--tests','*NavigationSpeechForegroundControllerTest','--tests','*StraightLineQualityRecoveryTest','--tests','*NavigationSessionGpxExportTest','--tests','*NavigationTripMotionExpiryTest')
+.\gradlew.bat --init-script .codex-temp/location-recovery-forks.gradle testFdroidDebugUnitTest @extraReviewFilters testGplayDebugUnitTest @extraReviewFilters --tests '*ViBRoCarHostNavigationTest' --tests '*ViBRoCarGuidanceGplayTest' --tests '*AndroidCarNavigationNotificationsGplayTest' --continue --offline --max-workers 4
+```
