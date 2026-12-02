@@ -229,3 +229,14 @@ The probe source is in the ignored `.codex-temp/location-network-first-review/Na
 $handoverReviewFilters = @('--tests','*LocationProviderHandoverTest','--tests','*AndroidLocationProviderAccessTest','--tests','*AndroidLocationModeNavigationTest','--tests','*NavigationProviderRecoveryGuidanceTest','--tests','*NavigationReadyRouteNotificationTest','--tests','*NavigationArrivalLifecycleTest','--tests','*NavigationBeelineArrivalOrderingTest','--tests','*NavigationRouteBeelineStateTest','--tests','*NavigationServiceSimulationTest')
 .\gradlew.bat --init-script .codex-temp/location-recovery-forks.gradle testFdroidDebugUnitTest @handoverReviewFilters testGplayDebugUnitTest @handoverReviewFilters --tests '*ViBRoCarHostNavigationTest' --continue --offline --max-workers 4
 ```
+
+## Arrival and trip recording review
+
+The user requested further review of meaningful regressions. Checked intermediate and final arrival, round-trip completion, GPX export and trip motion accounting. No additional meaningful regressions were confirmed. The three recent turn alert findings remain open.
+
+Two temporary JVM probes verified that automatic Location recovery preserves a confirmed intermediate stop without repeating its alert, and that switching off Location during stationary sleep preserves sleep time up to cancellation without adding time or distance during the outage. Both probes passed in both flavors. Their source is in the ignored `.codex-temp/location-continuity-review` directory. The focused run passed 56 F-Droid and 66 Google Play tests without failures or skips. Verification was automated only. Gradle finished. Local output is in `.codex-temp/location-arrival-trip-review.log`.
+
+```powershell
+$continuityReviewFilters = @('--tests','*AndroidLocationModeNavigationTest','--tests','*NavigationArrival*Test','--tests','*NavigationRoundTripArrival*Test','--tests','*NavigationBeelineArrivalOrderingTest','--tests','*NavigationStationarySleepTripStatsTest','--tests','*NavigationTripMotionExpiryTest','--tests','*NavigationSessionGpxExportTest','--tests','*NavigationRouteGpxFixDiagnosticsTest','--tests','*NavigationStopGpxAutoSaveTest')
+.\gradlew.bat --init-script .codex-temp/location-recovery-forks.gradle testFdroidDebugUnitTest @continuityReviewFilters testGplayDebugUnitTest @continuityReviewFilters --tests '*ViBRoCarHostNavigationTest' --continue --offline --max-workers 4
+```
