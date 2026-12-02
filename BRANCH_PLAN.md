@@ -298,3 +298,16 @@ All three reproduced cases failed on the previous production code. The final foc
 ```powershell
 .\gradlew.bat --init-script .codex-temp/location-recovery-forks.gradle complexityCheck lintFdroidDebug lintGplayDebug assembleFdroidRelease assembleGplayRelease testFdroidDebugUnitTest testGplayDebugUnitTest --continue --offline --max-workers 4
 ```
+
+## Review of precise GPS recovery after a turn
+
+The user requested further review against `main` for meaningful regressions in normal navigation. A temporary JVM probe reproduced one remaining passed-turn regression in both flavors. After a brief Location interruption, the first GPS fix arrived five seconds after the last accepted fix. It placed the rider 23 m past a right-angle junction, reported 5 m horizontal accuracy, and still carried the incoming bearing. The recovery path showed “Turn left” at 0 m. The uninterrupted control cleared the turn on that fix.
+
+At this accuracy the normal deviation handler treats the old bearing as a mismatch. Automatic pause has cleared the regular direction history, so the handler holds progress before the turn recovery code can use the preserved same-provider anchor. The existing 18 m recovery test exercises the later recovery check because the deviation handler ignores bearing at that accuracy. If a fix is requested, allow corroborated forward passage through the initial bearing hold while preserving the gate on new alerts and the existing deviation and arrival checks.
+
+The temporary test was removed from the source tree. Its source, XML results, and Gradle logs are in the ignored `.codex-temp/location-precise-junction-review` directory. To reproduce, copy `PreciseJunctionReviewProbeTest.java` to `app/src/test/java/vibro/navigator/nav/session/`, run both debug JVM test tasks with `--tests '*PreciseJunctionReviewProbeTest.passingASharpTurnDuringRecoveryClearsItsCueOnTheFirstFix'` for each task, and remove the copied source. The targeted check below passed 126 F-Droid and 148 Google Play tests with no failures or skips. Verification was automated only. Gradle finished and reported its existing deprecation notice.
+
+```powershell
+$reviewFilters = @('--tests','*AndroidLocationModeNavigationTest','--tests','*NavigationProviderRecoveryGuidanceTest','--tests','*NavigationRouteEtaHistoryTest','--tests','*TurnEventPlannerTest','--tests','*NavigationRouteDeviationHandlerTest','--tests','*NavigationReadyRouteNotificationTest','--tests','*NavigationServiceLocationRecoveryTest','--tests','*LocationProviderHandoverTest','--tests','*NavigationRouteStartApproachStateTest','--tests','*NavigationRouteBeelineStateTest','--tests','*NavigationArrivalLifecycleTest','--tests','*NavigationServiceSimulationTest','--tests','*NavigationStationarySleepTripStatsTest')
+.\gradlew.bat --init-script .codex-temp/location-recovery-forks.gradle testFdroidDebugUnitTest @reviewFilters testGplayDebugUnitTest @reviewFilters --tests '*ViBRoCarGuidanceGplayTest' --tests '*ViBRoCarHostNavigationTest' --continue --offline --max-workers 4
+```
