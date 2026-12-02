@@ -275,3 +275,15 @@ The temporary tests were removed. The source and XML results are in the ignored 
 $reviewFilters = @('--tests','*NavigationProviderRecoveryGuidanceTest','--tests','*NavigationRouteEtaHistoryTest','--tests','*TurnEventPlannerTest','--tests','*NavigationReadyRouteNotificationTest','--tests','*AndroidLocationModeNavigationTest','--tests','*NavigationServiceLocationRecoveryTest','--tests','*LocationProviderHandoverTest','--tests','*NavigationRouteStartApproachStateTest','--tests','*NavigationRouteBeelineStateTest')
 .\gradlew.bat --init-script .codex-temp/location-recovery-forks.gradle testFdroidDebugUnitTest @reviewFilters testGplayDebugUnitTest @reviewFilters --tests '*ViBRoCarGuidanceGplayTest' --tests '*ViBRoCarHostNavigationTest' --continue --offline --max-workers 4
 ```
+
+
+## Normal navigation follow-up review
+
+The user requested further checks for meaningful regressions against `main`. Reviewed manual and automatic pause ownership, acquisition after Location returns, ordinary signal loss, foreground notifications and speech, wrong-route recalculation, and road guidance handoffs from a beeline. Also checked Android Auto guidance and app-local simulation. No additional meaningful regressions were confirmed. The passed-turn and early-fix turn timing findings remain open.
+
+The targeted JVM run passed 80 F-Droid and 104 Google Play tests with no failures or skips. Verification was automated only. Gradle finished. Local output is in `.codex-temp/location-normal-flow-review-checks.log`.
+
+```powershell
+$reviewFilters = @('--tests','*AndroidLocationModeNavigationTest','--tests','*NavigationServiceLocationRecoveryTest','--tests','*NavigationServiceUiVisibilityTest','--tests','*NavigationForeground*Test','--tests','*NavigationSpeechForegroundControllerTest','--tests','*NavigationSpeculativeRouteReuseTest','--tests','*NavigationSessionRouteStateDeviationTest','--tests','*NavigationRouteDeviationHandlerTest','--tests','*RouteStartDivergenceIntegrationTest','--tests','*NativeBeelineRecoveryIntegrationTest','--tests','*NavigationServiceSimulationTest','--tests','*NavigationStationarySleepTripStatsTest')
+.\gradlew.bat --init-script .codex-temp/location-recovery-forks.gradle testFdroidDebugUnitTest @reviewFilters testGplayDebugUnitTest @reviewFilters --tests '*ViBRoCarGuidanceGplayTest' --tests '*ViBRoCarHostNavigationTest' --tests '*AndroidCarNavigationNotificationsGplayTest' --continue --offline --max-workers 4
+```
