@@ -346,3 +346,18 @@ Both reported cases failed before the production edits. The focused run passed 1
 ```powershell
 .\gradlew.bat --init-script .codex-temp/location-recovery-forks.gradle complexityCheck lintFdroidDebug lintGplayDebug assembleFdroidRelease assembleGplayRelease testFdroidDebugUnitTest testGplayDebugUnitTest --continue --offline --max-workers 4
 ```
+
+## Review of position-only recovery at cycling pace
+
+The user requested further review against `main` for meaningful regressions in normal navigation. A temporary session-level JVM probe reproduced a missed final turn alert in each flavor on an already-loaded cycling route. The rider accelerated from about 9 to 15 km/h before a junction while receiving 3 m fused fixes with no speed field. The first accepted fix after a brief Location pause was four seconds after the last accepted fix. The uninterrupted control announced the final turn with 4.5 seconds and 21.8 m remaining. The recovery path resumed without an alert and the next fix, five seconds later, emitted only `PASSED`.
+
+`NavigationTurnRecoveryTiming` limits position-only estimates to 3 m/s, including when recent same-provider route progress supports a plausible cycling speed. At 18.8 m remaining this cap cannot produce a five-second alert. If a fix is requested, preserve bounded pre-pause motion evidence for this case and keep it separate from live ETA and trip accounting.
+
+The temporary test was removed from the source tree. Its patch and XML results are in the ignored `.codex-temp/location-position-only-cycling-review` directory. To reproduce, apply `position-only-cycling-probe.patch` locally and run `testFdroidDebugUnitTest --tests '*NavigationProviderRecoveryGuidanceTest.reviewProbePositionOnlyFusedCyclingTurnAfterBriefPause'` and `testGplayDebugUnitTest` with the same filter. Reverse the patch after the reproduction. Verification was automated only.
+
+The focused checks cover pause and resume, location acquisition, road and beeline handoffs, turn scheduling, arrival, simulation, stationary sleep, and Android Auto. No other meaningful regressions were confirmed. After removing the probe, 123 F-Droid tests and 145 Google Play tests passed with no failures or skips. The full rerun was canceled in favor of the focused checks. No Gradle tasks are running. Local output is in `.codex-temp/location-position-only-cycling-review-focused.log`.
+
+```powershell
+$reviewFilters = @('--tests','*AndroidLocationModeNavigationTest','--tests','*NavigationServiceLocationRecoveryTest','--tests','*NavigationProviderRecoveryGuidanceTest','--tests','*NavigationRouteEtaHistoryTest','--tests','*TurnEventPlannerTest','--tests','*NavigationReadyRouteNotificationTest','--tests','*NavigationRouteStartApproachStateTest','--tests','*NavigationRouteBeelineStateTest','--tests','*NativeBeelineRecoveryIntegrationTest','--tests','*NavigationArrivalLifecycleTest','--tests','*NavigationServiceSimulationTest','--tests','*NavigationStationarySleepTripStatsTest')
+.\gradlew.bat testFdroidDebugUnitTest @reviewFilters testGplayDebugUnitTest @reviewFilters --tests '*ViBRoCarGuidanceGplayTest' --tests '*ViBRoCarHostNavigationTest' --continue --offline --max-workers 4
+```
