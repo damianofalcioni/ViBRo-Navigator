@@ -171,17 +171,13 @@ final class NavigationRouteEvaluator {
                 trustedAccuracyMeters,
                 nowMs,
                 fastChecksUntilMs,
-                singleInstructionMode
+                singleInstructionMode,
+                recoveryTurnTiming
         );
         if (directGuidance != null) {
             progressTracker.etaHistory().reset();
             return directGuidance;
         }
-        double expectedBearingDegrees = geometryState.expectedBearingDegrees(match);
-        NavigationRouteProgressTracker.DirectionAssessment directionOfProgress = progressTracker.assessDirection(
-                match.alongTrackMeters,
-                nowMs
-        );
         if (arrivalDetector.isDestinationReached(filtered, trustedAccuracyMeters, match, nowMs)) {
             deviationHandler.clearDeviationEvidence();
             progressTracker.etaHistory().reset();
@@ -211,11 +207,21 @@ final class NavigationRouteEvaluator {
             );
         }
 
-        NavigationRouteDeviationHandler.Decision deviationDecision = deviationHandler.evaluateOrHold(
+        return evaluateRoadProgress(filtered, match, likelyStationary, confirmedMoving, accuracyMeters,
+                smoothedAccuracyMeters, actualBearingDegrees, nowMs, fastChecksUntilMs, recoveryTurnTiming,
+                singleInstructionMode);
+    }
+
+    private NavigationRouteEvaluation evaluateRoadProgress(NavigationLocation filtered, PolylineIndex.Match match,
+            boolean likelyStationary, boolean confirmedMoving, float accuracyMeters, double smoothedAccuracyMeters,
+            @Nullable Double actualBearingDegrees, long nowMs, long fastChecksUntilMs, boolean recoveryTurnTiming,
+            boolean singleInstructionMode) {
+        var directionOfProgress = progressTracker.assessDirection(match.alongTrackMeters, nowMs);
+        var deviationDecision = deviationHandler.evaluateOrHold(
                 match,
                 smoothedAccuracyMeters,
                 directionOfProgress,
-                expectedBearingDegrees,
+                geometryState.expectedBearingDegrees(match),
                 actualBearingDegrees,
                 nowMs,
                 filtered,
@@ -234,18 +240,34 @@ final class NavigationRouteEvaluator {
                     deviationDecision.getPendingDeviationReason()
             );
         }
+        return guideMatchedRoad(filtered, match, likelyStationary, confirmedMoving, accuracyMeters, actualBearingDegrees,
+                nowMs, fastChecksUntilMs, recoveryTurnTiming, singleInstructionMode, deviationDecision);
+    }
 
+    private NavigationRouteEvaluation guideMatchedRoad(NavigationLocation filtered, PolylineIndex.Match match,
+            boolean likelyStationary, boolean confirmedMoving, float accuracyMeters, @Nullable Double actualBearingDegrees,
+            long nowMs, long fastChecksUntilMs, boolean recoveryTurnTiming, boolean singleInstructionMode,
+            NavigationRouteDeviationHandler.Decision deviationDecision) {
         var etaHistory = progressTracker.etaHistory();
         boolean stable = deviationDecision.isStableOnRouteSample();
+        boolean recoveryEligible = recoveryTurnTiming && !likelyStationary;
         var turnTiming = etaHistory.resolveForGuidance(filtered, match, accuracyMeters,
-                confirmedMoving, actualBearingDegrees, nowMs, recoveryTurnTiming && stable && !likelyStationary);
+                confirmedMoving, actualBearingDegrees, nowMs, recoveryEligible && stable);
+        boolean canRetireHeldTurn = canRetireDuringBearingHold(filtered, match, accuracyMeters, nowMs,
+                recoveryEligible, deviationDecision);
         if (!deviationDecision.shouldKeepCurrentRoute()) {
             progressTracker.rememberAlongTrackSample(match.alongTrackMeters, nowMs);
         }
         etaHistory.recordTrustedProgress(filtered, match.alongTrackMeters, accuracyMeters, confirmedMoving, nowMs, stable);
         return keepCurrentRoute(filtered, match, turnTiming.estimate().speedMps, turnTiming.estimate().accelerationMps2,
                 nowMs, fastChecksUntilMs, singleInstructionMode,
-                stable && turnTiming.canAdvance(), stable && turnTiming.canAnnounce());
+                canRetireHeldTurn || (stable && turnTiming.canAdvance()), stable && turnTiming.canAnnounce());
+    }
+
+    private boolean canRetireDuringBearingHold(NavigationLocation location, PolylineIndex.Match match, float accuracy,
+            long nowMs, boolean recoveryEligible, NavigationRouteDeviationHandler.Decision deviationDecision) {
+        return recoveryEligible && deviationDecision.isBearingDirectionPending()
+                && progressTracker.etaHistory().confirmsRecoveryPassage(location, match, accuracy, nowMs);
     }
 
     @NonNull

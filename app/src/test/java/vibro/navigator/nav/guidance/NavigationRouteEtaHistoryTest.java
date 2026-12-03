@@ -159,8 +159,8 @@ public class NavigationRouteEtaHistoryTest {
     @Test
     public void positionalRecoveryRequiresRecentSameProviderProgressBeyondAccuracy() {
         var recovery = new NavigationTurnRecoveryTiming();
-        var anchor = new RouteProgressSample(100, 4_000);
-        recovery.preserve(NavigationLocationProviders.GPS_PROVIDER, anchor, 3);
+        recovery.preserve(new NavigationTurnRecoveryTiming.Anchor(NavigationLocationProviders.GPS_PROVIDER,
+                100, 4_000, 3));
         NavigationLocation recovered = fix(8_000);
         recovered.setAccuracy(3);
 

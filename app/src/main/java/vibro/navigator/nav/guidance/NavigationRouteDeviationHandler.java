@@ -146,7 +146,7 @@ public final class NavigationRouteDeviationHandler {
                     + directionOfProgress.status + " delta=" + directionOfProgress.alongTrackDeltaMeters);
             clearDeviationEvidence();
             progressTracker.rememberAlongTrackSample(match.alongTrackMeters, nowMs);
-            return Decision.keepCurrentRoute(false);
+            return Decision.holdForBearingDirection();
         }
         return null;
     }
@@ -188,6 +188,7 @@ public final class NavigationRouteDeviationHandler {
         private final boolean keepCurrentRoute;
         private final boolean stableOnRouteSample;
         private final boolean deviationConfirmationPending;
+        private final boolean bearingDirectionPending;
         @Nullable
         private final RouteDeviationPolicy.Reason pendingDeviationReason;
         @Nullable
@@ -197,36 +198,43 @@ public final class NavigationRouteDeviationHandler {
                 boolean keepCurrentRoute,
                 boolean stableOnRouteSample,
                 boolean deviationConfirmationPending,
+                boolean bearingDirectionPending,
                 @Nullable RouteDeviationPolicy.Reason pendingDeviationReason,
                 @Nullable NavigationRerouteNotice rerouteNotice
         ) {
             this.keepCurrentRoute = keepCurrentRoute;
             this.stableOnRouteSample = stableOnRouteSample;
             this.deviationConfirmationPending = deviationConfirmationPending;
+            this.bearingDirectionPending = bearingDirectionPending;
             this.pendingDeviationReason = pendingDeviationReason;
             this.rerouteNotice = rerouteNotice;
         }
 
         @NonNull
         public static Decision continueOnRoute() {
-            return new Decision(false, true, false, null, null);
+            return new Decision(false, true, false, false, null, null);
         }
 
         @NonNull
         public static Decision keepCurrentRoute(boolean stableOnRouteSample) {
-            return new Decision(true, stableOnRouteSample, false, null, null);
+            return new Decision(true, stableOnRouteSample, false, false, null, null);
+        }
+
+        @NonNull
+        private static Decision holdForBearingDirection() {
+            return new Decision(true, false, false, true, null, null);
         }
 
         @NonNull
         public static Decision waitForDeviationConfirmation(
                 @NonNull RouteDeviationPolicy.Reason pendingDeviationReason
         ) {
-            return new Decision(true, false, true, pendingDeviationReason, null);
+            return new Decision(true, false, true, false, pendingDeviationReason, null);
         }
 
         @NonNull
         public static Decision requestRouteRecalculation(@NonNull NavigationRerouteNotice rerouteNotice) {
-            return new Decision(false, false, false, null, rerouteNotice);
+            return new Decision(false, false, false, false, null, rerouteNotice);
         }
 
         public boolean shouldKeepCurrentRoute() {
@@ -239,6 +247,10 @@ public final class NavigationRouteDeviationHandler {
 
         public boolean isDeviationConfirmationPending() {
             return deviationConfirmationPending;
+        }
+
+        public boolean isBearingDirectionPending() {
+            return bearingDirectionPending;
         }
 
         @Nullable

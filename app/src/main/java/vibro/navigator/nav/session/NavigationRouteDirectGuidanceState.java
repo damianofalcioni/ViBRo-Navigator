@@ -4,6 +4,7 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 import vibro.navigator.geo.LatLon;
+import vibro.navigator.nav.guidance.NavigationBeelineTurnRecovery;
 import vibro.navigator.nav.guidance.BeelineNotificationTracker;
 import vibro.navigator.nav.location.NavigationLocation;
 import vibro.navigator.nav.route.GeoJsonRoute;
@@ -13,6 +14,7 @@ import vibro.navigator.nav.route.RouteStartApproach;
 final class NavigationRouteDirectGuidanceState {
     final NavigationBeelineRecoveryState recovery = new NavigationBeelineRecoveryState();
     final BeelineNotificationTracker notifications = new BeelineNotificationTracker();
+    final NavigationBeelineTurnRecovery turnRecovery = new NavigationBeelineTurnRecovery();
     @NonNull
     private final RouteStartApproachState routeStartApproachState = new RouteStartApproachState();
     @NonNull
@@ -25,6 +27,7 @@ final class NavigationRouteDirectGuidanceState {
         routeBeelineState.reset();
         recovery.reset();
         notifications.reset();
+        turnRecovery.clear();
         routeStartApproachCompletionPending = false;
         destinationManuallySkipped = false;
     }
@@ -38,6 +41,7 @@ final class NavigationRouteDirectGuidanceState {
         destinationManuallySkipped = false;
         recovery.onRouteApplied(allowRecovery);
         notifications.reset();
+        turnRecovery.clear();
     }
 
     boolean isRouteStartApproachActive() {
@@ -51,7 +55,10 @@ final class NavigationRouteDirectGuidanceState {
         return routeStartApproachState.isReached(match, accuracyMeters);
     }
 
-    void clearMotionEvidence() {
+    void clearMotionEvidence(boolean preserveRecoveryAnchor) {
+        if (preserveRecoveryAnchor) {
+            turnRecovery.preserve();
+        }
         recovery.clearEvidence();
         notifications.reset();
     }

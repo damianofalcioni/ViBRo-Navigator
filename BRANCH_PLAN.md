@@ -334,3 +334,15 @@ The full debug JVM suites passed. F-Droid ran 2,356 tests and Google Play ran 2,
 ```powershell
 .\gradlew.bat --init-script .codex-temp/location-recovery-forks.gradle testFdroidDebugUnitTest testGplayDebugUnitTest --continue --offline --max-workers 4
 ```
+
+## Fixes for precise GPS passage and beeline timing
+
+The user asked to fix both remaining findings, using automated verification. The deviation check now identifies a hold caused by conflicting bearing without confirmed direction. During brief recovery, a fresh corridor match and credible same-provider forward progress can retire a passed turn during that hold. The planner still holds alerts for upcoming turns until their evidence is usable.
+
+The beeline timing path records recent approach movement for the active target and preserves its last supported sample through pause. A fresh same-provider fix must close the remaining distance beyond combined position uncertainty at a plausible rate to use the estimate for the first road-turn alert. The estimate belongs to turn planning. The normal arrival, motion, trip and live ETA rules apply, and a completed or skipped beeline cannot provide timing to a later target.
+
+Both reported cases failed before the production edits. The focused run passed 101 tests per flavor, including both reproductions and the cross-provider control. The final automated run passed PMD, debug lint, unsigned release assembly and both full debug JVM suites. F-Droid ran 2,359 tests and Google Play ran 2,499, with no failures or skips. Gradle finished. No device testing was performed. Local output is in `.codex-temp/location-two-handoffs-final.log`.
+
+```powershell
+.\gradlew.bat --init-script .codex-temp/location-recovery-forks.gradle complexityCheck lintFdroidDebug lintGplayDebug assembleFdroidRelease assembleGplayRelease testFdroidDebugUnitTest testGplayDebugUnitTest --continue --offline --max-workers 4
+```

@@ -6,6 +6,8 @@ import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
+import static vibro.navigator.nav.location.NavigationLocationProviders.GPS_PROVIDER;
+import static vibro.navigator.nav.location.NavigationLocationProviders.NETWORK_PROVIDER;
 
 import java.util.List;
 
@@ -22,6 +24,7 @@ import vibro.navigator.nav.model.NavState;
 import vibro.navigator.nav.model.NavigationRequest;
 import vibro.navigator.nav.presentation.NavStateResourceComposer;
 import vibro.navigator.nav.route.GeoJsonRoute;
+import vibro.navigator.nav.route.RouteStartApproach;
 import vibro.navigator.nav.route.VoiceHint;
 
 public class NavigationProviderRecoveryGuidanceTest {
@@ -62,6 +65,15 @@ public class NavigationProviderRecoveryGuidanceTest {
 
     @Test
     public void forwardRecoveryPastAJunctionRetiresTheTurnEvenWithAnIncomingBearing() {
+        assertForwardRecoveryPastAJunction(18);
+    }
+
+    @Test
+    public void preciseForwardRecoveryCanRetireATurnWhileBearingDirectionIsHeld() {
+        assertForwardRecoveryPastAJunction(5);
+    }
+
+    private static void assertForwardRecoveryPastAJunction(float accuracy) {
         var route = new GeoJsonRoute(List.of(new LatLon(0, 0), new LatLon(0, TURN_LONGITUDE),
                 new LatLon(.00042, TURN_LONGITUDE), new LatLon(.00042, .003)),
                 List.of(new VoiceHint(1, 2, 0, 0, -75), new VoiceHint(2, 5, 0, 0, 75)), 65, 380);
@@ -72,7 +84,7 @@ public class NavigationProviderRecoveryGuidanceTest {
             assertNotNull(trip.display(26_000).routeStatus.compassState.orientationCue);
 
             var recovered = fix(31_000, .00021, TURN_LONGITUDE);
-            recovered.setAccuracy(18);
+            recovered.setAccuracy(accuracy);
             recovered.setBearing(bearingAgrees ? 0 : 90);
             recovered.setBearingAccuracyDegrees(3);
             var update = trip.recover(recovered);
@@ -115,7 +127,7 @@ public class NavigationProviderRecoveryGuidanceTest {
     @Test
     public void firstFixWithoutSpeedAccuracyCanUseRecentForwardProgress() {
         var trip = cyclingApproach();
-        var recovered = positionFix("gps", 25_000, 0, .001012, 3);
+        var recovered = positionFix(GPS_PROVIDER, 25_000, 0, .001012, 3);
         recovered.setSpeed(7);
 
         assertTrue(hasFinalAlert(trip.recover(recovered)));
@@ -134,6 +146,44 @@ public class NavigationProviderRecoveryGuidanceTest {
         trip.accept(positionFix(fused, 22_000, 0, .00027, 3));
 
         assertTrue(hasFinalAlert(trip.recover(positionFix(fused, 26_000, 0, .000365, 3))));
+    }
+
+    @Test
+    public void positionOnlyRecoveryTimesTheFirstRoadTurnAtTheBeelineHandoff() {
+        for (boolean recover : new boolean[] {false, true}) {
+            var trip = approachBeelineHandoff();
+            var handoff = positionFix(GPS_PROVIDER, 46_000, 0, .001014, 3);
+            var result = recover ? trip.recover(handoff) : trip.accept(handoff);
+
+            assertTrue("recovery=" + recover, hasFinalAlert(result));
+            assertNull(trip.display(46_000).routeStatus.compassState.routeStartApproachProjection);
+            assertFalse(hasFinalAlert(trip.accept(positionFix(GPS_PROVIDER, 51_000, .000045, .00111, 3))));
+        }
+    }
+
+    @Test
+    public void beelineHandoffDoesNotInferRecoverySpeedAcrossProviders() {
+        var trip = approachBeelineHandoff();
+        trip.session.setActiveLocationProviders("gps+network");
+        var handoff = trip.recover(positionFix(NETWORK_PROVIDER, 46_000, 0, .001014, 3));
+
+        assertFalse(hasFinalAlert(handoff));
+        assertNull(trip.display(46_000).routeStatus.compassState.routeStartApproachProjection);
+    }
+
+    private static Fixture approachBeelineHandoff() {
+        var route = new GeoJsonRoute(List.of(new LatLon(0, 0), new LatLon(0, .001),
+                new LatLon(0, .00111), new LatLon(.002, .00111)),
+                List.of(new VoiceHint(0, RouteStartApproach.BEELINE_COMMAND, 0, 111, 0),
+                        new VoiceHint(2, 2, 0, 0, -90)),
+                List.of(0d, 80d, 95d, 250d), 250, 346);
+        var trip = new Fixture(route, positionFix(GPS_PROVIDER, 10_000, 0, 0, 3));
+        for (int step = 1; step <= 8; step++) {
+            var update = trip.accept(positionFix(GPS_PROVIDER, 10_000 + 4_000L * step, 0, .000112 * step, 3));
+            assertFalse(hasFinalAlert(update));
+        }
+        assertNotNull(trip.display(42_000).routeStatus.compassState.routeStartApproachProjection);
+        return trip;
     }
 
     @Test
@@ -161,8 +211,8 @@ public class NavigationProviderRecoveryGuidanceTest {
         for (float accuracy : new float[] {20, 80}) {
             var trip = cyclingApproach();
             trip.session.setActiveLocationProviders("gps+network");
-            var network = trip.recover(positionFix("network", 24_000, 0, .000945, accuracy));
-            assertEquals("network", network.filteredLocation.getProvider());
+            var network = trip.recover(positionFix(NETWORK_PROVIDER, 24_000, 0, .000945, accuracy));
+            assertEquals(NETWORK_PROVIDER, network.filteredLocation.getProvider());
             assertFalse(hasFinalAlert(network));
 
             assertTrue("network accuracy=" + accuracy, hasFinalAlert(trip.accept(25_000, .001012)));
@@ -173,7 +223,7 @@ public class NavigationProviderRecoveryGuidanceTest {
     @Test
     public void firstRecoveryFixWithoutSpeedAccuracyCanLeaveTimingForTheNextGpsFix() {
         var trip = cyclingApproach();
-        var early = positionFix("gps", 24_000, 0, .00086, 3);
+        var early = positionFix(GPS_PROVIDER, 24_000, 0, .00086, 3);
         early.setSpeed(7);
         assertFalse(hasFinalAlert(trip.recover(early)));
 
@@ -186,7 +236,7 @@ public class NavigationProviderRecoveryGuidanceTest {
         for (long gpsTime : new long[] {36_000, 37_000}) {
             var trip = cyclingApproach();
             trip.session.setActiveLocationProviders("gps+network");
-            trip.recover(positionFix("network", 33_000, 0, .000945, 80));
+            trip.recover(positionFix(NETWORK_PROVIDER, 33_000, 0, .000945, 80));
 
             assertEquals(gpsTime < 37_000, hasFinalAlert(trip.accept(gpsTime, .001012)));
         }
@@ -278,7 +328,7 @@ public class NavigationProviderRecoveryGuidanceTest {
     }
 
     private static NavigationLocation fix(long time, double latitude, double longitude) {
-        var location = positionFix("gps", time, latitude, longitude, 3);
+        var location = positionFix(GPS_PROVIDER, time, latitude, longitude, 3);
         location.setSpeed(7);
         location.setSpeedAccuracyMetersPerSecond(0.2f);
         return location;

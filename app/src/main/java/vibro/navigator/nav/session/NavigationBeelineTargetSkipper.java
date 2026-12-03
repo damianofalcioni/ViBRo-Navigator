@@ -71,6 +71,7 @@ final class NavigationBeelineTargetSkipper {
     }
 
     private void resetProgressEvidence() {
+        directGuidanceState.turnRecovery.clear();
         progressTracker.reset();
         deviationHandler.clearDeviationEvidence();
     }

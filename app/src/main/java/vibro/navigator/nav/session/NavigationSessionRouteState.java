@@ -36,7 +36,7 @@ public final class NavigationSessionRouteState {
         components.progressTracker.reset();
         components.geometryState.clearArrivalEvidence();
         components.intermediateArrivalTracker.clearArrivalEvidence();
-        components.directGuidance.state().clearMotionEvidence();
+        components.directGuidance.state().clearMotionEvidence(preserveRecoveryAnchor);
     }
 
     void setSingleInstructionMode(boolean singleInstructionMode) {
@@ -187,7 +187,9 @@ public final class NavigationSessionRouteState {
         );
         components.headingHandoff.onLocationEvaluated(wasBeeline, filtered,
                 likelyStationary, evaluation, nowMs);
-        beelineRecovery().setTarget(components.directGuidance.activeTarget());
+        var directTarget = components.directGuidance.activeTarget();
+        beelineRecovery().setTarget(directTarget);
+        components.directGuidance.state().turnRecovery.record(directTarget, filtered, confirmedMoving, nowMs);
         return evaluation;
     }
 

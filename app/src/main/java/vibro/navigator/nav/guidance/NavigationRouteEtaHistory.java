@@ -66,7 +66,9 @@ public final class NavigationRouteEtaHistory {
     }
 
     public void preserveRecoveryAnchor() {
-        recoveryTiming.preserve(provider, samples.peekLast(), latestAccuracy);
+        var sample = samples.peekLast();
+        recoveryTiming.preserve(sample == null ? null : new NavigationTurnRecoveryTiming.Anchor(
+                provider, sample.alongTrackMeters, sample.timeMs, latestAccuracy));
         normalTurnTimingRestored = false;
     }
 
@@ -77,8 +79,7 @@ public final class NavigationRouteEtaHistory {
     public GuidanceTiming resolveForGuidance(NavigationLocation location, PolylineIndex.Match match, float accuracy,
             boolean confirmedMoving, @Nullable Double actualBearingDegrees, long nowMs, boolean recoveryEligible) {
         var estimate = resolve(location, match.alongTrackMeters, accuracy, confirmedMoving, nowMs);
-        if (!recoveryEligible || normalTurnTimingRestored
-                || match.distanceToTrackMeters > RouteDeviationPolicy.resolveOffTrackThresholdMeters(accuracy)) {
+        if (!recoveryEligible || !canUseRecovery(match, accuracy)) {
             return new GuidanceTiming(estimate, true, true);
         }
         if (recoveryTiming.movingAway(location, match, actualBearingDegrees, nowMs)) {
@@ -88,6 +89,17 @@ public final class NavigationRouteEtaHistory {
         normalTurnTimingRestored = estimate.hasUsableSpeed(RouteTimeEstimator.MIN_LIVE_SPEED_METERS_PER_SECOND);
         return new GuidanceTiming(normalTurnTimingRestored ? estimate
                 : recoveryTiming.resolve(location, match.alongTrackMeters, nowMs), true, true);
+    }
+
+    public boolean confirmsRecoveryPassage(NavigationLocation location, PolylineIndex.Match match, float accuracy,
+            long nowMs) {
+        return canUseRecovery(match, accuracy)
+                && recoveryTiming.confirmsForwardProgress(location, match.alongTrackMeters, nowMs);
+    }
+
+    private boolean canUseRecovery(PolylineIndex.Match match, float accuracy) {
+        return !normalTurnTimingRestored
+                && match.distanceToTrackMeters <= RouteDeviationPolicy.resolveOffTrackThresholdMeters(accuracy);
     }
 
     public record GuidanceTiming(RouteMotionEstimate estimate, boolean canAdvance, boolean canAnnounce) { }

@@ -87,7 +87,8 @@ final class NavigationRouteDirectGuidanceEvaluator {
             float trustedAccuracyMeters,
             long nowMs,
             long fastChecksUntilMs,
-            boolean singleInstructionMode
+            boolean singleInstructionMode,
+            boolean recoveryEligible
     ) {
         NavigationRouteEvaluation routeStartApproach = evaluateRouteStartApproachIfNeeded(
                 filtered,
@@ -98,7 +99,8 @@ final class NavigationRouteDirectGuidanceEvaluator {
                 trustedAccuracyMeters,
                 nowMs,
                 fastChecksUntilMs,
-                singleInstructionMode
+                singleInstructionMode,
+                recoveryEligible
         );
         return routeStartApproach != null
                 ? routeStartApproach
@@ -110,7 +112,8 @@ final class NavigationRouteDirectGuidanceEvaluator {
                         trustedAccuracyMeters,
                         nowMs,
                         fastChecksUntilMs,
-                        singleInstructionMode
+                        singleInstructionMode,
+                        recoveryEligible
                 );
     }
 
@@ -124,14 +127,18 @@ final class NavigationRouteDirectGuidanceEvaluator {
             float trustedAccuracyMeters,
             long nowMs,
             long fastChecksUntilMs,
-            boolean singleInstructionMode
+            boolean singleInstructionMode,
+            boolean recoveryEligible
     ) {
         if (!directGuidanceState.isRouteStartApproachActive()) {
             return null;
         }
         boolean freshLocation = NavigationMotionState.isFresh(filtered.getElapsedRealtimeOrTimeMs(), nowMs);
         if (directGuidanceState.isRouteStartApproachReached(match, currentAccuracyMeters)) {
+            float handoffSpeedMps = directGuidanceState.turnRecovery.speedAtHandoff(
+                    directGuidanceState.activeDirectTarget(), filtered, speedMps, likelyStationary, recoveryEligible, nowMs);
             directGuidanceState.clearRouteStartApproach();
+            directGuidanceState.turnRecovery.clear();
             geometryState.rememberSegment(match);
             routeHistory.recordProgress(match);
             if (directGuidanceState.activateRouteBeelineIfReached(match, filtered,
@@ -141,7 +148,7 @@ final class NavigationRouteDirectGuidanceEvaluator {
                 return null;
             }
             return NavigationRouteEvaluation.keepRoute(
-                    freshLocation ? routeStartTurnEvents(filtered, match, likelyStationary ? 0f : speedMps,
+                    freshLocation ? routeStartTurnEvents(filtered, match, handoffSpeedMps,
                             currentAccuracyMeters, nowMs, fastChecksUntilMs, singleInstructionMode)
                             : Collections.emptyList(),
                     DIRECT_GUIDANCE_INTERVAL_MS,
@@ -176,7 +183,8 @@ final class NavigationRouteDirectGuidanceEvaluator {
             float trustedAccuracyMeters,
             long nowMs,
             long fastChecksUntilMs,
-            boolean singleInstructionMode
+            boolean singleInstructionMode,
+            boolean recoveryEligible
     ) {
         double reachedRadiusMeters =
                 NavigationRouteGeometryState.resolveDestinationReachedRadiusMeters(trustedAccuracyMeters);
@@ -214,7 +222,8 @@ final class NavigationRouteDirectGuidanceEvaluator {
                         trustedAccuracyMeters,
                         nowMs,
                         fastChecksUntilMs,
-                        singleInstructionMode
+                        singleInstructionMode,
+                        recoveryEligible
                 );
             }
         }
@@ -249,7 +258,8 @@ final class NavigationRouteDirectGuidanceEvaluator {
                 trustedAccuracyMeters,
                 nowMs,
                 fastChecksUntilMs,
-                singleInstructionMode
+                singleInstructionMode,
+                recoveryEligible
         );
     }
 
@@ -325,8 +335,13 @@ final class NavigationRouteDirectGuidanceEvaluator {
             float trustedAccuracyMeters,
             long nowMs,
             long fastChecksUntilMs,
-            boolean singleInstructionMode
+            boolean singleInstructionMode,
+            boolean recoveryEligible
     ) {
+        var target = geometryState.route().track.get(completed.match.segmentIndex);
+        float handoffSpeedMps = directGuidanceState.turnRecovery.speedAtHandoff(target, filtered, speedMps,
+                likelyStationary, recoveryEligible, nowMs);
+        directGuidanceState.turnRecovery.clear();
         NavigationRouteEvaluation arrival = completionPolicy.arrivalEvaluation(
                 completed, filtered, trustedAccuracyMeters, nowMs, geometryState.route());
         if (arrival != null) {
@@ -335,7 +350,7 @@ final class NavigationRouteDirectGuidanceEvaluator {
         return keepCurrentRouteAfterCompletedBeeline(
                 filtered,
                 completed.match,
-                likelyStationary ? 0f : speedMps,
+                handoffSpeedMps,
                 trustedAccuracyMeters,
                 nowMs,
                 fastChecksUntilMs,
