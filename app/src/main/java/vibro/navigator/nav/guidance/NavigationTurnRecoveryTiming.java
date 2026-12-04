@@ -106,7 +106,8 @@ final class NavigationTurnRecoveryTiming {
 
     private static boolean hasRecentAnchor(@Nullable Anchor anchor, NavigationLocation location, long nowMs) {
         return anchor != null && Objects.equals(anchor.provider(), location.getProvider())
-                && NavigationMotionState.isFresh(anchor.timeMs(), nowMs)
+                && anchor.timeMs() >= 0 && anchor.timeMs() <= nowMs
+                && nowMs - anchor.timeMs() < NavigationRouteEtaHistory.TURN_RECOVERY_WINDOW_MS
                 && anchor.timeMs() < location.getElapsedRealtimeOrTimeMs()
                 && anchor.accuracy() >= 0
                 && anchor.accuracy() <= NavigationStartupLocationSelector.MAX_ROUTE_START_ACCURACY_METERS;

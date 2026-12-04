@@ -166,7 +166,7 @@ public final class NavStateResourceComposer {
         var compass = currentRoute.compassState;
         var route = new NavRouteStatus(new NavGuidanceStatus(title, ""),
                 locationStatusProgress(resources, currentRoute.progress, paused, disabled),
-                compass == null || compass.orientationCue == null ? compass : compass.withoutOrientationCue(),
+                compass == null ? null : compass.withoutDirectionCues(),
                 currentRoute.speedLimit, currentRoute.blockedRoadActionAvailable);
         var telemetry = NavigationGpsTelemetryFormatter.withoutLiveSpeed(resources, base.gpsStatus.telemetry);
         var gps = new NavGpsStatus(telemetry.compactLine, base.gpsStatus.nextEvaluationDeadlineElapsedMs, telemetry);

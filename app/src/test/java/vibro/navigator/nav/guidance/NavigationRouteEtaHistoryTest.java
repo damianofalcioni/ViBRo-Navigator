@@ -180,13 +180,25 @@ public class NavigationRouteEtaHistoryTest {
 
         assertEquals(2.5, recovery.resolve(recovered, 110, 8_000).speedMps, 0);
         assertUnavailable(recovery.resolve(recovered, 105, 8_000));
-        assertUnavailable(recovery.resolve(recovered, 110, 14_001));
         recovered.setSpeed(0);
         assertUnavailable(recovery.resolve(recovered, 110, 8_000));
         var network = new NavigationLocation(NavigationLocationProviders.NETWORK_PROVIDER);
         network.setTime(8_000, 8_000);
         network.setAccuracy(3);
         assertUnavailable(recovery.resolve(network, 110, 8_000));
+    }
+
+    @Test
+    public void recoveryAnchorHasItsOwnDeadlineButTheCurrentFixMustStillBeFresh() {
+        var recovery = new NavigationTurnRecoveryTiming();
+        recovery.preserve(new NavigationTurnRecoveryTiming.Anchor(NavigationLocationProviders.GPS_PROVIDER,
+                100, 4_000, 3));
+        NavigationLocation recovered = fix(15_000);
+        recovered.setAccuracy(3);
+
+        assertEquals(2.5, recovery.resolve(recovered, 127.5, 18_999).speedMps, 0);
+        assertUnavailable(recovery.resolve(recovered, 127.5, 19_000));
+        assertUnavailable(recovery.resolve(fix(8_000), 110, 18_001));
     }
 
     @Test

@@ -43,6 +43,7 @@ public final class NavCompassHeadingRefresh {
                         headingSource
                 ),
                 source.streetOverlay,
+                source.routeStartApproachProjection,
                 source.orientationCue
         );
     }

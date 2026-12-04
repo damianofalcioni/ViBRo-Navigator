@@ -11,6 +11,7 @@ import vibro.navigator.nav.route.PolylineIndex;
 
 /** Live route velocity uses observation time and independently confirmed motion. */
 public final class NavigationRouteEtaHistory {
+    public static final long TURN_RECOVERY_WINDOW_MS = 15_000L;
     private static final long MAX_SAMPLE_AGE_MS = 65_000L;
     private final ArrayDeque<RouteProgressSample> samples = new ArrayDeque<>();
     private final NavigationTurnRecoveryTiming recoveryTiming = new NavigationTurnRecoveryTiming();

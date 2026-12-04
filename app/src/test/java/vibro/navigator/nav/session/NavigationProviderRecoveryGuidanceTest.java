@@ -197,6 +197,28 @@ public class NavigationProviderRecoveryGuidanceTest {
     }
 
     @Test
+    public void positionOnlyRecoveryStillAlertsAfterElevenSeconds() {
+        String fused = LiveLocationCoordinator.FUSED_PROVIDER;
+        double turnLongitude = .000615;
+        var route = new GeoJsonRoute(List.of(new LatLon(0, 0), new LatLon(0, turnLongitude),
+                new LatLon(.00055, .00153), new LatLon(.0015, .0038)),
+                List.of(new VoiceHint(1, 2, 0, 0, -30)), List.of(0d, 70d, 107d, 160d), 160, 465);
+        for (boolean recover : new boolean[] {false, true}) {
+            var trip = new Fixture(route, positionFix(fused, 10_000, 0, 0, 3));
+            trip.accept(positionFix(fused, 14_000, 0, .000085, 3));
+            trip.accept(positionFix(fused, 18_000, 0, .00017, 3));
+            assertFalse(hasFinalAlert(trip.accept(positionFix(fused, 22_000, 0, .00026, 3))));
+
+            var fix = positionFix(fused, 33_000, 0, .00053, 3);
+            assertTrue("final alert after 11 seconds, paused=" + recover,
+                    hasFinalAlert(recover ? trip.recover(fix) : trip.accept(fix)));
+            var afterTurn = trip.accept(positionFix(fused, 38_000, .000049, .00072, 3));
+            assertTrue(afterTurn.filteredLocation.getLongitude() > turnLongitude);
+            assertFalse(hasFinalAlert(afterTurn));
+        }
+    }
+
+    @Test
     public void positionOnlyRecoveryTimesTheFirstRoadTurnAtTheBeelineHandoff() {
         for (boolean recover : new boolean[] {false, true}) {
             var trip = approachBeelineHandoff();

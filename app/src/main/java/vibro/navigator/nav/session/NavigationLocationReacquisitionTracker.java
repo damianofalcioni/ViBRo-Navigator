@@ -1,5 +1,6 @@
 package vibro.navigator.nav.session;
 
+import vibro.navigator.nav.guidance.NavigationRouteEtaHistory;
 import vibro.navigator.nav.location.NavigationLocation;
 import vibro.navigator.nav.location.NavigationMotionState;
 import vibro.navigator.nav.startup.NavigationStartupLocationSelector;
@@ -30,7 +31,8 @@ final class NavigationLocationReacquisitionTracker {
     }
 
     void beginTurnRecovery() {
-        turnRecoveryDeadlineMs = lastAcceptedUpdateMs <= 0L ? -1L : lastAcceptedUpdateMs + LONG_LOCATION_UPDATE_GAP_MS;
+        turnRecoveryDeadlineMs = lastAcceptedUpdateMs <= 0L ? -1L
+                : lastAcceptedUpdateMs + NavigationRouteEtaHistory.TURN_RECOVERY_WINDOW_MS;
     }
 
     boolean canUseTurnRecovery(NavigationLocation location, long nowMs, boolean longGap) {

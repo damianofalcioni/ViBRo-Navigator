@@ -4,6 +4,7 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 
 import androidx.annotation.NonNull;
@@ -16,12 +17,15 @@ import java.util.List;
 
 import vibro.navigator.R;
 import vibro.navigator.geo.LatLon;
+import vibro.navigator.nav.compass.NavCompassHeadingRefresh;
 import vibro.navigator.nav.format.NavigationTextResources;
 import vibro.navigator.nav.format.TestNavigationTextResources;
 import vibro.navigator.nav.guidance.NavigationTurnEvent;
 import vibro.navigator.nav.location.NavigationLocation;
+import vibro.navigator.nav.model.NavPauseStatus.LocationAvailability;
 import vibro.navigator.nav.model.NavState;
 import vibro.navigator.nav.model.NavigationRequest;
+import vibro.navigator.nav.presentation.NavStateResourceComposer;
 import vibro.navigator.nav.route.GeoJsonRoute;
 import vibro.navigator.nav.route.PolylineIndex;
 import vibro.navigator.nav.route.RouteStartApproach;
@@ -66,6 +70,47 @@ public class NavigationRouteBeelineStateTest extends NavigationSessionRouteState
                 atStart,
                 20.0
         ));
+    }
+
+    @Test
+    public void lossOfLocationHidesTheBeelineProjectionUntilGuidanceResumes() {
+        var resources = TestNavigationTextResources.metric();
+        var state = new NavigationSessionRouteState();
+        state.applyRouteResult(resources, snapshot(requestWithStop()), routeWithIntermediateBeeline(),
+                location(0, 0, 1_000, 3f), 1.4f, 500);
+        var beelineStart = location(0, .001, 4_000, 3f);
+        state.evaluateLocation(beelineStart, 1.4f, 3f, 0.0, 4_000, 0);
+        var running = buildState(resources, state, beelineStart, 4_000);
+        state.clearMotionEvidence(true);
+        var paused = NavStateResourceComposer.withPauseState(resources, running, true);
+
+        assertBeelineHidden(resources, running, LocationAvailability.WAITING);
+        assertBeelineHidden(resources, paused, LocationAvailability.DISABLED);
+        assertBeelineHidden(resources, paused, LocationAvailability.WAITING);
+
+        state.clearMotionEvidence(false);
+        var afterResume = location(.0003, .001, 8_000, 3f);
+        state.evaluateLocation(afterResume, 1.4f, 3f, 0.0, 8_000, 0);
+        var resumed = buildState(resources, state, afterResume, 8_000).routeStatus.compassState;
+        assertNotNull(resumed.routeStartApproachProjection);
+        assertNotNull(resumed.orientationCue);
+    }
+
+    private static void assertBeelineHidden(NavigationTextResources resources, NavState base,
+            LocationAvailability availability) {
+        var original = base.routeStatus.compassState;
+        assertNotNull(original.routeStartApproachProjection);
+        assertNotNull(original.orientationCue);
+        var unavailable = NavStateResourceComposer.withLocationStatus(resources, base, availability);
+        var compass = unavailable.routeStatus.compassState;
+        assertSame(original.routePoints, compass.routePoints);
+        assertNull(compass.orientationCue);
+        assertNull(compass.routeStartApproachProjection);
+
+        var refreshed = NavCompassHeadingRefresh.apply(compass, 30.0, 5f)
+                .withDisplayMode(!compass.displayMode.movingScaleActive);
+        assertNull(refreshed.orientationCue);
+        assertNull(refreshed.routeStartApproachProjection);
     }
 
     @Test

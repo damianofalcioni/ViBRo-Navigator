@@ -23,7 +23,10 @@ public final class NavigationBeelineTurnRecovery {
             return;
         }
         double progressMeters = approachProgressMeters(location, target);
-        boolean moving = confirmedMoving || speedFrom(latest, target, location, progressMeters, nowMs) > 0;
+        var previous = latest;
+        boolean moving = confirmedMoving || (previous != null
+                && NavigationMotionState.isFresh(previous.anchor().timeMs(), nowMs)
+                && speedFrom(previous, target, location, progressMeters, nowMs) > 0);
         latest = new TargetSample(target, new NavigationTurnRecoveryTiming.Anchor(location.getProvider(),
                 progressMeters, measuredMs, location.getAccuracy()), moving);
     }
