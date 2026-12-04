@@ -30,6 +30,7 @@ import vibro.navigator.nav.route.VoiceHint;
 public class NavigationProviderRecoveryGuidanceTest {
     private static final TestNavigationTextResources TEXT = TestNavigationTextResources.metric();
     private static final double TURN_LONGITUDE = .001;
+    private static final BeelineHandoff CYCLING_HANDOFF = new BeelineHandoff(.00117, .000171, 5, .001025, .000075);
 
     @Test
     public void lossOfLocationHidesTurnCueWhileKeepingTheRouteVisible() {
@@ -220,40 +221,62 @@ public class NavigationProviderRecoveryGuidanceTest {
 
     @Test
     public void positionOnlyRecoveryTimesTheFirstRoadTurnAtTheBeelineHandoff() {
-        for (boolean recover : new boolean[] {false, true}) {
-            var trip = approachBeelineHandoff();
-            var handoff = positionFix(GPS_PROVIDER, 46_000, 0, .001014, 3);
-            var result = recover ? trip.recover(handoff) : trip.accept(handoff);
+        new BeelineHandoff(.00111, .000112, 8, .001014, .000045).assertFinalAlert();
+    }
 
-            assertTrue("recovery=" + recover, hasFinalAlert(result));
-            assertNull(trip.display(46_000).routeStatus.compassState.routeStartApproachProjection);
-            assertFalse(hasFinalAlert(trip.accept(positionFix(GPS_PROVIDER, 51_000, .000045, .00111, 3))));
-        }
+    @Test
+    public void positionOnlyRecoveryTimesTheFirstRoadTurnAtCyclingPace() {
+        CYCLING_HANDOFF.assertFinalAlert();
     }
 
     @Test
     public void beelineHandoffDoesNotInferRecoverySpeedAcrossProviders() {
-        var trip = approachBeelineHandoff();
+        var trip = CYCLING_HANDOFF.approach();
         trip.session.setActiveLocationProviders("gps+network");
-        var handoff = trip.recover(positionFix(NETWORK_PROVIDER, 46_000, 0, .001014, 3));
+        var handoff = trip.recover(CYCLING_HANDOFF.handoffFix(NETWORK_PROVIDER));
 
         assertFalse(hasFinalAlert(handoff));
-        assertNull(trip.display(46_000).routeStatus.compassState.routeStartApproachProjection);
+        assertNull(trip.display(CYCLING_HANDOFF.timeMs()).routeStatus.compassState.routeStartApproachProjection);
     }
 
-    private static Fixture approachBeelineHandoff() {
-        var route = new GeoJsonRoute(List.of(new LatLon(0, 0), new LatLon(0, .001),
-                new LatLon(0, .00111), new LatLon(.002, .00111)),
-                List.of(new VoiceHint(0, RouteStartApproach.BEELINE_COMMAND, 0, 111, 0),
-                        new VoiceHint(2, 2, 0, 0, -90)),
-                List.of(0d, 80d, 95d, 250d), 250, 346);
-        var trip = new Fixture(route, positionFix(GPS_PROVIDER, 10_000, 0, 0, 3));
-        for (int step = 1; step <= 8; step++) {
-            var update = trip.accept(positionFix(GPS_PROVIDER, 10_000 + 4_000L * step, 0, .000112 * step, 3));
-            assertFalse(hasFinalAlert(update));
+    private record BeelineHandoff(double turnLongitude, double stepLongitude, int approachSteps,
+            double handoffLongitude, double afterTurnLatitude) {
+
+        long timeMs() {
+            return 14_000 + 4_000L * approachSteps;
         }
-        assertNotNull(trip.display(42_000).routeStatus.compassState.routeStartApproachProjection);
-        return trip;
+
+        NavigationLocation handoffFix(String provider) {
+            return positionFix(provider, timeMs(), 0, handoffLongitude, 3);
+        }
+
+        void assertFinalAlert() {
+            for (boolean recover : new boolean[] {false, true}) {
+                var trip = approach();
+                var handoff = handoffFix(GPS_PROVIDER);
+                var result = recover ? trip.recover(handoff) : trip.accept(handoff);
+
+                assertTrue("recovery=" + recover, hasFinalAlert(result));
+                assertNull(trip.display(timeMs()).routeStatus.compassState.routeStartApproachProjection);
+                assertFalse(hasFinalAlert(trip.accept(positionFix(GPS_PROVIDER,
+                        timeMs() + 5_000, afterTurnLatitude, turnLongitude, 3))));
+            }
+        }
+
+        Fixture approach() {
+            var route = new GeoJsonRoute(List.of(new LatLon(0, 0), new LatLon(0, .001),
+                    new LatLon(0, turnLongitude), new LatLon(.002, turnLongitude)),
+                    List.of(new VoiceHint(0, RouteStartApproach.BEELINE_COMMAND, 0, 111, 0),
+                            new VoiceHint(2, 2, 0, 0, -90)),
+                    List.of(0d, 80d, 95d, 250d), 250, 346);
+            var trip = new Fixture(route, positionFix(GPS_PROVIDER, 10_000, 0, 0, 3));
+            for (int step = 1; step <= approachSteps; step++) {
+                var update = trip.accept(positionFix(GPS_PROVIDER, 10_000 + 4_000L * step, 0, stepLongitude * step, 3));
+                assertFalse(hasFinalAlert(update));
+            }
+            assertNotNull(trip.display(timeMs() - 4_000).routeStatus.compassState.routeStartApproachProjection);
+            return trip;
+        }
     }
 
     @Test

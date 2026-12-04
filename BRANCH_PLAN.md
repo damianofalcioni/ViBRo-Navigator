@@ -464,3 +464,16 @@ The full debug JVM suites passed with zero failures, errors or skips. F-Droid ra
 ```powershell
 .\gradlew.bat --init-script .codex-temp/location-recovery-forks.gradle testFdroidDebugUnitTest testGplayDebugUnitTest --continue --offline --max-workers 4
 ```
+
+## Fix for the cycling beeline turn alert
+
+The user asked to fix the remaining confirmed regression. The beeline handoff now records position-only approach speed when two consecutive intervals from the same provider show progress toward the same target beyond the position uncertainty. It keeps the lower interval speed and caps it at 15 m/s. A fresh fix that rejoins the road uses that confirmed speed to bound turn timing. The estimate feeds the first road-turn alert and leaves ordinary motion confirmation, live ETA, arrival and trip accounting in their existing paths.
+
+The permanent cycling reproduction failed on the paused case in both flavors before the fix. The first implementation attempt relied on the general position-only motion gate, which is deliberately conservative, and the original test fixture exceeded two PMD limits. The revised implementation measures approach progress in the beeline timing path. The reorganized fixture covers running and cycling with uninterrupted controls and verifies that a provider switch cannot use the saved speed. A separate test checks that one fast interval alone cannot raise the recovery speed. PMD and 105 focused tests per flavor passed with no failures or skips. Verification was automated.
+
+The broader automated run passed PMD, debug lint, and 162 F-Droid and 184 Google Play tests with no failures or skips. Gradle finished and reported its existing deprecation notice. No Gradle test tasks are running. Local output is in `.codex-temp/location-beeline-cycling-fix-final.log`.
+
+```powershell
+$verificationFilters = @('--tests','*NavigationProviderRecoveryGuidanceTest','--tests','*NavigationBeelineTurnRecoveryTest','--tests','*NavigationRouteEtaHistoryTest','--tests','*NavigationEtaCadenceTest','--tests','*TurnEventPlannerTest','--tests','*NavigationReadyRouteNotificationTest','--tests','*NavigationRouteStartApproachStateTest','--tests','*NavigationRouteBeelineStateTest','--tests','*NativeBeelineRecoveryIntegrationTest','--tests','*NavigationBeelineHeadingHandoffTest','--tests','*NavigationBeelineArrivalOrderingTest','--tests','*NavigationArrivalLifecycleTest','--tests','*NavigationDepartureIntegrationTest','--tests','*AndroidLocationModeNavigationTest','--tests','*NavigationServiceLocationRecoveryTest','--tests','*NavigationStationarySleepTripStatsTest','--tests','*NavigationTripMotionExpiryTest','--tests','*NavigationSessionGpxExportTest','--tests','*LocationProviderHandoverTest')
+.\gradlew.bat --init-script .codex-temp/location-recovery-forks.gradle complexityCheck lintFdroidDebug lintGplayDebug testFdroidDebugUnitTest @verificationFilters testGplayDebugUnitTest @verificationFilters --tests '*ViBRoCarGuidanceGplayTest' --tests '*ViBRoCarHostNavigationTest' --continue --offline --max-workers 4
+```

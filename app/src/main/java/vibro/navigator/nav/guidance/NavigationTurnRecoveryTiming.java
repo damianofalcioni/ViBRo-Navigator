@@ -84,7 +84,7 @@ final class NavigationTurnRecoveryTiming {
                 : positionalSpeed(anchor, location, alongMeters, nowMs, maximumSpeed(anchor, location));
     }
 
-    private static float positionalSpeed(Anchor anchor, NavigationLocation location, double alongMeters,
+    static float positionalSpeed(Anchor anchor, NavigationLocation location, double alongMeters,
             long nowMs, double maximum) {
         if (!hasRecentAnchor(anchor, location, nowMs)) {
             return 0f;

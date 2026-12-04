@@ -10,7 +10,10 @@ import vibro.navigator.nav.startup.NavigationStartupLocationSelector;
 
 /** Preserves independent beeline movement for turn timing when a fresh fix rejoins the road. */
 public final class NavigationBeelineTurnRecovery {
-    private record TargetSample(LatLon target, NavigationTurnRecoveryTiming.Anchor anchor, boolean forwardEvidence) { }
+    private static final double MAX_POSITION_ONLY_APPROACH_SPEED_MPS = 15;
+
+    private record TargetSample(LatLon target, NavigationTurnRecoveryTiming.Anchor anchor, boolean forwardEvidence,
+            float measuredApproachSpeedMps) { }
 
     @Nullable private TargetSample latest;
     @Nullable private TargetSample preserved;
@@ -23,12 +26,15 @@ public final class NavigationBeelineTurnRecovery {
             return;
         }
         double progressMeters = approachProgressMeters(location, target);
-        var previous = latest;
-        boolean moving = confirmedMoving || (previous != null
-                && NavigationMotionState.isFresh(previous.anchor().timeMs(), nowMs)
-                && speedFrom(previous, target, location, progressMeters, nowMs) > 0);
+        var previous = recentApproachSample(target, nowMs);
+        float approachSpeedMps = measurePositionOnlyApproachSpeed(previous, location, progressMeters, nowMs);
+        // A single fast interval cannot raise the recovery speed limit.
+        float confirmedSpeedMps = previous == null ? 0f : Math.min(previous.measuredApproachSpeedMps(), approachSpeedMps);
+        boolean moving = confirmedMoving || confirmedSpeedMps > 0f
+                || speedFrom(previous, target, location, progressMeters, nowMs) > 0f;
         latest = new TargetSample(target, new NavigationTurnRecoveryTiming.Anchor(location.getProvider(),
-                progressMeters, measuredMs, location.getAccuracy()), moving);
+                progressMeters, measuredMs, location.getAccuracy(), confirmedSpeedMps, Double.NaN), moving,
+                approachSpeedMps);
     }
 
     public void preserve() {
@@ -55,12 +61,30 @@ public final class NavigationBeelineTurnRecovery {
         return speedFrom(preserved, target, location, approachProgressMeters(location, target), nowMs);
     }
 
-    private static float speedFrom(@Nullable TargetSample sample, LatLon target, NavigationLocation location,
+    @Nullable
+    private TargetSample recentApproachSample(LatLon target, long nowMs) {
+        var sample = latest;
+        return matchesTarget(sample, target) && NavigationMotionState.isFresh(sample.anchor().timeMs(), nowMs)
+                ? sample : null;
+    }
+
+    private static float measurePositionOnlyApproachSpeed(@Nullable TargetSample previous, NavigationLocation location,
             double progressMeters, long nowMs) {
-        if (sample == null || target.lat != sample.target().lat || target.lon != sample.target().lon) {
+        if (previous == null || location.hasSpeed()) {
             return 0f;
         }
-        return NavigationTurnRecoveryTiming.positionalSpeed(sample.anchor(), location, progressMeters, nowMs);
+        return NavigationTurnRecoveryTiming.positionalSpeed(previous.anchor(), location, progressMeters, nowMs,
+                MAX_POSITION_ONLY_APPROACH_SPEED_MPS);
+    }
+
+    private static float speedFrom(@Nullable TargetSample sample, LatLon target, NavigationLocation location,
+            double progressMeters, long nowMs) {
+        return matchesTarget(sample, target)
+                ? NavigationTurnRecoveryTiming.positionalSpeed(sample.anchor(), location, progressMeters, nowMs) : 0f;
+    }
+
+    private static boolean matchesTarget(@Nullable TargetSample sample, LatLon target) {
+        return sample != null && target.lat == sample.target().lat && target.lon == sample.target().lon;
     }
 
     private static double approachProgressMeters(NavigationLocation location, LatLon target) {
