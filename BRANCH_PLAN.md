@@ -454,3 +454,13 @@ After removing the probe, 167 F-Droid tests and 196 Google Play tests passed wit
 $reviewFilters = @('--tests','*AndroidLocationModeNavigationTest','--tests','*NavigationServiceLocationRecoveryTest','--tests','*NavigationProviderRecoveryGuidanceTest','--tests','*NavigationRouteEtaHistoryTest','--tests','*TurnEventPlannerTest','--tests','*NavigationReadyRouteNotificationTest','--tests','*NavigationRouteStartApproachStateTest','--tests','*NavigationRouteBeelineStateTest','--tests','*NativeBeelineRecoveryIntegrationTest','--tests','*LocationProviderHandoverTest','--tests','*NavigationLocationControllerProviderModeTest','--tests','*NavigationGpsStatusResourcesRobolectricTest','--tests','*NavigationStationarySleepTripStatsTest','--tests','*NavigationArrivalLifecycleTest','--tests','*NavigationServiceSimulationTest','--tests','*NavigationSessionGpxExportTest','--tests','*NavigationServiceUiVisibilityTest','--tests','*NavigationForeground*Test','--tests','*NavigationSpeechForegroundControllerTest','--tests','*StraightLineQualityRecoveryTest','--tests','*NavigationCompassRouteStartApproachRendererTest')
 .\gradlew.bat --init-script .codex-temp/location-recovery-forks.gradle testFdroidDebugUnitTest @reviewFilters testGplayDebugUnitTest @reviewFilters --tests '*ViBRoCarGuidanceGplayTest' --tests '*ViBRoCarHostNavigationTest' --tests '*ViBRoCarScreenLifecycleTest' --tests '*GplayFusedLocationClientTest' --continue --offline --max-workers 4
 ```
+
+## Follow-up review of ordinary navigation regressions
+
+Reviewed the branch against `main` for other meaningful regressions in manual and automatic pause, location acquisition and stall recovery, route updates and stop progress, and Android Auto guidance. No additional branch regression was confirmed. The previously reproduced final turn alert at a cycling beeline handoff remains open. A temporary F-Droid probe for a weak reported speed reproduced the missed maneuver on the uninterrupted control, so it did not establish a branch regression. The probe was kept outside the source tree.
+
+The full debug JVM suites passed with zero failures, errors or skips. F-Droid ran 2,365 tests and Google Play ran 2,505. Verification was automated and the app code was unchanged. No Gradle test tasks are running. Local output is in `.codex-temp/location-regression-review-full-suites.log`.
+
+```powershell
+.\gradlew.bat --init-script .codex-temp/location-recovery-forks.gradle testFdroidDebugUnitTest testGplayDebugUnitTest --continue --offline --max-workers 4
+```
