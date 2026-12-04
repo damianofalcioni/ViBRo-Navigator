@@ -477,3 +477,23 @@ The broader automated run passed PMD, debug lint, and 162 F-Droid and 184 Google
 $verificationFilters = @('--tests','*NavigationProviderRecoveryGuidanceTest','--tests','*NavigationBeelineTurnRecoveryTest','--tests','*NavigationRouteEtaHistoryTest','--tests','*NavigationEtaCadenceTest','--tests','*TurnEventPlannerTest','--tests','*NavigationReadyRouteNotificationTest','--tests','*NavigationRouteStartApproachStateTest','--tests','*NavigationRouteBeelineStateTest','--tests','*NativeBeelineRecoveryIntegrationTest','--tests','*NavigationBeelineHeadingHandoffTest','--tests','*NavigationBeelineArrivalOrderingTest','--tests','*NavigationArrivalLifecycleTest','--tests','*NavigationDepartureIntegrationTest','--tests','*AndroidLocationModeNavigationTest','--tests','*NavigationServiceLocationRecoveryTest','--tests','*NavigationStationarySleepTripStatsTest','--tests','*NavigationTripMotionExpiryTest','--tests','*NavigationSessionGpxExportTest','--tests','*LocationProviderHandoverTest')
 .\gradlew.bat --init-script .codex-temp/location-recovery-forks.gradle complexityCheck lintFdroidDebug lintGplayDebug testFdroidDebugUnitTest @verificationFilters testGplayDebugUnitTest @verificationFilters --tests '*ViBRoCarGuidanceGplayTest' --tests '*ViBRoCarHostNavigationTest' --continue --offline --max-workers 4
 ```
+
+## Review of cycling with fixed one-second location updates
+
+Reviewed `79613f8a` against `main` for additional regressions in routine navigation. A JVM replay reproduced a late final turn alert in both flavors. A cyclist rode a BRouter beeline at about 17 km/h using fixed one-second GPS fixes with 3 m horizontal accuracy and no reported speed. A four-second Location interruption ended as the cyclist joined the road. The branch gave a preparatory alert estimating 15 seconds at the handoff, then gave the final alert three seconds later at about 5 m from the junction. The uninterrupted branch control and the F-Droid build of `main` at `0c551866` gave the final alert at the handoff, about 19 m from the junction.
+
+The approach estimate only compares consecutive fixes and its position-based speed helper requires at least two seconds between them. The fixed cadence therefore cannot confirm a position-based approach speed, even when several independent observations are available. The next implementation step is to confirm approach speed from sufficiently spaced observations of the same target and provider. Preserve the existing position uncertainty and continuity checks and cover the supported one-second cadence.
+
+The replay and its logs are in `.codex-temp/location-fixed-cadence-review/`. Run the following against the compiled debug app and test classes. The baseline uses the retained F-Droid classes built from `main` for the preceding cycling review and reconstructs the resource classes from its symbol list. The branch recovery replay fails its handoff assertion in both flavors. Both baseline cases pass.
+
+```powershell
+.\.codex-temp\location-fixed-cadence-review\run-probe.ps1
+.\.codex-temp\location-fixed-cadence-review\run-probe.ps1 -Variant gplayDebug
+.\.codex-temp\location-fixed-cadence-review\run-probe.ps1 -Checkout .codex-temp/location-beeline-cycling-review/main-control
+```
+
+The standard debug JVM suites passed with zero failures, errors or skips. F-Droid ran 2,367 tests and Google Play ran 2,507. The replay stays outside the production and test source sets. Verification was automated. No Gradle test tasks are running. The full log is in `.codex-temp/location-regression-current-full.log`.
+
+```powershell
+.\gradlew.bat --init-script .codex-temp/location-recovery-forks.gradle testFdroidDebugUnitTest testGplayDebugUnitTest --continue --offline --max-workers 4
+```
