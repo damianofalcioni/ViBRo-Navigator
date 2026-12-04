@@ -413,3 +413,14 @@ The temporary probes were removed from the source tree. Their patch and XML resu
 $reviewFilters = @('--tests','*NavigationProviderRecoveryGuidanceTest','--tests','*NavigationRouteEtaHistoryTest','--tests','*TurnEventPlannerTest','--tests','*NavigationReadyRouteNotificationTest','--tests','*NavigationRouteStartApproachStateTest','--tests','*NavigationRouteBeelineStateTest','--tests','*NativeBeelineRecoveryIntegrationTest','--tests','*NavigationCompassRouteStartApproachRendererTest','--tests','*AndroidLocationModeNavigationTest','--tests','*NavigationServiceLocationRecoveryTest','--tests','*NavigationArrivalLifecycleTest','--tests','*NavigationStationarySleepTripStatsTest','--tests','*NavigationSessionGpxExportTest')
 .\gradlew.bat --init-script .codex-temp/location-recovery-forks.gradle testFdroidDebugUnitTest @reviewFilters testGplayDebugUnitTest @reviewFilters --tests '*ViBRoCarGuidanceGplayTest' --tests '*ViBRoCarHostNavigationTest' --continue --offline --max-workers 4
 ```
+
+## Follow-up review of ordinary navigation workflows
+
+The user requested further checks for meaningful regressions against `main` in normal use. Reviewed background pause and resume, route updates and notices during signal loss, stop and arrival handling, simulation, trip export, and Android Auto guidance and ownership. No additional meaningful regressions were confirmed. The missed final alert after an 11-second recovery gap and the stale beeline projection remain open.
+
+The focused automated run passed 78 F-Droid tests and 106 Google Play tests with no failures or skips. No app code changed. No Gradle tasks are running. Local output is in `.codex-temp/location-followup-normal-workflows.log`.
+
+```powershell
+$reviewFilters = @('--tests','*AndroidLocationModeNavigationTest','--tests','*NavigationServiceLocationRecoveryTest','--tests','*NavigationServiceSimulationTest','--tests','*NavigationServiceUiVisibilityTest','--tests','*NavigationForeground*Test','--tests','*NavigationSpeechForegroundControllerTest','--tests','*NavigationArrivalLifecycleTest','--tests','*NavigationDepartureIntegrationTest','--tests','*NavigationSpeculativeRouteReuseTest','--tests','*NavigationSessionRouteStateDisplayTest','--tests','*NavigationSessionGpxExportTest','--tests','*NavigationBlockedRouteStateTest')
+.\gradlew.bat --init-script .codex-temp/location-recovery-forks.gradle testFdroidDebugUnitTest @reviewFilters testGplayDebugUnitTest @reviewFilters --tests '*ViBRoCarGuidanceGplayTest' --tests '*ViBRoCarHostNavigationTest' --tests '*ViBRoCarScreenLifecycleTest' --tests '*AndroidAutoGuidanceNotificationsTest' --continue --offline --max-workers 4
+```
