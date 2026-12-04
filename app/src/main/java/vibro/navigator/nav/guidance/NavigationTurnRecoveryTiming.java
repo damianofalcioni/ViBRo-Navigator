@@ -12,6 +12,7 @@ import vibro.navigator.nav.startup.NavigationStartupLocationSelector;
 
 /** A recent pre-pause sample can corroborate progress for turn timing during brief recovery. */
 final class NavigationTurnRecoveryTiming {
+    static final long MIN_POSITIONAL_INTERVAL_MS = 2_000L;
     private static final double DEFAULT_POSITION_ONLY_SPEED_LIMIT_MPS = 3;
     private static final double RECENT_SPEED_MULTIPLIER = 2;
     private static final double INCOMING_BEARING_TOLERANCE_DEGREES = 30;
@@ -92,7 +93,7 @@ final class NavigationTurnRecoveryTiming {
         long elapsedMs = location.getElapsedRealtimeOrTimeMs() - anchor.timeMs();
         double progressMeters = alongMeters - anchor.progressMeters();
         double minimumProgressMeters = progressMeters - combinedAccuracy(anchor, location);
-        if (elapsedMs < 2_000L || minimumProgressMeters <= 0) {
+        if (elapsedMs < MIN_POSITIONAL_INTERVAL_MS || minimumProgressMeters <= 0) {
             return 0f;
         }
         double seconds = elapsedMs / 1_000.0;
@@ -113,7 +114,7 @@ final class NavigationTurnRecoveryTiming {
                 && anchor.accuracy() <= NavigationStartupLocationSelector.MAX_ROUTE_START_ACCURACY_METERS;
     }
 
-    private static double combinedAccuracy(Anchor anchor, NavigationLocation location) {
+    static double combinedAccuracy(Anchor anchor, NavigationLocation location) {
         return (double) anchor.accuracy() + location.getAccuracy();
     }
 

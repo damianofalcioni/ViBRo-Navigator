@@ -2,6 +2,9 @@ package vibro.navigator.nav.guidance;
 
 import androidx.annotation.Nullable;
 
+import java.util.ArrayDeque;
+import java.util.Objects;
+
 import vibro.navigator.geo.GeoMath;
 import vibro.navigator.geo.LatLon;
 import vibro.navigator.nav.location.NavigationLocation;
@@ -15,35 +18,36 @@ public final class NavigationBeelineTurnRecovery {
     private record TargetSample(LatLon target, NavigationTurnRecoveryTiming.Anchor anchor, boolean forwardEvidence,
             float measuredApproachSpeedMps) { }
 
-    @Nullable private TargetSample latest;
+    private final ArrayDeque<TargetSample> approachSamples = new ArrayDeque<>();
     @Nullable private TargetSample preserved;
 
     public void record(@Nullable LatLon target, NavigationLocation location, boolean confirmedMoving, long nowMs) {
         long measuredMs = location.getElapsedRealtimeOrTimeMs();
         if (target == null || !NavigationMotionState.isFresh(measuredMs, nowMs)
                 || !NavigationStartupLocationSelector.isUsableForRouteStart(location, nowMs)) {
-            latest = null;
+            approachSamples.clear();
             return;
         }
         double progressMeters = approachProgressMeters(location, target);
-        var previous = recentApproachSample(target, nowMs);
+        var previous = recentApproachSample(target, location, progressMeters, nowMs);
         float approachSpeedMps = measurePositionOnlyApproachSpeed(previous, location, progressMeters, nowMs);
         // A single fast interval cannot raise the recovery speed limit.
         float confirmedSpeedMps = previous == null ? 0f : Math.min(previous.measuredApproachSpeedMps(), approachSpeedMps);
         boolean moving = confirmedMoving || confirmedSpeedMps > 0f
                 || speedFrom(previous, target, location, progressMeters, nowMs) > 0f;
-        latest = new TargetSample(target, new NavigationTurnRecoveryTiming.Anchor(location.getProvider(),
+        approachSamples.addLast(new TargetSample(target, new NavigationTurnRecoveryTiming.Anchor(location.getProvider(),
                 progressMeters, measuredMs, location.getAccuracy(), confirmedSpeedMps, Double.NaN), moving,
-                approachSpeedMps);
+                approachSpeedMps));
     }
 
     public void preserve() {
+        var latest = approachSamples.peekLast();
         preserved = latest != null && latest.forwardEvidence() ? latest : null;
-        latest = null;
+        approachSamples.clear();
     }
 
     public void clear() {
-        latest = null;
+        approachSamples.clear();
         preserved = null;
     }
 
@@ -62,10 +66,39 @@ public final class NavigationBeelineTurnRecovery {
     }
 
     @Nullable
-    private TargetSample recentApproachSample(LatLon target, long nowMs) {
-        var sample = latest;
-        return matchesTarget(sample, target) && NavigationMotionState.isFresh(sample.anchor().timeMs(), nowMs)
-                ? sample : null;
+    private TargetSample recentApproachSample(LatLon target, NavigationLocation location, double progressMeters,
+            long nowMs) {
+        var latest = approachSamples.peekLast();
+        if (latest != null && !continuesApproach(latest, target, location)) {
+            approachSamples.clear();
+        }
+        while (!approachSamples.isEmpty()
+                && !NavigationMotionState.isFresh(approachSamples.getFirst().anchor().timeMs(), nowMs)) {
+            approachSamples.removeFirst();
+        }
+        return independentApproachSample(location, progressMeters);
+    }
+
+    @Nullable
+    private TargetSample independentApproachSample(NavigationLocation location, double progressMeters) {
+        long measuredMs = location.getElapsedRealtimeOrTimeMs();
+        // Use the nearest interval that can distinguish displacement from position uncertainty.
+        // Keep a clear backward interval so older forward progress cannot override it.
+        for (var samples = approachSamples.descendingIterator(); samples.hasNext();) {
+            var sample = samples.next();
+            var anchor = sample.anchor();
+            if (measuredMs - anchor.timeMs() >= NavigationTurnRecoveryTiming.MIN_POSITIONAL_INTERVAL_MS
+                    && Math.abs(progressMeters - anchor.progressMeters())
+                            > NavigationTurnRecoveryTiming.combinedAccuracy(anchor, location)) {
+                return sample;
+            }
+        }
+        return null;
+    }
+
+    private static boolean continuesApproach(TargetSample sample, LatLon target, NavigationLocation location) {
+        return matchesTarget(sample, target) && Objects.equals(sample.anchor().provider(), location.getProvider())
+                && location.getElapsedRealtimeOrTimeMs() > sample.anchor().timeMs();
     }
 
     private static float measurePositionOnlyApproachSpeed(@Nullable TargetSample previous, NavigationLocation location,
