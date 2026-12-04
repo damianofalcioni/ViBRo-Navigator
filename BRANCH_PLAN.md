@@ -497,3 +497,14 @@ The standard debug JVM suites passed with zero failures, errors or skips. F-Droi
 ```powershell
 .\gradlew.bat --init-script .codex-temp/location-recovery-forks.gradle testFdroidDebugUnitTest testGplayDebugUnitTest --continue --offline --max-workers 4
 ```
+
+## Follow-up review of routine navigation
+
+Reviewed `53b91513` against `main` for other meaningful regressions. Checked manual and automatic pause ownership, acquisition after signal loss, route updates and turn guidance, stop and destination arrival, trip recording and export, simulation, and Android Auto guidance and screen lifecycle. No additional regression was confirmed. The fixed one-second cycling alert finding remains open.
+
+Focused debug JVM checks passed in both flavors with zero failures, errors or skips. F-Droid ran 100 tests and Google Play ran 124. Verification was automated. No Gradle test tasks are running. Local output is in `.codex-temp/location-after-fixed-cadence-review.log`.
+
+```powershell
+$reviewFilters = @('--tests','*AndroidLocationModeNavigationTest','--tests','*NavigationServiceLocationRecoveryTest','--tests','*NavigationServiceLocationPauseTest','--tests','*NavigationReadyRouteNotificationTest','--tests','*NavigationRouteAppliedGuidanceFreshnessTest','--tests','*NavigationArrivalLifecycleTest','--tests','*NavigationBeelineArrivalOrderingTest','--tests','*NavigationStationarySleepTripStatsTest','--tests','*NavigationSessionGpxExportTest','--tests','*NavigationServiceSimulationTest','--tests','*NavigationServiceUiVisibilityTest','--tests','*NavigationDeviationConfirmationTest','--tests','*LocationProviderHandoverTest','--tests','*NavigationProviderRecoveryGuidanceTest','--tests','*NavigationSpeechForegroundControllerTest','--tests','*StraightLineQualityRecoveryTest')
+.\gradlew.bat --init-script .codex-temp/location-recovery-forks.gradle testFdroidDebugUnitTest @reviewFilters testGplayDebugUnitTest @reviewFilters --tests '*ViBRoCarGuidanceGplayTest' --tests '*ViBRoCarHostNavigationTest' --tests '*ViBRoCarScreenLifecycleTest' --continue --offline --max-workers 4
+```
