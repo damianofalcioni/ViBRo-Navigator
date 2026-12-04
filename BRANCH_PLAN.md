@@ -376,3 +376,14 @@ After removing the probe, 119 focused F-Droid tests and 143 focused Google Play 
 $reviewFilters = @('--tests','*NavigationProviderRecoveryGuidanceTest','--tests','*NavigationRouteDeviationHandlerTest','--tests','*TurnEventPlannerTest','--tests','*NavigationRouteEtaHistoryTest','--tests','*NavigationReadyRouteNotificationTest','--tests','*AndroidLocationModeNavigationTest','--tests','*LocationProviderHandoverTest','--tests','*NavigationServiceLocationRecoveryTest','--tests','*NavigationServiceUiVisibilityTest','--tests','*NavigationForeground*Test','--tests','*NavigationSpeechForegroundControllerTest','--tests','*NavigationGpsStatusResourcesRobolectricTest')
 .\gradlew.bat testFdroidDebugUnitTest @reviewFilters testGplayDebugUnitTest @reviewFilters --tests '*ViBRoCarGuidanceGplayTest' --tests '*ViBRoCarHostNavigationTest' --tests '*ViBRoCarScreenLifecycleTest' --continue --offline --max-workers 4
 ```
+
+## Follow-up review of signal loss, route continuity, and display
+
+Reviewed routine physical-location loss and recovery, use of approximate fixes, stationary sleep, trip and GPX continuity, route notices, arrivals, and phone and Android Auto guidance against `main`. No additional meaningful regressions were confirmed. The two turn-alert findings above remain open. No production changes were made.
+
+The focused automated run passed 92 F-Droid tests and 123 Google Play tests with no failures or skips. No Gradle tasks are running. Local output is in `.codex-temp/location-continuity-display-additional-review.log`.
+
+```powershell
+$reviewFilters = @('--tests','*AndroidLocationModeNavigationTest','--tests','*AndroidLocationProviderAccessTest','--tests','*AndroidCurrentLocationSeederTest','--tests','*NavigationLocationControllerProviderModeTest','--tests','*NavigationServiceLocationRecoveryTest','--tests','*NavigationStationarySleepTripStatsTest','--tests','*NavigationTripMotionExpiryTest','--tests','*NavigationSessionGpxExportTest','--tests','*NavigationSessionRouteStateDisplayTest','--tests','*StraightLineQualityRecoveryTest','--tests','*NavigationBeelineArrivalOrderingTest','--tests','*NavigationArrivalLifecycleTest','--tests','*NavigationSpeculativeRouteReuseTest','--tests','*NavigationCompassRouteStartApproachRendererTest')
+.\gradlew.bat testFdroidDebugUnitTest @reviewFilters testGplayDebugUnitTest @reviewFilters --tests '*ViBRoCarGuidanceGplayTest' --tests '*ViBRoCarHostNavigationTest' --tests '*AndroidAutoGuidanceNotificationsTest' --tests '*GplayFusedLocationClientTest' --continue --offline --max-workers 4
+```
