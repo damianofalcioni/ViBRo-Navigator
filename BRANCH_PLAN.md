@@ -519,3 +519,18 @@ The final run passed PMD, debug lint, and the focused JVM suites. F-Droid ran 16
 $verificationFilters = @('--tests','*NavigationProviderRecoveryGuidanceTest','--tests','*NavigationBeelineTurnRecoveryTest','--tests','*NavigationRouteEtaHistoryTest','--tests','*NavigationEtaCadenceTest','--tests','*TurnEventPlannerTest','--tests','*NavigationReadyRouteNotificationTest','--tests','*NavigationRouteStartApproachStateTest','--tests','*NavigationRouteBeelineStateTest','--tests','*NativeBeelineRecoveryIntegrationTest','--tests','*NavigationBeelineHeadingHandoffTest','--tests','*NavigationBeelineArrivalOrderingTest','--tests','*NavigationArrivalLifecycleTest','--tests','*NavigationDepartureIntegrationTest','--tests','*AndroidLocationModeNavigationTest','--tests','*NavigationServiceLocationRecoveryTest','--tests','*NavigationStationarySleepTripStatsTest','--tests','*NavigationTripMotionExpiryTest','--tests','*NavigationSessionGpxExportTest','--tests','*LocationProviderHandoverTest')
 .\gradlew.bat --init-script .codex-temp/location-recovery-forks.gradle testFdroidDebugUnitTest @verificationFilters testGplayDebugUnitTest @verificationFilters --tests '*ViBRoCarGuidanceGplayTest' --tests '*ViBRoCarHostNavigationTest' complexityCheck lintFdroidDebug lintGplayDebug --continue --offline --max-workers 4
 ```
+
+## Merge-readiness review
+
+Reviewed `7c5b7abc` against `main` at `0c551866` for meaningful regressions in routine navigation. Checked pause ownership and resumption, location subscription and stall recovery, on-road and beeline turn alerts, stop and arrival continuity, trip accounting, and phone and Android Auto guidance. No additional regression was confirmed.
+
+The one-second cycling replay with 5 m reported accuracy passed in both flavors. After Location returned, the final alert played at the road handoff with 18.9 m and 4.2 seconds remaining. The uninterrupted control on `main` alerted at the same distance with 4.1 seconds remaining. Subsequent fixes produced no duplicate alert. Verification used automated tests only.
+
+Both full debug JVM suites passed with zero failures, errors or skips. F-Droid ran 2,368 tests and Google Play ran 2,508. The full log is in `.codex-temp/location-merge-review-full.log`. No Gradle test tasks are running. Remove this temporary plan before the merge as required by `AGENT.md`.
+
+```powershell
+.\.codex-temp\location-fixed-cadence-review\run-probe.ps1 -Accuracy 5
+.\.codex-temp\location-fixed-cadence-review\run-probe.ps1 -Variant gplayDebug -Accuracy 5
+.\.codex-temp\location-fixed-cadence-review\run-probe.ps1 -Checkout .codex-temp/location-beeline-cycling-review/main-control -Accuracy 5
+.\gradlew.bat --init-script .codex-temp/location-recovery-forks.gradle testFdroidDebugUnitTest testGplayDebugUnitTest --continue --offline --max-workers 4
+```
