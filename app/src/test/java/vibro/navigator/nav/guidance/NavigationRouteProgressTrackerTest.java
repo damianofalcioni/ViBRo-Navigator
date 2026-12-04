@@ -6,6 +6,7 @@ import static org.junit.Assert.assertTrue;
 import org.junit.Test;
 
 import vibro.navigator.nav.location.NavigationLocation;
+import vibro.navigator.nav.route.PolylineIndex;
 
 
 public class NavigationRouteProgressTrackerTest {
@@ -207,7 +208,7 @@ public class NavigationRouteProgressTrackerTest {
 
     private static void remember(NavigationRouteProgressTracker tracker, double along, long time) {
         tracker.rememberAlongTrackSample(along, time);
-        tracker.etaHistory().record(location(time), along, 2, true, time);
+        tracker.etaHistory().record(location(time), new PolylineIndex.Match(0, along, 90, 0), 2, true, time);
     }
 
     private static float speed(NavigationRouteProgressTracker tracker, long time, double along, float accuracy, boolean stopped) {

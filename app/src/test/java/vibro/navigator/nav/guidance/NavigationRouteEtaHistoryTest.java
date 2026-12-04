@@ -104,9 +104,9 @@ public class NavigationRouteEtaHistoryTest {
         record(1_000, 0, 1_000, NavigationMotionState.MOVING);
         NavigationLocation network = fix(4_000);
         network.setProvider(NavigationLocationProviders.NETWORK_PROVIDER);
-        assertUnavailable(history.record(network, 100, 2, true, 4_000));
+        assertUnavailable(history.record(network, match(100), 2, true, 4_000));
         network.setTime(7_000, 7_000);
-        assertEquals(1, history.record(network, 103, 2, true, 7_000).speedMps, 0);
+        assertEquals(1, history.record(network, match(103), 2, true, 7_000).speedMps, 0);
     }
 
     @Test
@@ -114,7 +114,7 @@ public class NavigationRouteEtaHistoryTest {
         NavigationRouteProgressTracker tracker = new NavigationRouteProgressTracker();
         tracker.rememberAlongTrackSample(0, 2_000);
         tracker.rememberAlongTrackSample(100, 5_000);
-        assertUnavailable(tracker.etaHistory().record(fix(7_000), 110, 2, true, 8_000));
+        assertUnavailable(tracker.etaHistory().record(fix(7_000), match(110), 2, true, 8_000));
         assertEquals(NavigationRouteProgressTracker.DirectionStatus.FORWARD,
                 tracker.assessDirection(110, 8_000).status);
     }
@@ -122,7 +122,7 @@ public class NavigationRouteEtaHistoryTest {
     @Test
     public void untrustedRouteProgressCannotSupplyRecoverySpeed() {
         record(1_000, 0, 1_000, NavigationMotionState.MOVING);
-        history.recordTrustedProgress(fix(4_000), 100, 2, true, 4_000, false);
+        history.recordTrustedProgress(fix(4_000), match(100), 2, true, 4_000, false);
         assertUnavailable(record(7_000, 103, 7_000, NavigationMotionState.MOVING));
     }
 
@@ -131,12 +131,12 @@ public class NavigationRouteEtaHistoryTest {
         NavigationLocation recovered = fix(20_000);
         var match = new PolylineIndex.Match(0, 100, 90, 0);
         recovered.setSpeed(7.5f);
-        assertUnavailable(history.resolveForGuidance(recovered, match, 3, false, null, 20_000, true).estimate());
+        assertUnavailable(guidanceEstimate(recovered, match, false, 20_000));
 
         recovered.setSpeedAccuracyMetersPerSecond(0.2f);
-        assertEquals(7.5, history.resolveForGuidance(recovered, match, 3, false, null, 20_000, true).estimate().speedMps, 0);
-        assertUnavailable(history.resolveForGuidance(recovered, match, 3, false, null, 31_000, true).estimate());
-        assertUnavailable(history.resolveForGuidance(recovered, match, 3, false, null, 19_000, true).estimate());
+        assertEquals(7.5, guidanceEstimate(recovered, match, false, 20_000).speedMps, 0);
+        assertUnavailable(guidanceEstimate(recovered, match, false, 31_000));
+        assertUnavailable(guidanceEstimate(recovered, match, false, 19_000));
         assertUnavailable(record(23_000, 122, 23_000, NavigationMotionState.MOVING));
     }
 
@@ -149,11 +149,25 @@ public class NavigationRouteEtaHistoryTest {
         recovered.setSpeed(7.5f);
         recovered.setSpeedAccuracyMetersPerSecond(0.2f);
         var match = new PolylineIndex.Match(0, 109, 90, 0);
-        assertEquals(3, history.resolveForGuidance(recovered, match, 3, true, null, 7_000, true).estimate().speedMps, 0);
+        assertEquals(3, guidanceEstimate(recovered, match, true, 7_000).speedMps, 0);
 
         // A subsequent provider change or loss of motion confidence can reset live samples.
         history.reset();
-        assertUnavailable(history.resolveForGuidance(recovered, match, 3, false, null, 7_000, true).estimate());
+        assertUnavailable(guidanceEstimate(recovered, match, false, 7_000));
+    }
+
+    @Test
+    public void confirmedRecentRouteSpeedSupportsCyclingProgressButRejectsAPositionJump() {
+        assertUnavailable(record(1_000, 0, 1_000, NavigationMotionState.MOVING));
+        assertEquals(2.5, record(5_000, 10, 5_000, NavigationMotionState.MOVING).speedMps, 0);
+        history.preserveRecoveryAnchor();
+        history.reset();
+        var recovered = fix(9_000);
+        recovered.setAccuracy(3);
+
+        assertEquals(4, guidanceEstimate(recovered, match(26), false, 9_000).speedMps, 0);
+        assertUnavailable(guidanceEstimate(recovered, match(40), false, 9_000));
+        assertUnavailable(history.resolve(recovered, 26, 3, true, 9_000));
     }
 
     @Test
@@ -205,7 +219,17 @@ public class NavigationRouteEtaHistoryTest {
     }
 
     private RouteMotionEstimate record(long measuredMs, double along, long receiptMs, NavigationMotionState state) {
-        return history.record(fix(measuredMs), along, 2, state.isMoving(), receiptMs);
+        return history.record(fix(measuredMs), match(along), 2, state.isMoving(), receiptMs);
+    }
+
+    private RouteMotionEstimate guidanceEstimate(NavigationLocation location, PolylineIndex.Match match,
+            boolean confirmedMoving, long nowMs) {
+        return history.resolveForGuidance(location, match, 3, confirmedMoving, null, nowMs, true,
+                NavigationRouteDeviationHandler.Decision.continueOnRoute()).estimate();
+    }
+
+    private static PolylineIndex.Match match(double along) {
+        return new PolylineIndex.Match(0, along, 90, 0);
     }
 
     private static NavigationLocation fix(long time) {

@@ -9,9 +9,11 @@ import androidx.annotation.Nullable;
 import java.util.Collections;
 
 import vibro.navigator.nav.guidance.NavigationRouteDeviationHandler;
+import vibro.navigator.nav.guidance.NavigationRouteEtaHistory.GuidanceTiming;
 import vibro.navigator.nav.guidance.NavigationRouteProgressTracker;
 import vibro.navigator.nav.guidance.NavigationTurnState;
 import vibro.navigator.nav.guidance.RouteDeviationPolicy;
+import vibro.navigator.nav.guidance.RouteMotionEstimate;
 import vibro.navigator.nav.location.NavigationLocationController;
 import vibro.navigator.nav.startup.NavigationStartupLocationSelector;
 import vibro.navigator.nav.route.NavigationRouteGeometryState;
@@ -252,22 +254,12 @@ final class NavigationRouteEvaluator {
         boolean stable = deviationDecision.isStableOnRouteSample();
         boolean recoveryEligible = recoveryTurnTiming && !likelyStationary;
         var turnTiming = etaHistory.resolveForGuidance(filtered, match, accuracyMeters,
-                confirmedMoving, actualBearingDegrees, nowMs, recoveryEligible && stable);
-        boolean canRetireHeldTurn = canRetireDuringBearingHold(filtered, match, accuracyMeters, nowMs,
-                recoveryEligible, deviationDecision);
+                confirmedMoving, actualBearingDegrees, nowMs, recoveryEligible, deviationDecision);
         if (!deviationDecision.shouldKeepCurrentRoute()) {
             progressTracker.rememberAlongTrackSample(match.alongTrackMeters, nowMs);
         }
-        etaHistory.recordTrustedProgress(filtered, match.alongTrackMeters, accuracyMeters, confirmedMoving, nowMs, stable);
-        return keepCurrentRoute(filtered, match, turnTiming.estimate().speedMps, turnTiming.estimate().accelerationMps2,
-                nowMs, fastChecksUntilMs, singleInstructionMode,
-                canRetireHeldTurn || (stable && turnTiming.canAdvance()), stable && turnTiming.canAnnounce());
-    }
-
-    private boolean canRetireDuringBearingHold(NavigationLocation location, PolylineIndex.Match match, float accuracy,
-            long nowMs, boolean recoveryEligible, NavigationRouteDeviationHandler.Decision deviationDecision) {
-        return recoveryEligible && deviationDecision.isBearingDirectionPending()
-                && progressTracker.etaHistory().confirmsRecoveryPassage(location, match, accuracy, nowMs);
+        etaHistory.recordTrustedProgress(filtered, match, accuracyMeters, confirmedMoving, nowMs, stable);
+        return keepCurrentRoute(filtered, match, turnTiming, nowMs, fastChecksUntilMs, singleInstructionMode, stable);
     }
 
     @NonNull
@@ -301,8 +293,8 @@ final class NavigationRouteEvaluator {
             );
         }
         progressTracker.rememberAlongTrackSample(match.alongTrackMeters, nowMs);
-        return keepCurrentRoute(filtered, match, likelyStationary ? 0f : speedMps, Float.NaN,
-                nowMs, fastChecksUntilMs, singleInstructionMode, false, false);
+        var timing = new GuidanceTiming(RouteMotionEstimate.speedOnly(likelyStationary ? 0f : speedMps), false, false);
+        return keepCurrentRoute(filtered, match, timing, nowMs, fastChecksUntilMs, singleInstructionMode, false);
     }
 
     private boolean rememberTrustedRouteMatchForReacquisition(
@@ -381,17 +373,16 @@ final class NavigationRouteEvaluator {
     private NavigationRouteEvaluation keepCurrentRoute(
             @NonNull NavigationLocation filtered,
             @NonNull PolylineIndex.Match match,
-            float etaSpeedMps,
-            float etaAccelerationMps2,
+            @NonNull GuidanceTiming timing,
             long nowMs,
             long fastChecksUntilMs,
             boolean singleInstructionMode,
-            boolean canAdvance,
-            boolean canAnnounce
+            boolean stableOnRouteSample
     ) {
         boolean fresh = NavigationMotionState.isFresh(filtered.getElapsedRealtimeOrTimeMs(), nowMs);
-        boolean allowPassage = fresh && canAdvance;
-        boolean allowAlerts = fresh && canAnnounce;
+        boolean allowPassage = fresh && timing.canAdvance();
+        boolean allowAlerts = fresh && timing.canAnnounce();
+        var estimate = timing.estimate();
         geometryState.rememberSegment(match);
         routeHistory.recordProgress(match);
         NavigationTurnState.Progress progress = turnState.evaluate(
@@ -399,8 +390,8 @@ final class NavigationRouteEvaluator {
                 geometryState.polylineIndex(),
                 match.alongTrackMeters,
                 match.segmentIndex,
-                etaSpeedMps,
-                etaAccelerationMps2,
+                estimate.speedMps,
+                estimate.accelerationMps2,
                 allowPassage,
                 allowAlerts,
                 nowMs,
@@ -412,12 +403,12 @@ final class NavigationRouteEvaluator {
         if (allowAlerts && !directGuidanceEvaluator.hasActiveDirectTarget()
                 && RouteStartApproach.isInsideOriginalRouteThreshold(match, accuracyMeters)) {
             turnEvents = turnState.resolveDeferredInitialTurn(geometryState.route(), geometryState.polylineIndex(),
-                    match, etaSpeedMps, accuracyMeters, turnEvents, singleInstructionMode);
+                    match, estimate.speedMps, accuracyMeters, turnEvents, singleInstructionMode);
         }
         return NavigationRouteEvaluation.keepForwardRoute(
                 turnEvents,
                 progress.suggestedUpdateIntervalMs,
-                allowAlerts,
+                allowAlerts && stableOnRouteSample,
                 progressTracker.assessDirection(match.alongTrackMeters, nowMs).status
                         == NavigationRouteProgressTracker.DirectionStatus.FORWARD
         );

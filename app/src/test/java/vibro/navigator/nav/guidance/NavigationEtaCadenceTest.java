@@ -2,6 +2,7 @@ package vibro.navigator.nav.guidance;
 
 import org.junit.Test;
 import vibro.navigator.nav.location.NavigationLocation;
+import vibro.navigator.nav.route.PolylineIndex;
 import static org.junit.Assert.*;
 
 public class NavigationEtaCadenceTest {
@@ -57,6 +58,6 @@ public class NavigationEtaCadenceTest {
         long timeMs = 1_000 + second * 1_000L;
         NavigationLocation location = new NavigationLocation("gps");
         location.setTime(timeMs, timeMs);
-        return history.record(location, alongMeters, accuracy, true, timeMs);
+        return history.record(location, new PolylineIndex.Match(0, alongMeters, 90, 0), accuracy, true, timeMs);
     }
 }

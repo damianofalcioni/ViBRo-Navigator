@@ -387,3 +387,15 @@ The focused automated run passed 92 F-Droid tests and 123 Google Play tests with
 $reviewFilters = @('--tests','*AndroidLocationModeNavigationTest','--tests','*AndroidLocationProviderAccessTest','--tests','*AndroidCurrentLocationSeederTest','--tests','*NavigationLocationControllerProviderModeTest','--tests','*NavigationServiceLocationRecoveryTest','--tests','*NavigationStationarySleepTripStatsTest','--tests','*NavigationTripMotionExpiryTest','--tests','*NavigationSessionGpxExportTest','--tests','*NavigationSessionRouteStateDisplayTest','--tests','*StraightLineQualityRecoveryTest','--tests','*NavigationBeelineArrivalOrderingTest','--tests','*NavigationArrivalLifecycleTest','--tests','*NavigationSpeculativeRouteReuseTest','--tests','*NavigationCompassRouteStartApproachRendererTest')
 .\gradlew.bat testFdroidDebugUnitTest @reviewFilters testGplayDebugUnitTest @reviewFilters --tests '*ViBRoCarGuidanceGplayTest' --tests '*ViBRoCarHostNavigationTest' --tests '*AndroidAutoGuidanceNotificationsTest' --tests '*GplayFusedLocationClientTest' --continue --offline --max-workers 4
 ```
+
+## Fixes for position-only cycling alerts and consecutive junctions
+
+The user asked to fix both open findings. `NavigationRouteEtaHistory` retains the last confirmed on-route speed and segment bearing for short Location interruptions. `NavigationTurnRecoveryTiming` uses the confirmed speed to bound position-only recovery timing and requires same-provider forward progress beyond both fixes' position uncertainty. A due next turn may be announced during a bearing hold when the bearing matches the road segment just traversed and the observed forward progress is plausible. This exception is limited to the turn planner. Arrival, rerouting, live ETA history, trip accounting, and beeline timing retain their existing evidence rules.
+
+Both reproduced trips now have permanent JVM tests. Controls cover a position jump, conflicting course, the uninterrupted trips, and separation from ordinary live ETA. PMD passed and the focused run passed 136 F-Droid and 148 Google Play tests with no failures or skips. The first compilation identified an ETA cadence test caller that needed the updated route-match argument. The focused run passed after updating it. Local focused output is in `.codex-temp/location-turn-recovery-both-fixes-focused.log`.
+
+Full automated verification passed PMD, debug lint, unsigned release assembly, and both JVM suites. F-Droid ran 2,362 tests and Google Play ran 2,502, with no failures or skips. No Gradle tasks are running. Local output is in `.codex-temp/location-turn-recovery-both-fixes-final.log`. The ignored init script limits each unit test task to two parallel forks. Verification was automated only.
+
+```powershell
+.\gradlew.bat --init-script .codex-temp/location-recovery-forks.gradle complexityCheck lintFdroidDebug lintGplayDebug assembleFdroidRelease assembleGplayRelease testFdroidDebugUnitTest testGplayDebugUnitTest --continue --offline --max-workers 4
+```

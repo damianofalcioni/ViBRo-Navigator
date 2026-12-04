@@ -16,6 +16,8 @@ public final class NavigationRouteEtaHistory {
     private final NavigationTurnRecoveryTiming recoveryTiming = new NavigationTurnRecoveryTiming();
     private String provider;
     private float latestAccuracy;
+    private float latestSpeedMps;
+    private double latestBearingDegrees;
     private boolean normalTurnTimingRestored;
 
     public void reset() {
@@ -23,16 +25,16 @@ public final class NavigationRouteEtaHistory {
         provider = null;
     }
 
-    public void recordTrustedProgress(NavigationLocation location, double alongMeters, float accuracy,
+    public void recordTrustedProgress(NavigationLocation location, PolylineIndex.Match match, float accuracy,
             boolean confirmedMoving, long nowMs, boolean trustworthyProgress) {
         if (trustworthyProgress) {
-            record(location, alongMeters, accuracy, confirmedMoving, nowMs);
+            record(location, match, accuracy, confirmedMoving, nowMs);
         } else {
             reset();
         }
     }
 
-    public RouteMotionEstimate record(NavigationLocation location, double alongMeters, float accuracy,
+    public RouteMotionEstimate record(NavigationLocation location, PolylineIndex.Match match, float accuracy,
             boolean confirmedMoving, long nowMs) {
         if (!isFreshMoving(location, confirmedMoving, nowMs)) {
             reset();
@@ -43,6 +45,7 @@ public final class NavigationRouteEtaHistory {
             provider = location.getProvider();
         }
         long measuredMs = location.getElapsedRealtimeOrTimeMs();
+        double alongMeters = match.alongTrackMeters;
         if (reversesLatestProgress(measuredMs, alongMeters)) {
             samples.clear();
         }
@@ -50,6 +53,8 @@ public final class NavigationRouteEtaHistory {
         if (samples.isEmpty() || measuredMs > samples.peekLast().timeMs) {
             samples.addLast(new RouteProgressSample(alongMeters, measuredMs));
             latestAccuracy = accuracy;
+            latestSpeedMps = estimate.speedMps;
+            latestBearingDegrees = match.segmentBearingDegrees;
         }
         return estimate;
     }
@@ -68,7 +73,7 @@ public final class NavigationRouteEtaHistory {
     public void preserveRecoveryAnchor() {
         var sample = samples.peekLast();
         recoveryTiming.preserve(sample == null ? null : new NavigationTurnRecoveryTiming.Anchor(
-                provider, sample.alongTrackMeters, sample.timeMs, latestAccuracy));
+                provider, sample.alongTrackMeters, sample.timeMs, latestAccuracy, latestSpeedMps, latestBearingDegrees));
         normalTurnTimingRestored = false;
     }
 
@@ -77,24 +82,29 @@ public final class NavigationRouteEtaHistory {
     }
 
     public GuidanceTiming resolveForGuidance(NavigationLocation location, PolylineIndex.Match match, float accuracy,
-            boolean confirmedMoving, @Nullable Double actualBearingDegrees, long nowMs, boolean recoveryEligible) {
+            boolean confirmedMoving, @Nullable Double actualBearingDegrees, long nowMs, boolean recoveryEligible,
+            NavigationRouteDeviationHandler.Decision deviation) {
         var estimate = resolve(location, match.alongTrackMeters, accuracy, confirmedMoving, nowMs);
-        if (!recoveryEligible || !canUseRecovery(match, accuracy)) {
-            return new GuidanceTiming(estimate, true, true);
+        boolean stable = deviation.isStableOnRouteSample();
+        boolean bearingHold = deviation.isBearingDirectionPending();
+        if (!recoveryEligible || (!stable && !bearingHold) || !canUseRecovery(match, accuracy)) {
+            return new GuidanceTiming(estimate, stable, stable);
         }
-        if (recoveryTiming.movingAway(location, match, actualBearingDegrees, nowMs)) {
+        return resolveRecoveryTiming(location, match, actualBearingDegrees, nowMs, estimate, bearingHold);
+    }
+
+    private GuidanceTiming resolveRecoveryTiming(NavigationLocation location, PolylineIndex.Match match,
+            @Nullable Double actualBearingDegrees, long nowMs, RouteMotionEstimate estimate, boolean bearingHold) {
+        boolean incoming = recoveryTiming.matchesIncomingBearing(location, match, actualBearingDegrees, nowMs);
+        if ((bearingHold && !incoming) || recoveryTiming.movingAway(location, match,
+                incoming ? null : actualBearingDegrees, nowMs)) {
             boolean forwardProgress = recoveryTiming.confirmsForwardProgress(location, match.alongTrackMeters, nowMs);
             return new GuidanceTiming(estimate, forwardProgress, false);
         }
-        normalTurnTimingRestored = estimate.hasUsableSpeed(RouteTimeEstimator.MIN_LIVE_SPEED_METERS_PER_SECOND);
+        normalTurnTimingRestored = !bearingHold
+                && estimate.hasUsableSpeed(RouteTimeEstimator.MIN_LIVE_SPEED_METERS_PER_SECOND);
         return new GuidanceTiming(normalTurnTimingRestored ? estimate
                 : recoveryTiming.resolve(location, match.alongTrackMeters, nowMs), true, true);
-    }
-
-    public boolean confirmsRecoveryPassage(NavigationLocation location, PolylineIndex.Match match, float accuracy,
-            long nowMs) {
-        return canUseRecovery(match, accuracy)
-                && recoveryTiming.confirmsForwardProgress(location, match.alongTrackMeters, nowMs);
     }
 
     private boolean canUseRecovery(PolylineIndex.Match match, float accuracy) {

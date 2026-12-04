@@ -73,11 +73,38 @@ public class NavigationProviderRecoveryGuidanceTest {
         assertForwardRecoveryPastAJunction(5);
     }
 
+    @Test
+    public void recoveryWithAnIncomingBearingAlertsForTheSecondOfTwoCloseTurns() {
+        var route = new GeoJsonRoute(List.of(new LatLon(0, 0), new LatLon(0, TURN_LONGITUDE),
+                new LatLon(.00038, TURN_LONGITUDE), new LatLon(.00038, .003)),
+                List.of(new VoiceHint(1, 2, 0, 0, -75), new VoiceHint(2, 5, 0, 0, 75)), 65, 380);
+        for (boolean recover : new boolean[] {false, true}) {
+            var trip = new Fixture(route);
+            trip.approachFirstTurn();
+            assertTrue(hasFinalAlert(trip.accept(26_000, .0009)));
+
+            var betweenTurns = fix(31_000, .00022, TURN_LONGITUDE);
+            betweenTurns.setAccuracy(5);
+            betweenTurns.setBearing(90);
+            betweenTurns.setBearingAccuracyDegrees(3);
+            var atSecondTurn = recover ? trip.recover(betweenTurns) : trip.accept(betweenTurns);
+            var afterBothTurns = fix(36_000, .00038, .00123);
+            afterBothTurns.setBearing(90);
+            afterBothTurns.setBearingAccuracyDegrees(3);
+            assertTrue(atSecondTurn.turnEvents.stream().anyMatch(event -> event.type == NavigationTurnEvent.Type.PASSED
+                    && event.hint.indexInTrack == 1));
+            assertTrue("recovery=" + recover, atSecondTurn.turnEvents.stream().anyMatch(
+                    event -> event.type == NavigationTurnEvent.Type.IMMINENT && event.timeSeconds <= 5
+                            && event.hint.indexInTrack == 2));
+            assertFalse(hasFinalAlert(trip.accept(afterBothTurns)));
+        }
+    }
+
     private static void assertForwardRecoveryPastAJunction(float accuracy) {
         var route = new GeoJsonRoute(List.of(new LatLon(0, 0), new LatLon(0, TURN_LONGITUDE),
                 new LatLon(.00042, TURN_LONGITUDE), new LatLon(.00042, .003)),
                 List.of(new VoiceHint(1, 2, 0, 0, -75), new VoiceHint(2, 5, 0, 0, 75)), 65, 380);
-        for (boolean bearingAgrees : new boolean[] {false, true}) {
+        for (int bearing : new int[] {0, 90, 270}) {
             var trip = new Fixture(route);
             trip.approachFirstTurn();
             assertTrue(hasFinalAlert(trip.accept(26_000, .0009)));
@@ -85,14 +112,14 @@ public class NavigationProviderRecoveryGuidanceTest {
 
             var recovered = fix(31_000, .00021, TURN_LONGITUDE);
             recovered.setAccuracy(accuracy);
-            recovered.setBearing(bearingAgrees ? 0 : 90);
+            recovered.setBearing(bearing);
             recovered.setBearingAccuracyDegrees(3);
             var update = trip.recover(recovered);
 
             var status = trip.display(31_000).routeStatus;
             assertTrue(status.guidance.nextLine.contains("Turn right"));
-            assertEquals(bearingAgrees, hasApproachingAlert(update));
-            if (!bearingAgrees) {
+            assertEquals("bearing=" + bearing, bearing != 270, hasApproachingAlert(update));
+            if (bearing == 270) {
                 assertNull(status.compassState.orientationCue);
                 var continuing = fix(33_000, .00034, TURN_LONGITUDE);
                 continuing.setBearing(0);
@@ -146,6 +173,27 @@ public class NavigationProviderRecoveryGuidanceTest {
         trip.accept(positionFix(fused, 22_000, 0, .00027, 3));
 
         assertTrue(hasFinalAlert(trip.recover(positionFix(fused, 26_000, 0, .000365, 3))));
+    }
+
+    @Test
+    public void positionOnlyRecoveryUsesRecentRouteSpeedToTimeACyclingTurn() {
+        String fused = LiveLocationCoordinator.FUSED_PROVIDER;
+        var route = new GeoJsonRoute(List.of(new LatLon(0, 0), new LatLon(0, .00058),
+                new LatLon(.00055, .00153), new LatLon(.0015, .0038)),
+                List.of(new VoiceHint(1, 2, 0, 0, -30)), List.of(0d, 70d, 107d, 160d), 160, 465);
+        for (boolean recover : new boolean[] {false, true}) {
+            var trip = new Fixture(route, positionFix(fused, 10_000, 0, 0, 3));
+            trip.accept(positionFix(fused, 14_000, 0, .000085, 3));
+            trip.accept(positionFix(fused, 18_000, 0, .00017, 3));
+            var before = trip.accept(positionFix(fused, 22_000, 0, .00026, 3));
+            assertFalse(hasFinalAlert(before));
+            var fix = positionFix(fused, 26_000, 0, .000411, 3);
+            var atTurn = recover ? trip.recover(fix) : trip.accept(fix);
+            assertTrue("recovery=" + recover, hasFinalAlert(atTurn));
+            var afterTurn = trip.accept(positionFix(fused, 31_000, .000049, .000665, 3));
+            assertTrue(afterTurn.filteredLocation.getLongitude() > .00058);
+            assertFalse(hasFinalAlert(afterTurn));
+        }
     }
 
     @Test
