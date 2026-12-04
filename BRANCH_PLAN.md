@@ -399,3 +399,17 @@ Full automated verification passed PMD, debug lint, unsigned release assembly, a
 ```powershell
 .\gradlew.bat --init-script .codex-temp/location-recovery-forks.gradle complexityCheck lintFdroidDebug lintGplayDebug assembleFdroidRelease assembleGplayRelease testFdroidDebugUnitTest testGplayDebugUnitTest --continue --offline --max-workers 4
 ```
+
+## Review of the recovery window and beeline display
+
+The user requested further review against `main` for meaningful regressions in ordinary navigation. Two temporary JVM probes reproduced issues in both flavors.
+
+- A cyclist receives precise position-only fixes from the same provider. With 11 seconds between the last accepted pre-pause fix and the first recovery fix, navigation resumes and emits no final turn alert. The next fix is beyond the turn and emits only `PASSED`. The uninterrupted control announces the turn with 3.7 seconds remaining. Recovery after nine seconds announces it with 2.7 seconds remaining. The 15-second recovery window outlasts the 10-second freshness check on the preserved progress sample. Any fix should preserve the freshness requirement on current observations and keep the preserved sample out of live ETA and trip accounting.
+- While following a beeline, the disabled and waiting views clear the orientation arc and retain the separate beeline projection. The shared compass renderer uses that projection to keep drawing a red dotted direction line and target marker from the last fix on the phone and Android Auto. A fix should preserve the route geometry and beeline target in the session while suppressing stale directional overlays in the unavailable views.
+
+The temporary probes were removed from the source tree. Their patch and XML results are in the ignored `.codex-temp/location-recovery-window-review/` directory. To reproduce, apply `probes.patch` from that directory and run both debug JVM test tasks with `--tests '*NavigationProviderRecoveryGuidanceTest.reviewProbe*'` for each task. Both probes failed at the expected recovery or rendering assertion. After removing the patch, the existing focused tests passed with zero failures or skips, with 128 F-Droid tests and 150 Google Play tests. Verification was automated only. No app code was changed. No Gradle tasks are running. Local output is in `.codex-temp/location-recovery-window-review/focused.log`.
+
+```powershell
+$reviewFilters = @('--tests','*NavigationProviderRecoveryGuidanceTest','--tests','*NavigationRouteEtaHistoryTest','--tests','*TurnEventPlannerTest','--tests','*NavigationReadyRouteNotificationTest','--tests','*NavigationRouteStartApproachStateTest','--tests','*NavigationRouteBeelineStateTest','--tests','*NativeBeelineRecoveryIntegrationTest','--tests','*NavigationCompassRouteStartApproachRendererTest','--tests','*AndroidLocationModeNavigationTest','--tests','*NavigationServiceLocationRecoveryTest','--tests','*NavigationArrivalLifecycleTest','--tests','*NavigationStationarySleepTripStatsTest','--tests','*NavigationSessionGpxExportTest')
+.\gradlew.bat --init-script .codex-temp/location-recovery-forks.gradle testFdroidDebugUnitTest @reviewFilters testGplayDebugUnitTest @reviewFilters --tests '*ViBRoCarGuidanceGplayTest' --tests '*ViBRoCarHostNavigationTest' --continue --offline --max-workers 4
+```
