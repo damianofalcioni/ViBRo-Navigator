@@ -36,8 +36,6 @@ final class MainActivityGpxImportController {
     @NonNull
     private final Activity activity;
     @NonNull
-    private final Intent incomingIntent;
-    @NonNull
     private final PoiInputController destinationController;
     @NonNull
     private final MainActivityStopController stopController;
@@ -52,14 +50,12 @@ final class MainActivityGpxImportController {
 
     private MainActivityGpxImportController(
             @NonNull Activity activity,
-            @NonNull Intent incomingIntent,
             @NonNull PoiInputController destinationController,
             @NonNull MainActivityStopController stopController,
             @NonNull MainActivityRouteModeController routeModeController,
             @NonNull PoiReverseGeocodeController reverseGeocodeController
     ) {
         this.activity = activity;
-        this.incomingIntent = incomingIntent;
         this.destinationController = destinationController;
         this.stopController = stopController;
         this.routeModeController = routeModeController;
@@ -74,7 +70,8 @@ final class MainActivityGpxImportController {
             @NonNull PoiInputController destinationController,
             @NonNull MainActivityStopController stopController,
             @NonNull MainActivityRouteModeController routeModeController,
-            @NonNull PoiReverseGeocodeController reverseGeocodeController
+            @NonNull PoiReverseGeocodeController reverseGeocodeController,
+            @NonNull Runnable onAsyncComplete
     ) {
         Uri uri = gpxUri(intent);
         if (uri == null) {
@@ -82,12 +79,11 @@ final class MainActivityGpxImportController {
         }
         new MainActivityGpxImportController(
                 activity,
-                intent,
                 destinationController,
                 stopController,
                 routeModeController,
                 reverseGeocodeController
-        ).startImport(uri);
+        ).startImport(uri, onAsyncComplete);
         return true;
     }
 
@@ -123,26 +119,36 @@ final class MainActivityGpxImportController {
                 && uri.getLastPathSegment().toLowerCase(Locale.ROOT).endsWith(".gpx");
     }
 
-    private void startImport(@NonNull Uri uri) {
+    private void startImport(@NonNull Uri uri, @NonNull Runnable onAsyncComplete) {
         AppLogger.i(TAG, "Reading incoming GPX uri=" + uri);
-        EXECUTOR.execute(() -> readRoute(uri));
+        EXECUTOR.execute(() -> {
+            GpxWaypointRoute route = readRoute(uri);
+            mainThreadScheduler.post(() -> {
+                finishImport(route);
+                onAsyncComplete.run();
+            });
+        });
     }
 
-    private void readRoute(@NonNull Uri uri) {
+    @Nullable
+    private GpxWaypointRoute readRoute(@NonNull Uri uri) {
         try (InputStream input = activity.getContentResolver().openInputStream(uri)) {
             if (input == null) {
                 throw new IOException("No input stream for GPX document");
             }
-            GpxWaypointRoute route = parser.parse(input);
-            mainThreadScheduler.post(() -> applyRoute(route));
-        } catch (IOException e) {
+            return parser.parse(input);
+        } catch (IOException | SecurityException e) {
             AppLogger.w(TAG, "Could not read incoming GPX uri=" + uri, e);
-            mainThreadScheduler.post(this::showImportFailure);
+            return null;
         }
     }
 
-    private void applyRoute(@NonNull GpxWaypointRoute route) {
-        if (!isCurrentIntent()) {
+    private void finishImport(@Nullable GpxWaypointRoute route) {
+        if (activity.isFinishing() || activity.isDestroyed()) {
+            return;
+        }
+        if (route == null) {
+            Toast.makeText(activity, R.string.msg_gpx_import_failed, Toast.LENGTH_SHORT).show();
             return;
         }
         MainActivityGpxRouteApplier.apply(
@@ -152,18 +158,5 @@ final class MainActivityGpxImportController {
                 routeModeController::showRouteMode,
                 reverseGeocodeController::setPoiAndResolveAddress
         );
-    }
-
-    private void showImportFailure() {
-        if (!isCurrentIntent()) {
-            return;
-        }
-        Toast.makeText(activity, R.string.msg_gpx_import_failed, Toast.LENGTH_SHORT).show();
-    }
-
-    private boolean isCurrentIntent() {
-        return activity.getIntent() == incomingIntent
-                && !activity.isFinishing()
-                && !activity.isDestroyed();
     }
 }

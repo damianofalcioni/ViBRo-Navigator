@@ -166,14 +166,15 @@ public class MainActivity extends AndroidLocalizedActivity {
         MainActivityProfileCoordinator.handleIncomingIntent(profileCoordinator, intent);
     }
 
-    private void applyIncomingIntent(@NonNull Intent intent) {
-        MainActivityIntentHandler.handleIncomingIntent(
+    private boolean applyIncomingIntent(@NonNull Intent intent, @NonNull Runnable onAsyncComplete) {
+        return MainActivityIntentHandler.handleIncomingIntent(
                 this,
                 intent,
                 destinationController,
                 stopController,
                 routeModeController,
-                reverseGeocodeController
+                reverseGeocodeController,
+                onAsyncComplete
         );
     }
 

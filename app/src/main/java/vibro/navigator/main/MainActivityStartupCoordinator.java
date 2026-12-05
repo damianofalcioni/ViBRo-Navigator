@@ -4,7 +4,6 @@ import android.app.AlertDialog;
 import android.content.Intent;
 import android.os.Bundle;
 
-import androidx.core.util.Consumer;
 import androidx.core.util.Supplier;
 
 import java.util.ArrayList;
@@ -24,7 +23,7 @@ final class MainActivityStartupCoordinator {
     private final MainActivityProfileCoordinator profiles;
     private final MainActivityBackgroundRestriction backgroundRestriction;
     private final MainActivityIncomingLocationState incomingLocations = new MainActivityIncomingLocationState();
-    private Consumer<Intent> applyIncomingIntent = intent -> { };
+    private MainActivityIncomingLocationState.Applier applyIncomingIntent = (intent, complete) -> false;
     private AndroidFirstRunPermissions permissions;
     private MainActivityWelcomeScreen welcome;
     private AlertDialog installDialog;
@@ -42,7 +41,7 @@ final class MainActivityStartupCoordinator {
         permissions = new AndroidFirstRunPermissions(activity, null, this::complete);
     }
 
-    void start(Bundle state, Consumer<Intent> applyIncomingIntent) {
+    void start(Bundle state, MainActivityIncomingLocationState.Applier applyIncomingIntent) {
         this.applyIncomingIntent = applyIncomingIntent;
         incomingLocations.restore(state, activity.getIntent());
         permissions = new AndroidFirstRunPermissions(activity, state, this::complete);
@@ -101,7 +100,7 @@ final class MainActivityStartupCoordinator {
 
     private void finishStartup() {
         ready = true;
-        incomingLocations.onStartupReady(activity.getIntent(), applyIncomingIntent);
+        incomingLocations.onStartupReady(applyIncomingIntent);
         permissions.setBRouterForegroundChecksEnabled(resumed);
     }
 
@@ -162,6 +161,7 @@ final class MainActivityStartupCoordinator {
     }
 
     void dispose() {
+        incomingLocations.dispose();
         if (welcome != null) {
             welcome.dispose();
         }

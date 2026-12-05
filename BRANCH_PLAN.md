@@ -52,3 +52,16 @@ Reviewed `770f03ed` against `origin/main` at `4900c919` by inspecting the branch
 - Pending. A GPX import can disappear when a returning user opens a GPX file, sees the startup warning, and returns via the ViBRo launcher icon before continuing. `MainActivity.onNewIntent` replaces the current GPX intent with `ACTION_MAIN`. `MainActivityIncomingLocationState` excludes GPX from pending inputs and checks only the current intent when startup resumes, so the route never imports or shows an error. On the base branch the importer starts as soon as the returning user's main screen opens, without waiting for the warning.
 
 Rechecked `93aee05c` against `origin/main` at `4900c919` for routine regressions in first-run permissions, BRouter setup, navigation startup, and diagnostics. The app code matched the previous review. Code inspection found no additional meaningful regression. Lint and tests were skipped.
+
+## Fixes for short-link ordering and GPX retention
+
+Both remaining review findings are fixed. MainActivity keeps location shares and GPX requests in one saved queue. It waits for short-link resolution or a GPX read to finish before applying a later input. A GPX import still replaces the form when its turn arrives, and the navigation guard rechecks delayed GPX requests. Launcher intents leave the queue intact. Recreation restores unfinished inputs after the form and does not replay a completed import.
+
+The focused tests cover a short link followed by an address, continued processing after a failed link, and a pending GPX import across a launcher intent and recreation. The GPX test also verifies that recreating after import preserves an edit to the destination.
+
+The final command passed PMD and both debug lint checks. F-Droid and Google Play each ran 90 tests with zero failures, errors or skips. `git diff --check` passed. Gradle reported its existing deprecation notice. No build is running, and `adb devices` reported no connected device.
+
+```powershell
+$reviewFilters = @('--tests','*MainActivityBackgroundRestrictionTest','--tests','*MainActivityIncomingLocation*Test','--tests','*MainActivityGpx*Test','--tests','*MainActivityIntentHandlerTest','--tests','*MainActivityFirstRunSetupTest','--tests','*MainActivityWelcomeScreenTest','--tests','*MainActivityRouteModeControllerTest','--tests','*MainActivityBRouterRecoveryTest','--tests','*MainActivityCustomProfileTaskTest','--tests','*GpxWaypointParserTest','--tests','*IntentMapShortUrlResolverTest')
+.\gradlew.bat --console=plain --offline --continue --max-workers 4 complexityCheck testFdroidDebugUnitTest @reviewFilters testGplayDebugUnitTest @reviewFilters lintFdroidDebug lintGplayDebug
+```

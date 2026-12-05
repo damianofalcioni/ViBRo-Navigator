@@ -11,7 +11,6 @@ import vibro.navigator.nav.ui.NavigationActivity;
 
 
 import android.app.Activity;
-import android.content.Context;
 import android.content.Intent;
 import android.widget.Toast;
 
@@ -48,7 +47,8 @@ final class MainActivityIntentHandler {
         return redirectGpxImportDuringActiveNavigation(
                 activity,
                 intent,
-                AndroidServiceRunningState.isRunning(activity, NavigationService.class)
+                MainActivityGpxImportController.isGpxImportIntent(intent)
+                        && AndroidServiceRunningState.isRunning(activity, NavigationService.class)
         );
     }
 
@@ -88,71 +88,52 @@ final class MainActivityIntentHandler {
         return true;
     }
 
-    static void handleIncomingIntent(
-            @NonNull Context context,
-            @Nullable Intent intent,
-            @NonNull PoiInputController destinationController
-    ) {
-        handleIncomingIntent(
-                context,
-                intent,
-                destinationController,
-                PoiReverseGeocodeController.disabled()
-        );
-    }
-
-    static void handleIncomingIntent(
+    static boolean handleIncomingIntent(
             @NonNull Activity activity,
-            @Nullable Intent intent,
+            @NonNull Intent intent,
             @NonNull PoiInputController destinationController,
             @NonNull MainActivityStopController stopController,
             @NonNull MainActivityRouteModeController routeModeController,
-            @NonNull PoiReverseGeocodeController reverseGeocodeController
+            @NonNull PoiReverseGeocodeController reverseGeocodeController,
+            @NonNull Runnable onAsyncComplete
     ) {
-        if (activity.isFinishing()) {
-            return;
+        if (activity.isFinishing() || activity.isDestroyed()) {
+            return false;
         }
-        if (intent != null && MainActivityGpxImportController.importIfSupported(
+        if (redirectGpxImportDuringActiveNavigation(activity, intent)) {
+            activity.finish();
+            return false;
+        }
+        if (MainActivityGpxImportController.importIfSupported(
                 activity,
                 intent,
                 destinationController,
                 stopController,
                 routeModeController,
-                reverseGeocodeController
+                reverseGeocodeController,
+                onAsyncComplete
         )) {
-            return;
+            return true;
         }
-        handleIncomingLocation(
+        return handleIncomingLocation(
                 activity,
                 intent,
                 () -> MainActivityStopRowOperations.incomingLocationTarget(destinationController, stopController),
-                reverseGeocodeController
+                reverseGeocodeController,
+                onAsyncComplete
         );
     }
 
-    static void handleIncomingIntent(
-            @NonNull Context context,
-            @Nullable Intent intent,
-            @NonNull PoiInputController destinationController,
-            @NonNull PoiReverseGeocodeController reverseGeocodeController
-    ) {
-        handleIncomingLocation(
-                context,
-                intent,
-                () -> destinationController,
-                reverseGeocodeController
-        );
-    }
-
-    private static void handleIncomingLocation(
-            @NonNull Context context,
-            @Nullable Intent intent,
+    private static boolean handleIncomingLocation(
+            @NonNull Activity activity,
+            @NonNull Intent intent,
             @NonNull LocationTarget targetController,
-            @NonNull PoiReverseGeocodeController reverseGeocodeController
+            @NonNull PoiReverseGeocodeController reverseGeocodeController,
+            @NonNull Runnable onAsyncComplete
     ) {
-        if (intent == null || intent.getBooleanExtra(MainActivityIncomingLocationState.APPLIED, false)) {
-            AppLogger.d(TAG, "handleIncomingIntent ignored null or applied intent");
-            return;
+        if (intent.getBooleanExtra(MainActivityIncomingLocationState.APPLIED, false)) {
+            AppLogger.d(TAG, "handleIncomingIntent ignored applied intent");
+            return false;
         }
         String query = IntentLocationParser.parseToQuery(
                 intent.getAction(),
@@ -167,18 +148,19 @@ final class MainActivityIntentHandler {
             );
             if (shortMapUrl != null) {
                 expandIncomingShortMapUrl(
-                        context,
+                        activity,
                         intent,
                         shortMapUrl,
                         targetController,
-                        reverseGeocodeController
+                        reverseGeocodeController,
+                        onAsyncComplete
                 );
-                return;
+                return true;
             }
-            showUnrecognizedIntent(context, intent);
+            showUnrecognizedIntent(activity, intent);
             AppLogger.d(TAG, "No destination extracted from intent");
             intent.putExtra(MainActivityIncomingLocationState.APPLIED, true);
-            return;
+            return false;
         }
         String trimmedQuery = query.trim();
         applyIncomingLocation(
@@ -187,25 +169,24 @@ final class MainActivityIntentHandler {
                 trimmedQuery
         );
         intent.putExtra(MainActivityIncomingLocationState.APPLIED, true);
+        return false;
     }
 
     private static void expandIncomingShortMapUrl(
-            @NonNull Context context,
+            @NonNull Activity activity,
             @NonNull Intent intent,
             @NonNull String shortMapUrl,
             @NonNull LocationTarget targetController,
-            @NonNull PoiReverseGeocodeController reverseGeocodeController
+            @NonNull PoiReverseGeocodeController reverseGeocodeController,
+            @NonNull Runnable onAsyncComplete
     ) {
         AppLogger.i(TAG, "Expanding incoming Google Maps short link=" + shortMapUrl);
         SHORT_LINK_EXECUTOR.execute(() -> {
             String query = parseExpandedShortMapUrl(shortMapUrl);
-            AndroidTaskScheduler.main().post(() -> applyResolvedShortMapUrl(
-                    context,
-                    intent,
-                    query,
-                    targetController,
-                    reverseGeocodeController
-            ));
+            AndroidTaskScheduler.main().post(() -> {
+                applyResolvedShortMapUrl(activity, intent, query, targetController, reverseGeocodeController);
+                onAsyncComplete.run();
+            });
         });
     }
 
@@ -218,24 +199,24 @@ final class MainActivityIntentHandler {
             }
             AppLogger.i(TAG, "Expanded incoming Google Maps short link to=" + expandedUrl);
             return IntentLocationParser.parseToQuery(Intent.ACTION_VIEW, expandedUrl, null);
-        } catch (IOException e) {
+        } catch (IOException | ClassCastException e) {
             AppLogger.e(TAG, "Failed to expand incoming Google Maps short link=" + shortMapUrl, e);
             return null;
         }
     }
 
     static void applyResolvedShortMapUrl(
-            @NonNull Context context,
+            @NonNull Activity activity,
             @NonNull Intent intent,
             @Nullable String query,
             @NonNull LocationTarget targetController,
             @NonNull PoiReverseGeocodeController reverseGeocodeController
     ) {
-        if (context instanceof Activity && ((Activity) context).isDestroyed()) {
+        if (activity.isFinishing() || activity.isDestroyed()) {
             return;
         }
         if (query == null || query.trim().isEmpty()) {
-            showUnrecognizedIntent(context, intent);
+            showUnrecognizedIntent(activity, intent);
             AppLogger.d(TAG, "No destination extracted from expanded Google Maps short link");
             intent.putExtra(MainActivityIncomingLocationState.APPLIED, true);
             return;
@@ -248,9 +229,9 @@ final class MainActivityIntentHandler {
         intent.putExtra(MainActivityIncomingLocationState.APPLIED, true);
     }
 
-    private static void showUnrecognizedIntent(@NonNull Context context, @NonNull Intent intent) {
+    private static void showUnrecognizedIntent(@NonNull Activity activity, @NonNull Intent intent) {
         if (Intent.ACTION_VIEW.equals(intent.getAction()) || Intent.ACTION_SEND.equals(intent.getAction())) {
-            Toast.makeText(context, R.string.msg_intent_unrecognized, Toast.LENGTH_SHORT).show();
+            Toast.makeText(activity, R.string.msg_intent_unrecognized, Toast.LENGTH_SHORT).show();
         }
     }
 

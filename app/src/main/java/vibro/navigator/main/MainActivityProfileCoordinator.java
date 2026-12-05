@@ -6,7 +6,6 @@ import android.widget.Toast;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
-import androidx.core.util.Consumer;
 
 import java.util.ArrayList;
 
@@ -115,7 +114,7 @@ final class MainActivityProfileCoordinator {
     }
 
     static void startup(@Nullable MainActivityProfileCoordinator coordinator, @Nullable Bundle state,
-                        @NonNull Consumer<Intent> applyIncomingIntent) {
+                        @NonNull MainActivityIncomingLocationState.Applier applyIncomingIntent) {
         if (coordinator != null) {
             coordinator.profilePicker.restore(state, coordinator.startup::isBRouterPickerPending);
             coordinator.startup.start(state, applyIncomingIntent);
