@@ -50,3 +50,5 @@ Reviewed `9d196f55` against `origin/main` at `4900c919` by inspecting startup, d
 Reviewed `770f03ed` against `origin/main` at `4900c919` by inspecting the branch and Android's single-task intent delivery. Lint and tests were skipped. No on-device reproduction was performed.
 
 - Pending. A GPX import can disappear when a returning user opens a GPX file, sees the startup warning, and returns via the ViBRo launcher icon before continuing. `MainActivity.onNewIntent` replaces the current GPX intent with `ACTION_MAIN`. `MainActivityIncomingLocationState` excludes GPX from pending inputs and checks only the current intent when startup resumes, so the route never imports or shows an error. On the base branch the importer starts as soon as the returning user's main screen opens, without waiting for the warning.
+
+Rechecked `93aee05c` against `origin/main` at `4900c919` for routine regressions in first-run permissions, BRouter setup, navigation startup, and diagnostics. The app code matched the previous review. Code inspection found no additional meaningful regression. Lint and tests were skipped.
