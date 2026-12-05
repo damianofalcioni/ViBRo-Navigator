@@ -73,3 +73,7 @@ Reviewed `e82bcd55` against `origin/main` at `4900c919` by tracing first-run set
 - Open finding. An earlier input can hold up a later plain address, coordinates, or local GPX on the already-open route screen. The new queue waits for short-link redirect resolution or a GPX read before handling the next input. Short-link requests have separate eight-second connect and read timeouts per request. A GPX provider read has no application deadline. The route screen provides no pending status or way to skip the stalled input. The base branch applied a plain share immediately and read local GPX independently of a short link.
 
 No other routine-use regression was identified. Findings are based on code inspection. Lint and tests were already green and were skipped. `git diff --check main...HEAD` passed. No device check was performed.
+
+## Independent routine-use recheck
+
+Rechecked `22686363` against `origin/main` at `4900c919` for findings beyond the recorded input-queue delay. The application diff is unchanged from `e82bcd55`. Traced first-run completion, returning from Android Settings, BRouter setup, navigation notification handoff, and About diagnostics. Code inspection found no additional meaningful regression. `git diff --check main...HEAD` passed. Lint, tests and device verification were skipped.
