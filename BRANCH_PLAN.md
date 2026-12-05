@@ -44,3 +44,9 @@ $reviewFilters = @('--tests','*MainActivityBackgroundRestrictionTest','--tests',
 Reviewed `9d196f55` against `origin/main` at `4900c919` by inspecting startup, deferred shares, activity recreation, GPX import, and diagnostics. Lint and tests were already green and were skipped for this review. No on-device reproduction was performed.
 
 - Pending: Deferred shares can fill the destination and stop in reverse order. Share a Google Maps short link for the destination and then a plain address for a stop while the startup warning is open. On Continue, the queue starts resolving the short link asynchronously, then immediately puts the address in the empty destination. The resolved link then fills the stop. `MainActivityIncomingLocationState.onStartupReady` starts handlers in order, but `MainActivityIntentHandler.handleIncomingLocation` lets the later share change the form before the earlier link resolves.
+
+## Further routine-use review
+
+Reviewed `770f03ed` against `origin/main` at `4900c919` by inspecting the branch and Android's single-task intent delivery. Lint and tests were skipped. No on-device reproduction was performed.
+
+- Pending. A GPX import can disappear when a returning user opens a GPX file, sees the startup warning, and returns via the ViBRo launcher icon before continuing. `MainActivity.onNewIntent` replaces the current GPX intent with `ACTION_MAIN`. `MainActivityIncomingLocationState` excludes GPX from pending inputs and checks only the current intent when startup resumes, so the route never imports or shows an error. On the base branch the importer starts as soon as the returning user's main screen opens, without waiting for the warning.
