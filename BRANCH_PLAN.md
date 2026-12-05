@@ -38,3 +38,9 @@ Added focused coverage for multiple deferred shares, including recreation before
 $reviewFilters = @('--tests','*MainActivityBackgroundRestrictionTest','--tests','*AboutBackgroundRestrictionRobolectricTest','--tests','*AboutPermissionStatusRowsRobolectricTest','--tests','*AndroidFirstRunPermissionsTest','--tests','*MainActivityFirstRunSetupTest','--tests','*MainActivityWelcomeScreenTest','--tests','*MainActivityIncomingLocation*Test','--tests','*MainActivityRouteModeControllerTest','--tests','*MainActivityGpx*Test','--tests','*MainActivityBRouterRecoveryTest','--tests','*MainActivityCustomProfileTaskTest')
 .\gradlew.bat --console=plain --offline --continue --max-workers 4 complexityCheck testFdroidDebugUnitTest @reviewFilters testGplayDebugUnitTest @reviewFilters lintFdroidDebug lintGplayDebug
 ```
+
+## Review after the follow-up fixes
+
+Reviewed `9d196f55` against `origin/main` at `4900c919` by inspecting startup, deferred shares, activity recreation, GPX import, and diagnostics. Lint and tests were already green and were skipped for this review. No on-device reproduction was performed.
+
+- Pending: Deferred shares can fill the destination and stop in reverse order. Share a Google Maps short link for the destination and then a plain address for a stop while the startup warning is open. On Continue, the queue starts resolving the short link asynchronously, then immediately puts the address in the empty destination. The resolved link then fills the stop. `MainActivityIncomingLocationState.onStartupReady` starts handlers in order, but `MainActivityIntentHandler.handleIncomingLocation` lets the later share change the form before the earlier link resolves.
