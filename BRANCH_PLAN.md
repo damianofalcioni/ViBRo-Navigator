@@ -65,3 +65,11 @@ The final command passed PMD and both debug lint checks. F-Droid and Google Play
 $reviewFilters = @('--tests','*MainActivityBackgroundRestrictionTest','--tests','*MainActivityIncomingLocation*Test','--tests','*MainActivityGpx*Test','--tests','*MainActivityIntentHandlerTest','--tests','*MainActivityFirstRunSetupTest','--tests','*MainActivityWelcomeScreenTest','--tests','*MainActivityRouteModeControllerTest','--tests','*MainActivityBRouterRecoveryTest','--tests','*MainActivityCustomProfileTaskTest','--tests','*GpxWaypointParserTest','--tests','*IntentMapShortUrlResolverTest')
 .\gradlew.bat --console=plain --offline --continue --max-workers 4 complexityCheck testFdroidDebugUnitTest @reviewFilters testGplayDebugUnitTest @reviewFilters lintFdroidDebug lintGplayDebug
 ```
+
+## Review after the incoming route queue fixes
+
+Reviewed `e82bcd55` against `origin/main` at `4900c919` by tracing first-run setup, the restriction warning and Settings return, and incoming route inputs before and after startup.
+
+- Open finding. An earlier input can hold up a later plain address, coordinates, or local GPX on the already-open route screen. The new queue waits for short-link redirect resolution or a GPX read before handling the next input. Short-link requests have separate eight-second connect and read timeouts per request. A GPX provider read has no application deadline. The route screen provides no pending status or way to skip the stalled input. The base branch applied a plain share immediately and read local GPX independently of a short link.
+
+No other routine-use regression was identified. Findings are based on code inspection. Lint and tests were already green and were skipped. `git diff --check main...HEAD` passed. No device check was performed.
