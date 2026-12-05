@@ -4,6 +4,9 @@ import android.view.View;
 import android.widget.TextView;
 
 import androidx.annotation.StringRes;
+import androidx.core.graphics.Insets;
+import androidx.core.view.ViewCompat;
+import androidx.core.view.WindowInsetsCompat;
 
 import vibro.navigator.R;
 
@@ -15,6 +18,19 @@ final class MainActivityIncomingLocationProgress {
         panel = activity.findViewById(R.id.incomingRouteProgress);
         message = activity.findViewById(R.id.incomingRouteMessage);
         activity.findViewById(R.id.skipIncomingRouteButton).setOnClickListener(view -> onSkip.run());
+
+        View root = activity.findViewById(R.id.mainRoot);
+        int left = panel.getPaddingLeft();
+        int top = panel.getPaddingTop();
+        int right = panel.getPaddingRight();
+        int bottom = panel.getPaddingBottom();
+        ViewCompat.setOnApplyWindowInsetsListener(root, (view, windowInsets) -> {
+            Insets safeArea = windowInsets.getInsets(
+                    WindowInsetsCompat.Type.systemBars() | WindowInsetsCompat.Type.displayCutout());
+            panel.setPadding(left + safeArea.left, top + safeArea.top, right + safeArea.right, bottom);
+            return windowInsets;
+        });
+        root.requestApplyInsets();
     }
 
     void render(@StringRes int label) {

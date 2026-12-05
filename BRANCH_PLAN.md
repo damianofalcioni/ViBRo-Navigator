@@ -99,3 +99,14 @@ Code inspection found no other meaningful regression. `git diff --check origin/m
 ## Further routine-use recheck
 
 Rechecked `0b4f3d86` against `origin/main` at `4900c919`. The app diff is unchanged from `255c420b`. Traced ordinary GPX opens and shares, notification handoff, first-run BRouter setup, and returning from Settings. An XML comparison confirmed the existing route controls and all existing strings match the base across 18 catalogs. The Skip row inset finding remains open. No additional meaningful regression was identified. `git diff --check origin/main...HEAD` passed. Lint, tests and device verification were skipped.
+
+## Fix for the loading row insets
+
+The user asked to fix all open findings. The route screen now applies top and side window insets for system bars and display cutouts to the pinned loading row. The row still collapses when a read completes or is skipped. `SPECIFICATION.md` records that the loading controls must clear the system bars and cutouts. Added a Robolectric regression check on Android 11 and 15 for receiving insets before showing the row and for repeated inset dispatch while a GPX read is active.
+
+The command below passed PMD and both debug lint checks. F-Droid and Google Play each ran 28 focused tests with zero failures, errors or skips. `git diff --check` passed. No device was connected, and no validation command is running. The local build log is `.codex-temp/loading-row-insets.log`.
+
+```powershell
+$insetReviewFilters = @('--tests','*MainActivityBackgroundRestrictionTest','--tests','*MainActivityIncomingLocation*Test','--tests','*MainActivityGpx*Test')
+.\gradlew.bat --console=plain --offline --continue --max-workers 4 complexityCheck testFdroidDebugUnitTest @insetReviewFilters testGplayDebugUnitTest @insetReviewFilters lintFdroidDebug lintGplayDebug
+```
