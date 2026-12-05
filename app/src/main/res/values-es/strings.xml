@@ -562,7 +562,7 @@
     <string name="about_background_restriction_oppo">En Ajustes, busca Gestión de batería de aplicaciones en Batería. Selecciona %1$s y permite la actividad en segundo plano si está disponible.</string>
     <string name="about_background_restriction_vivo">En Ajustes, busca Gestión del consumo en segundo plano en Batería. Selecciona %1$s y permite que se ejecute en segundo plano.</string>
     <string name="about_background_restriction_motorola">En Ajustes, busca Gestionar aplicaciones en segundo plano en Batería. Mueve %1$s a Permitir siempre si la opción está disponible.</string>
-    <string name="about_background_restriction_google">En Ajustes, ve a Aplicaciones &gt; Uso de batería de aplicaciones y selecciona %1$s. Activa Permitir uso en segundo plano.</string>
+    <string name="about_background_restriction_app_battery">Abre los ajustes de batería de %1$s. Si la aplicación está en Restringida, selecciona Optimizada o Sin restricciones. Si aparece Permitir uso en segundo plano, actívalo. En versiones anteriores de Android, abre Restricción en segundo plano y quítala.</string>
     <string name="about_background_restriction_generic">Abre los ajustes de %1$s y busca Batería o Uso de batería de la aplicación. Permite la actividad en segundo plano si tu teléfono ofrece esa opción.</string>
     <string name="format_about_permission_status_content_description">%1$s: %2$s. Toca para resolver.</string>
     <string name="label_sensor_fused_provider">Proveedor fusionado Google</string>

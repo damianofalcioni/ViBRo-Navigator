@@ -561,7 +561,7 @@
     <string name="about_background_restriction_oppo">A Configuració, cerca Gestió de la bateria d’aplicacions a Bateria. Selecciona %1$s i permet l’activitat en segon pla si l’opció està disponible.</string>
     <string name="about_background_restriction_vivo">A Configuració, cerca Gestió del consum en segon pla a Bateria. Selecciona %1$s i permet que s’executi en segon pla.</string>
     <string name="about_background_restriction_motorola">A Configuració, cerca Gestiona les aplicacions en segon pla a Bateria. Mou %1$s a Permet sempre si l’opció està disponible.</string>
-    <string name="about_background_restriction_google">A Configuració, ves a Aplicacions &gt; Ús de la bateria de les aplicacions i selecciona %1$s. Permet l’ús en segon pla.</string>
+    <string name="about_background_restriction_app_battery">Obre Bateria per a %1$s. Si l’aplicació està restringida, tria Optimitzada o Sense restriccions. Si hi ha l’opció Permet l’ús en segon pla, activa-la. En versions anteriors d’Android, obre Restricció en segon pla i elimina-la.</string>
     <string name="about_background_restriction_generic">Obre la configuració de %1$s i cerca Bateria o Ús de la bateria de l’aplicació. Permet l’activitat en segon pla si el telèfon ofereix aquesta opció.</string>
     <string name="format_about_permission_status_content_description">%1$s: %2$s. Toca per resoldre.</string>
     <string name="label_sensor_fused_provider">Proveïdor fusionat Google</string>

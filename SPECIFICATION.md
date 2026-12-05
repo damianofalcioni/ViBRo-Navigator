@@ -48,6 +48,7 @@ The main UI must include a navigation-mode selector at the top, with the BRouter
 - Persist completion only after Continue. Closing before completion must show the welcome on the next open, and activity recreation must retain the welcome and its scroll position. After completion, resume normal setup and preserve any incoming destination or GPX intent. Subsequent opens skip the welcome.
 - Keep welcome completion in installation-local storage excluded from Android and in-app backups. A restored settings backup or an updated package timestamp must not skip an uncompleted welcome. Ordinary updates retain completion; reinstalls or clearing app data show the welcome again. Existing installations with only the legacy preference show the welcome once when migrating to this storage.
 - Notification taps must still resume an existing navigation session immediately while the welcome is open.
+- Offer background restriction guidance after the first-run permission steps. On later launches, advise users when Android reports a restriction, including when a restriction becomes active while the main screen is away. Allow users to continue through the advisory.
 
 #### 1.1 Routing profiles
 
@@ -955,10 +956,12 @@ The navigation UI must show the following in large text:
   - device location services
   - app notifications
   - battery optimization exemption
+  - Android-reported background restriction on Android 9 and later, with an unavailable status and device-specific guidance on older versions
 - When BRouter is installed, the Required access block must show one BRouter storage row. On Android 6–9 it reports the shared read permission. On Android 10 and later it reports a usable parent grant or a usable pair of direct grants. Tapping the row requests access and refreshes the status after the result. Use this row to add or replace a separate tile folder when the standard parent is already granted.
 - On Android 6–9, Required access must show the single ViBRo download folder permission row described above. Green OK means the shared permission is granted; red KO means it is missing or revoked. Folder/write failures must not change that permission status or block navigation.
-- Each Required access row must show a green OK or KO mark and a short status label. Keep the OK and KO marks unchanged in every app language. Missing hard startup requirements must show red KO. Missing battery optimization exemption must show orange KO and must not block navigation startup.
+- Required access rows must show a status mark and short label. Keep OK and KO unchanged in every app language. Show a green OK when access is available, a red KO for a missing hard requirement, and an orange KO for a missing battery optimization exemption. The exemption is advisory. Show a neutral unavailable status when Android cannot report background restriction.
 - Tapping a Required access row must open the most specific relevant Android settings page available, falling back to app details when needed in the same OEM-compatible style as navigation startup settings redirects. The battery optimization row must request the app-specific exemption when it is KO, and must open the generic battery optimization settings page when it is already OK.
+- Open app details for Pixel background restriction guidance and when Android reports a restriction on Samsung. Give instructions for the per-app Battery options across supported Android versions. Keep Samsung's Device Care guidance available for the automatic sleeping policy.
 - The diagnostics block must refresh automatically every 1 second while the about page is visible
 - Each listed item must show both its current status and its latest available value details
 - Location-provider details should include the latest available fix data such as coordinates, accuracy, speed, bearing, bearing accuracy, satellite count, and sample age when available
@@ -985,6 +988,7 @@ The navigation UI must show the following in large text:
 ### 6. Shared/opened coordinates and addresses
 
 - The app must support opening or sharing map coordinates or addresses into the app
+- A location shared to an already open main screen must switch to the destination form, including when a startup advisory defers filling the form.
 - Shared/opened coordinates or addresses must fill the destination only when its text is empty (ignoring whitespace). When the destination already contains text or a selected POI, preserve it and fill the first empty intermediate stop in displayed order; if every existing stop is filled, append and fill a new intermediate stop. Other filled stops must remain unchanged.
 - The same placement rule must apply after a shared short map link finishes resolving, using the current form values at that time.
 - Activity recreation must preserve the filled route without inserting an already applied incoming location again. A pending incoming location must be applied only after the destination and stops are restored.

@@ -561,7 +561,7 @@
     <string name="about_background_restriction_oppo">Zoek in Instellingen onder Batterij naar batterijbeheer voor apps. Selecteer %1$s en sta achtergrondactiviteit toe als die optie beschikbaar is.</string>
     <string name="about_background_restriction_vivo">Zoek in Instellingen onder Batterij naar beheer van stroomverbruik op de achtergrond. Selecteer %1$s en sta uitvoering op de achtergrond toe.</string>
     <string name="about_background_restriction_motorola">Zoek in Instellingen onder Batterij naar beheer van achtergrondapps. Verplaats %1$s naar Altijd toestaan als die optie beschikbaar is.</string>
-    <string name="about_background_restriction_google">Ga in Instellingen naar Apps &gt; Batterijgebruik van apps en selecteer %1$s. Sta gebruik op de achtergrond toe.</string>
+    <string name="about_background_restriction_app_battery">Open de batterijinstellingen voor %1$s. Als de app is ingesteld op Beperkt, kies je Geoptimaliseerd of Onbeperkt. Als Gebruik op de achtergrond toestaan wordt weergegeven, zet je die optie aan. Open op oudere Android-versies Achtergrondbeperking en verwijder de beperking.</string>
     <string name="about_background_restriction_generic">Open de app-instellingen voor %1$s en zoek naar Batterij of Batterijgebruik van de app. Sta achtergrondactiviteit toe als je telefoon die optie biedt.</string>
     <string name="format_about_permission_status_content_description">%1$s: %2$s. Tik om op te lossen.</string>
     <string name="label_sensor_fused_provider">Google fused-provider</string>

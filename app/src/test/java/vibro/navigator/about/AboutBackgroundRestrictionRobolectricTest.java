@@ -101,6 +101,40 @@ public class AboutBackgroundRestrictionRobolectricTest {
     }
 
     @Test
+    @Config(sdk = Build.VERSION_CODES.TIRAMISU)
+    public void restrictedSamsungOffersPerAppBatterySettingsEvenWithDeviceCareShortcut() {
+        ShadowBuild.setBrand("samsung");
+        Application app = ApplicationProvider.getApplicationContext();
+        shadowOf(app.getSystemService(ActivityManager.class)).setBackgroundRestricted(true);
+        try (var controller = AboutActivityTestSupport.setupControllerWithSettings()) {
+            AboutActivity activity = controller.get();
+            registerResolvableIntent(activity, new Intent("com.samsung.android.sm.ACTION_OPEN_CHECKABLE_LISTACTIVITY")
+                    .setPackage("com.samsung.android.lool"));
+            registerResolvableIntent(activity, AndroidNavigationPreflight.newAppDetailsSettingsIntent(activity));
+            idleInitialDiagnosticRender();
+
+            AlertDialog dialog = assertBackgroundRestrictionGuidance(activity, R.string.about_background_restriction_app_battery);
+            assertTrue(shadowOf(dialog).getMessage().toString().contains(activity.getString(
+                    R.string.about_background_restriction_samsung, activity.getString(R.string.app_name))));
+            assertOpensAppDetails(activity, dialog);
+        }
+    }
+
+    @Test
+    @Config(sdk = Build.VERSION_CODES.TIRAMISU)
+    public void pixelOffersAppBatteryGuidanceAndOpensAppDetails() {
+        ShadowBuild.setBrand("google");
+        try (var controller = AboutActivityTestSupport.setupControllerWithSettings()) {
+            AboutActivity activity = controller.get();
+            registerResolvableIntent(activity, AndroidNavigationPreflight.newAppDetailsSettingsIntent(activity));
+            idleInitialDiagnosticRender();
+
+            AlertDialog dialog = assertBackgroundRestrictionGuidance(activity, R.string.about_background_restriction_app_battery);
+            assertOpensAppDetails(activity, dialog);
+        }
+    }
+
+    @Test
     public void backgroundRestrictionOffersAppSettingsForAnUnknownBrand() {
         ShadowBuild.setBrand("unknown");
         ShadowBuild.setManufacturer("unknown");
@@ -109,6 +143,10 @@ public class AboutBackgroundRestrictionRobolectricTest {
         idleInitialDiagnosticRender();
 
         AlertDialog dialog = assertBackgroundRestrictionGuidance(activity, R.string.about_background_restriction_generic);
+        assertOpensAppDetails(activity, dialog);
+    }
+
+    private static void assertOpensAppDetails(AboutActivity activity, AlertDialog dialog) {
         dialog.getButton(AlertDialog.BUTTON_POSITIVE).performClick();
         shadowOf(Looper.getMainLooper()).idle();
 

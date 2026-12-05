@@ -561,7 +561,7 @@
     <string name="about_background_restriction_oppo">A Beállítások Akkumulátor menüjében keresd meg az alkalmazások akkumulátorhasználatának kezelését. Válaszd ki a(z) %1$s alkalmazást, és engedélyezd a háttértevékenységet, ha van ilyen lehetőség.</string>
     <string name="about_background_restriction_vivo">A Beállítások Akkumulátor menüjében keresd meg a háttérbeli energiafogyasztás kezelését. Válaszd ki a(z) %1$s alkalmazást, és engedélyezd a háttérben futást.</string>
     <string name="about_background_restriction_motorola">A Beállítások Akkumulátor menüjében keresd meg a háttérben futó alkalmazások kezelését. Helyezd át a(z) %1$s alkalmazást a Mindig engedélyezett listára, ha van ilyen lehetőség.</string>
-    <string name="about_background_restriction_google">A Beállításokban nyisd meg az Alkalmazások &gt; Alkalmazások akkumulátorhasználata menüt. Válaszd ki a(z) %1$s alkalmazást, és engedélyezd a háttérbeli használatot.</string>
+    <string name="about_background_restriction_app_battery">Nyisd meg a(z) %1$s akkumulátorbeállításait. Ha az alkalmazás Korlátozott állapotú, válaszd az Optimalizált vagy a Korlátlan lehetőséget. Ha elérhető a Háttérbeli használat engedélyezése kapcsoló, kapcsold be. Régebbi Android-verziókon nyisd meg a Háttérbeli korlátozás beállítást, és szüntesd meg a korlátozást.</string>
     <string name="about_background_restriction_generic">Nyisd meg a(z) %1$s alkalmazás beállításait, és keresd meg az akkumulátorhasználatot. Engedélyezd a háttértevékenységet, ha a telefon kínál ilyen lehetőséget.</string>
     <string name="format_about_permission_status_content_description">%1$s: %2$s. Koppints a megoldáshoz.</string>
     <string name="label_sensor_fused_provider">Google fúziós szolgáltató</string>

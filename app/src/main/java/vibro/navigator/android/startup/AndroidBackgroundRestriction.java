@@ -53,7 +53,7 @@ public final class AndroidBackgroundRestriction {
         GUIDANCE_BY_BRAND.put("vivo", R.string.about_background_restriction_vivo);
         GUIDANCE_BY_BRAND.put("iqoo", R.string.about_background_restriction_vivo);
         GUIDANCE_BY_BRAND.put("motorola", R.string.about_background_restriction_motorola);
-        GUIDANCE_BY_BRAND.put("google", R.string.about_background_restriction_google);
+        GUIDANCE_BY_BRAND.put("google", R.string.about_background_restriction_app_battery);
     }
 
     private AndroidBackgroundRestriction() {
@@ -73,14 +73,15 @@ public final class AndroidBackgroundRestriction {
 
     public static void openSettings(@NonNull Activity activity) {
         int guidance = guidanceForDevice();
-        Intent shortcut = settingsShortcut(guidance);
+        Status status = inspect(activity);
+        Intent shortcut = settingsShortcut(guidance, status);
         if (shortcut != null && AndroidNavigationSettingsLauncher.launchDirect(activity, shortcut)) {
             return;
         }
-        guidanceDialog(activity, guidance)
+        guidanceDialog(activity, guidance, status)
                 .setNegativeButton(R.string.action_cancel, null)
                 .setPositiveButton(R.string.action_open_settings, (dialog, which) -> {
-                    if (!AndroidNavigationSettingsLauncher.launch(activity, manualSettings(activity, guidance))) {
+                    if (!AndroidNavigationSettingsLauncher.launch(activity, manualSettings(activity, guidance, status))) {
                         Toast.makeText(activity, R.string.msg_open_settings_failed, Toast.LENGTH_SHORT).show();
                     }
                 })
@@ -94,19 +95,26 @@ public final class AndroidBackgroundRestriction {
             @NonNull Runnable onContinue
     ) {
         int guidance = guidanceForDevice();
-        return guidanceDialog(activity, guidance)
+        Status status = inspect(activity);
+        return guidanceDialog(activity, guidance, status)
                 .setPositiveButton(R.string.action_open_settings,
-                        (dialog, which) -> openSettings.accept(startupSettings(activity, guidance)))
+                        (dialog, which) -> openSettings.accept(startupSettings(activity, guidance, status)))
                 .setNegativeButton(R.string.action_continue, (dialog, which) -> onContinue.run())
                 .setOnCancelListener(dialog -> onContinue.run())
                 .show();
     }
 
     @NonNull
-    private static AlertDialog.Builder guidanceDialog(@NonNull Activity activity, @StringRes int guidance) {
+    private static AlertDialog.Builder guidanceDialog(
+            @NonNull Activity activity, @StringRes int guidance, @NonNull Status status
+    ) {
         String title = activity.getString(R.string.label_permission_background_restriction)
-                + " · " + activity.getString(inspect(activity).label);
-        String steps = activity.getString(guidance, activity.getString(R.string.app_name));
+                + " · " + activity.getString(status.label);
+        String appName = activity.getString(R.string.app_name);
+        String steps = activity.getString(guidance, appName);
+        if (isSamsungRestricted(guidance, status)) {
+            steps = activity.getString(R.string.about_background_restriction_app_battery, appName) + "\n\n" + steps;
+        }
         String note = activity.getString(R.string.about_background_restriction_status_note);
         return new AlertDialog.Builder(activity)
                 .setTitle(title)
@@ -114,29 +122,36 @@ public final class AndroidBackgroundRestriction {
     }
 
     @NonNull
-    private static Intent startupSettings(@NonNull Activity activity, @StringRes int guidance) {
-        Intent shortcut = settingsShortcut(guidance);
+    private static Intent startupSettings(@NonNull Activity activity, @StringRes int guidance, @NonNull Status status) {
+        Intent shortcut = settingsShortcut(guidance, status);
         if (shortcut != null && shortcut.resolveActivity(activity.getPackageManager()) != null) {
             return shortcut;
         }
-        return manualSettings(activity, guidance);
+        return manualSettings(activity, guidance, status);
     }
 
     @NonNull
-    private static Intent manualSettings(@NonNull Activity activity, @StringRes int guidance) {
-        return guidance == R.string.about_background_restriction_generic
-                ? AndroidNavigationPreflight.newAppDetailsSettingsIntent(activity)
-                : new Intent(Settings.ACTION_SETTINGS);
+    private static Intent manualSettings(@NonNull Activity activity, @StringRes int guidance, @NonNull Status status) {
+        if (guidance == R.string.about_background_restriction_generic
+                || guidance == R.string.about_background_restriction_app_battery
+                || isSamsungRestricted(guidance, status)) {
+            return AndroidNavigationPreflight.newAppDetailsSettingsIntent(activity);
+        }
+        return new Intent(Settings.ACTION_SETTINGS);
     }
 
     @Nullable
-    private static Intent settingsShortcut(@StringRes int guidance) {
-        if (guidance != R.string.about_background_restriction_samsung) {
+    private static Intent settingsShortcut(@StringRes int guidance, @NonNull Status status) {
+        if (guidance != R.string.about_background_restriction_samsung || status == Status.RESTRICTED) {
             return null;
         }
         return new Intent(SAMSUNG_SETTINGS_ACTION)
                 .setPackage(SAMSUNG_DEVICE_CARE_PACKAGE)
                 .putExtra(SAMSUNG_LIST_TYPE_EXTRA, SAMSUNG_NEVER_SLEEPING_APPS);
+    }
+
+    private static boolean isSamsungRestricted(@StringRes int guidance, @NonNull Status status) {
+        return guidance == R.string.about_background_restriction_samsung && status == Status.RESTRICTED;
     }
 
     @StringRes

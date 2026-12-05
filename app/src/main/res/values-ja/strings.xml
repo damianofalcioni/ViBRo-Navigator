@@ -561,7 +561,7 @@
     <string name="about_background_restriction_oppo">設定のバッテリーでアプリのバッテリー管理を探します。%1$s を選択し、設定項目があればバックグラウンドアクティビティを許可します。</string>
     <string name="about_background_restriction_vivo">設定のバッテリーでバックグラウンドの電力消費管理を探します。%1$s を選択し、バックグラウンドでの実行を許可します。</string>
     <string name="about_background_restriction_motorola">設定のバッテリーでバックグラウンドアプリの管理を探します。設定項目があれば、%1$s を常に許可の一覧に移動します。</string>
-    <string name="about_background_restriction_google">設定でアプリ、アプリのバッテリー使用量の順に開き、%1$s を選択します。バックグラウンドでの使用を許可します。</string>
+    <string name="about_background_restriction_app_battery">%1$s のバッテリー設定を開きます。アプリが「制限付き」なら、「最適化」または「制限なし」を選びます。「バックグラウンドでの使用を許可」が表示される場合はオンにします。以前の Android では「バックグラウンドの制限」を開き、制限を解除します。</string>
     <string name="about_background_restriction_generic">%1$s のアプリ設定を開き、バッテリーまたはアプリのバッテリー使用量を探します。設定項目があればバックグラウンドでの動作を許可します。</string>
     <string name="format_about_permission_status_content_description">%1$s: %2$s。タップして解決します。</string>
     <string name="label_sensor_fused_provider">Google統合プロバイダー</string>

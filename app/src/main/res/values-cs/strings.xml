@@ -561,7 +561,7 @@
     <string name="about_background_restriction_oppo">V Nastavení vyhledejte správu baterie aplikací v části Baterie. Vyberte %1$s a povolte aktivitu na pozadí, pokud je tato možnost dostupná.</string>
     <string name="about_background_restriction_vivo">V Nastavení vyhledejte správu spotřeby energie na pozadí v části Baterie. Vyberte %1$s a povolte běh na pozadí.</string>
     <string name="about_background_restriction_motorola">V Nastavení vyhledejte správu aplikací na pozadí v části Baterie. Přesuňte %1$s do seznamu Vždy povolit, pokud je tato možnost dostupná.</string>
-    <string name="about_background_restriction_google">V Nastavení přejděte na Aplikace &gt; Využití baterie aplikacemi a vyberte %1$s. Povolte využití na pozadí.</string>
+    <string name="about_background_restriction_app_battery">Otevřete nastavení baterie aplikace %1$s. Pokud je aplikace omezená, vyberte Optimalizováno nebo Bez omezení. Pokud je k dispozici volba Povolit využití na pozadí, zapněte ji. Ve starších verzích Androidu otevřete Omezení na pozadí a zrušte je.</string>
     <string name="about_background_restriction_generic">Otevřete nastavení aplikace %1$s a vyhledejte položku Baterie nebo Využití baterie aplikací. Povolte aktivitu na pozadí, pokud je tato možnost dostupná.</string>
     <string name="format_about_permission_status_content_description">%1$s: %2$s. Klepněte pro vyřešení.</string>
     <string name="label_sensor_fused_provider">Poskytovatel Google fused</string>

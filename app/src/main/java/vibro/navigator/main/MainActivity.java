@@ -165,12 +165,14 @@ public class MainActivity extends AndroidLocalizedActivity {
             finish();
             return;
         }
-        if (MainActivityIntentHandler.handleOpenNavigationIntent(this, intent)
-                || MainActivityProfileCoordinator.isStartupPending(profileCoordinator)) {
+        if (MainActivityIntentHandler.handleOpenNavigationIntent(this, intent)) {
             return;
         }
         if (routeModeController != null) {
             routeModeController.onNewIntent(intent, profileCoordinator.isBRouterInstalled());
+        }
+        if (MainActivityProfileCoordinator.isStartupPending(profileCoordinator)) {
+            return;
         }
         MainActivityIntentHandler.handleIncomingIntent(
                 this,

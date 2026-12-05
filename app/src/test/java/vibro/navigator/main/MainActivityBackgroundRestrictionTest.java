@@ -11,9 +11,13 @@ import android.app.Activity;
 import android.app.ActivityManager;
 import android.app.AlertDialog;
 import android.app.Application;
+import android.content.Intent;
+import android.content.pm.PackageInfo;
 import android.os.Build;
 import android.os.Looper;
 import android.provider.Settings;
+import android.view.View;
+import android.widget.EditText;
 
 import androidx.test.core.app.ApplicationProvider;
 
@@ -27,6 +31,8 @@ import org.robolectric.shadows.ShadowAlertDialog;
 import org.robolectric.shadows.ShadowBuild;
 
 import vibro.navigator.R;
+import vibro.navigator.brouter.BRouterProfilesRepository;
+import vibro.navigator.nav.model.NavigationRoutingMode;
 import vibro.navigator.settings.AppMainUiSettings;
 
 @RunWith(RobolectricTestRunner.class)
@@ -98,6 +104,32 @@ public class MainActivityBackgroundRestrictionTest {
 
             assertSame(guidance, ShadowAlertDialog.getLatestAlertDialog());
             assertFalse(guidance.isShowing());
+        }
+    }
+
+    @Test
+    public void sharedLocationReplacesRoundTripModeWhileStartupPromptIsOpen() {
+        PackageInfo brouter = new PackageInfo();
+        brouter.packageName = BRouterProfilesRepository.BROUTER_PACKAGE_NAME;
+        shadowOf(app.getPackageManager()).installPackage(brouter);
+        AppMainUiSettings.setRoutingMode(app, NavigationRoutingMode.ROUND_TRIP);
+        setRestricted(true);
+        String address = "Stephansplatz, Vienna";
+        Intent share = new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, address);
+
+        try (var controller = Robolectric.buildActivity(MainActivity.class).setup()) {
+            MainActivity activity = controller.get();
+            AlertDialog guidance = assertRestrictionPrompt(activity);
+            EditText destination = activity.findViewById(R.id.destinationEdit);
+            assertEquals(View.GONE, activity.findViewById(R.id.routeSetupPanel).getVisibility());
+
+            controller.newIntent(share);
+            assertEquals("", destination.getText().toString());
+            dismiss(guidance);
+
+            assertEquals(View.VISIBLE, activity.findViewById(R.id.routeSetupPanel).getVisibility());
+            assertEquals(NavigationRoutingMode.BROUTER, AppMainUiSettings.getRoutingMode(app));
+            assertEquals(address, destination.getText().toString());
         }
     }
 

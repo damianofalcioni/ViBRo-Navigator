@@ -561,7 +561,7 @@
     <string name="about_background_restriction_oppo">W Ustawieniach w sekcji Bateria znajdź zarządzanie baterią aplikacji. Wybierz %1$s i zezwól na działanie w tle, jeśli ta opcja jest dostępna.</string>
     <string name="about_background_restriction_vivo">W Ustawieniach w sekcji Bateria znajdź zarządzanie zużyciem energii w tle. Wybierz %1$s i zezwól aplikacji na działanie w tle.</string>
     <string name="about_background_restriction_motorola">W Ustawieniach w sekcji Bateria znajdź zarządzanie aplikacjami w tle. Przenieś %1$s na listę Zawsze zezwalaj, jeśli opcja jest dostępna.</string>
-    <string name="about_background_restriction_google">W Ustawieniach otwórz Aplikacje &gt; Zużycie baterii przez aplikacje i wybierz %1$s. Zezwól na użycie w tle.</string>
+    <string name="about_background_restriction_app_battery">Otwórz ustawienia baterii aplikacji %1$s. Jeśli aplikacja ma ustawienie Ograniczone, wybierz Zoptymalizowane lub Bez ograniczeń. Jeśli widzisz opcję Zezwól na użycie w tle, włącz ją. W starszych wersjach Androida otwórz Ograniczenie działania w tle i usuń ograniczenie.</string>
     <string name="about_background_restriction_generic">Otwórz ustawienia aplikacji %1$s i znajdź opcję Bateria lub Zużycie baterii przez aplikację. Zezwól na działanie w tle, jeśli telefon oferuje taką opcję.</string>
     <string name="format_about_permission_status_content_description">%1$s: %2$s. Stuknij, aby rozwiązać.</string>
     <string name="label_sensor_fused_provider">Dostawca zunifikowany Google</string>

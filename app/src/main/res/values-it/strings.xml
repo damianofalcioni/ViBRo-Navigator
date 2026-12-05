@@ -563,7 +563,7 @@
     <string name="about_background_restriction_oppo">Nelle Impostazioni, cerca la gestione batteria delle app in Batteria. Seleziona %1$s e consenti l’attività in background, se l’opzione è disponibile.</string>
     <string name="about_background_restriction_vivo">Nelle Impostazioni, cerca la gestione del consumo in background in Batteria. Seleziona %1$s e consenti l’esecuzione in background.</string>
     <string name="about_background_restriction_motorola">Nelle Impostazioni, cerca la gestione delle app in background in Batteria. Sposta %1$s in Consenti sempre, se l’opzione è disponibile.</string>
-    <string name="about_background_restriction_google">Nelle Impostazioni, vai su App &gt; Utilizzo batteria delle app e seleziona %1$s. Attiva Consenti utilizzo in background.</string>
+    <string name="about_background_restriction_app_battery">Apri le impostazioni della batteria per %1$s. Se l’app è impostata su Con limitazioni, scegli Ottimizzata o Senza limitazioni. Se trovi Consenti utilizzo in background, attivalo. Nelle versioni precedenti di Android, apri Limitazione in background e rimuovila.</string>
     <string name="about_background_restriction_generic">Apri le impostazioni di %1$s e cerca Batteria o Utilizzo batteria dell’app. Consenti l’attività in background se il telefono offre questa opzione.</string>
     <string name="format_about_permission_status_content_description">%1$s: %2$s. Tocca per risolvere.</string>
     <string name="label_sensor_fused_provider">Provider combinato Google</string>

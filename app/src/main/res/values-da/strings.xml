@@ -561,7 +561,7 @@
     <string name="about_background_restriction_oppo">Se efter administration af apps’ batteribrug under Batteri i Indstillinger. Vælg %1$s, og tillad baggrundsaktivitet, hvis muligheden findes.</string>
     <string name="about_background_restriction_vivo">Se efter styring af strømforbrug i baggrunden under Batteri i Indstillinger. Vælg %1$s, og tillad kørsel i baggrunden.</string>
     <string name="about_background_restriction_motorola">Se efter administration af baggrundsapps under Batteri i Indstillinger. Flyt %1$s til Tillad altid, hvis muligheden findes.</string>
-    <string name="about_background_restriction_google">Gå til Indstillinger &gt; Apps &gt; Apps’ batteriforbrug, og vælg %1$s. Tillad brug i baggrunden.</string>
+    <string name="about_background_restriction_app_battery">Åbn batteriindstillingerne for %1$s. Hvis appen er Begrænset, skal du vælge Optimeret eller Ubegrænset. Hvis du ser Tillad brug i baggrunden, skal du slå det til. På ældre Android-versioner skal du åbne Begrænsning i baggrunden og fjerne den.</string>
     <string name="about_background_restriction_generic">Åbn appindstillingerne for %1$s, og find Batteri eller Appens batteriforbrug. Tillad baggrundsaktivitet, hvis telefonen har den mulighed.</string>
     <string name="format_about_permission_status_content_description">%1$s: %2$s. Tryk for at løse.</string>
     <string name="label_sensor_fused_provider">Google fusioneret udbyder</string>

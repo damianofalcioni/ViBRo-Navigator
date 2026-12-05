@@ -637,7 +637,7 @@
     <string name="about_background_restriction_oppo">In Settings, look for App battery management under Battery, select %1$s, and turn on Allow background activity if available.</string>
     <string name="about_background_restriction_vivo">In Settings, look for Background power consumption management under Battery. Select %1$s and allow it to run in the background.</string>
     <string name="about_background_restriction_motorola">In Settings, look for Manage background apps under Battery and move %1$s to Always allow if those options are available.</string>
-    <string name="about_background_restriction_google">In Settings, go to Apps > App battery usage and select %1$s. Turn on Allow background usage.</string>
+    <string name="about_background_restriction_app_battery">Open Battery for %1$s. If the app is Restricted, choose Optimized or Unrestricted. If you see Allow background usage, turn it on. On older Android versions, open Background restriction and remove it.</string>
     <string name="about_background_restriction_generic">Open the app settings for %1$s and look for Battery or App battery usage. Allow background activity if your phone offers that option.</string>
     <string name="label_sensor_fused_provider">Google fused provider</string>
     <string name="label_sensor_gps_provider">GPS provider</string>

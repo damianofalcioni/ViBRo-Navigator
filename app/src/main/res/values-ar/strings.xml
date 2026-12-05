@@ -561,7 +561,7 @@
     <string name="about_background_restriction_oppo">في الإعدادات، ابحث عن إدارة بطارية التطبيقات ضمن البطارية، واختر %1$s واسمح بالنشاط في الخلفية إذا كان الخيار متاحًا.</string>
     <string name="about_background_restriction_vivo">في الإعدادات، ابحث عن إدارة استهلاك الطاقة في الخلفية ضمن البطارية. اختر %1$s واسمح له بالعمل في الخلفية.</string>
     <string name="about_background_restriction_motorola">في الإعدادات، ابحث عن إدارة تطبيقات الخلفية ضمن البطارية. انقل %1$s إلى السماح دائمًا إذا ظهر الخيار.</string>
-    <string name="about_background_restriction_google">في الإعدادات، انتقل إلى التطبيقات ثم استخدام بطارية التطبيقات واختر %1$s. فعّل السماح بالاستخدام في الخلفية.</string>
+    <string name="about_background_restriction_app_battery">افتح إعدادات البطارية لتطبيق %1$s. إذا كان التطبيق مقيّدًا، فاختر محسّن أو غير مقيّد. إذا ظهر خيار السماح بالاستخدام في الخلفية، ففعّله. في إصدارات Android الأقدم، افتح تقييد الخلفية وأزِل التقييد.</string>
     <string name="about_background_restriction_generic">افتح إعدادات التطبيق %1$s وابحث عن البطارية أو استخدام بطارية التطبيق. اسمح بالنشاط في الخلفية إذا كان الخيار متاحًا.</string>
     <string name="format_about_permission_status_content_description">%1$s: %2$s. اضغط للحل.</string>
     <string name="label_sensor_fused_provider">مزود Google المدمج</string>

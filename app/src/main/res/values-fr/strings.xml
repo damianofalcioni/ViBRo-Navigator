@@ -561,7 +561,7 @@
     <string name="about_background_restriction_oppo">Dans les paramètres, cherche la gestion de la batterie des applications sous Batterie. Sélectionne %1$s et autorise l’activité en arrière-plan si l’option est disponible.</string>
     <string name="about_background_restriction_vivo">Dans les paramètres, cherche la gestion de la consommation en arrière-plan sous Batterie. Sélectionne %1$s et autorise son exécution en arrière-plan.</string>
     <string name="about_background_restriction_motorola">Dans les paramètres, cherche la gestion des applications en arrière-plan sous Batterie. Déplace %1$s vers Toujours autoriser si l’option est disponible.</string>
-    <string name="about_background_restriction_google">Dans les paramètres, ouvre Applications &gt; Utilisation de la batterie des applications et sélectionne %1$s. Autorise l’utilisation en arrière-plan.</string>
+    <string name="about_background_restriction_app_battery">Ouvre les paramètres de batterie de %1$s. Si l’application est en mode Restreint, choisis Optimisée ou Sans restriction. Si Autoriser l’utilisation en arrière-plan est disponible, active cette option. Dans les anciennes versions d’Android, ouvre Restriction en arrière-plan et supprime la restriction.</string>
     <string name="about_background_restriction_generic">Ouvre les paramètres de %1$s et cherche Batterie ou Utilisation de la batterie de l’application. Autorise l’activité en arrière-plan si ton téléphone le permet.</string>
     <string name="format_about_permission_status_content_description">%1$s : %2$s. Appuyez pour résoudre.</string>
     <string name="label_sensor_fused_provider">Fournisseur Google fusionné</string>
