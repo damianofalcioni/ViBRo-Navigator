@@ -110,3 +110,7 @@ The command below passed PMD and both debug lint checks. F-Droid and Google Play
 $insetReviewFilters = @('--tests','*MainActivityBackgroundRestrictionTest','--tests','*MainActivityIncomingLocation*Test','--tests','*MainActivityGpx*Test')
 .\gradlew.bat --console=plain --offline --continue --max-workers 4 complexityCheck testFdroidDebugUnitTest @insetReviewFilters testGplayDebugUnitTest @insetReviewFilters lintFdroidDebug lintGplayDebug
 ```
+
+## Review after the inset fix
+
+Reviewed `32116c2a` against `origin/main` at `4900c919` for additional regressions in routine use. Traced startup and Settings returns, navigation notification handoff, incoming shares and GPX reads, queue cancellation and recreation, and the diagnostics rows. The existing route controls match the base layout after accounting for the scroll view's weighted sizing. Code inspection found no additional meaningful regression. `git diff --check origin/main...HEAD` passed. Lint, tests, and device verification were skipped for this review.
