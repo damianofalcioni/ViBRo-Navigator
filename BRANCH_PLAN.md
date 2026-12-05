@@ -15,4 +15,11 @@ $reviewFilters = @('--tests','*MainActivityBackgroundRestrictionTest','--tests',
 .\gradlew.bat --console=plain --offline --continue --max-workers 4 testFdroidDebugUnitTest @reviewFilters testGplayDebugUnitTest @reviewFilters lintFdroidDebug lintGplayDebug complexityCheck
 ```
 
-No fix is pending. Remove this temporary plan before an approved merge, following `AGENT.md`.
+## Follow-up regression review
+
+Reviewed `521849a5` against `origin/main` at `4900c919` after the three fixes above. The review traced first-run and returning-user startup, incoming locations, Settings launches, and diagnostic refresh. Lint and tests were already green and were skipped for this review. Findings are based on code inspection.
+
+- Returning users can lose a shared location while the background restriction advisory is open. Share a destination and then a stop before choosing Continue. `MainActivity.onNewIntent` replaces the activity intent for each share, while startup reads only the most recent intent. The destination is dropped and the stop can take its place. The same two shares on the base branch are applied in order.
+- Activity recreation can suppress the warning for a new restriction. If the restriction becomes active while MainActivity is away and Android recreates it before the user returns, startup records the current restriction as the previous status. The resume check then sees no transition. A warning already shown by the resume check can also disappear on rotation because only the startup warning is saved.
+
+Both findings are pending. Remove this temporary plan before an approved merge, following `AGENT.md`.
