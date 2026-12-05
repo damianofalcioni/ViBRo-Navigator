@@ -89,3 +89,9 @@ Added coverage for skipping a stalled short link, ignoring a result already post
 ```
 
 The local build log is `.codex-temp/route-input-verification.log`.
+
+## Review after adding Skip
+
+Reviewed `255c420b` against `origin/main` at `4900c919` for additional regressions in routine use. The loading row sits at the top of `activity_main.xml` with no system-bar insets. Android 15 and later enforce edge-to-edge for the app's target SDK, so the status bar can cover part of the loading message and Skip control during a slow map-link or GPX read. Apply status-bar and display-cutout insets to the pinned row. This finding is based on the layout and [Android's edge-to-edge behavior](https://developer.android.com/about/versions/15/behavior-changes-15#edge-to-edge).
+
+Code inspection found no other meaningful regression. `git diff --check origin/main...HEAD` and `./gradlew.bat --console=plain --offline --max-workers 4 assembleFdroidDebug` passed. Lint and tests were skipped. The Android 16 emulator could not boot because its system image is missing. No verification command is running.
