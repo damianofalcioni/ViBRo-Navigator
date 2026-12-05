@@ -23,3 +23,7 @@ Reviewed `521849a5` against `origin/main` at `4900c919` after the three fixes ab
 - Activity recreation can suppress the warning for a new restriction. If the restriction becomes active while MainActivity is away and Android recreates it before the user returns, startup records the current restriction as the previous status. The resume check then sees no transition. A warning already shown by the resume check can also disappear on rotation because only the startup warning is saved.
 
 Both findings are pending. Remove this temporary plan before an approved merge, following `AGENT.md`.
+
+## Additional routine-use review
+
+Rechecked `a939c238` against `origin/main` at `4900c919` for other regressions in routine use. Traced navigation notification resume, first-run and returning-user BRouter setup, and the background restriction status and Settings paths. No additional meaningful regression was confirmed by code inspection. The two findings above remain pending. Lint and tests were skipped for this review.
