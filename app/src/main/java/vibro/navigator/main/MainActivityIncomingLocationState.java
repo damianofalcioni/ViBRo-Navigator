@@ -6,6 +6,7 @@ import android.os.Bundle;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.core.os.BundleCompat;
+import androidx.core.util.Consumer;
 
 import java.util.ArrayDeque;
 import java.util.ArrayList;
@@ -13,8 +14,9 @@ import java.util.ArrayList;
 /** Applies route inputs in arrival order once the form is ready. */
 final class MainActivityIncomingLocationState {
     interface Applier {
-        /** Returns true if onAsyncComplete will be called later on the main thread. */
-        boolean apply(@NonNull Intent intent, @NonNull Runnable onAsyncComplete);
+        /** Returns the read in progress, whose result is delivered on the main thread. */
+        @Nullable MainActivityIncomingLocationRead apply(
+                @NonNull Intent intent, @NonNull Consumer<Runnable> onAsyncComplete);
     }
 
     static final String APPLIED = "incomingLocationApplied";
@@ -23,8 +25,10 @@ final class MainActivityIncomingLocationState {
     private final ArrayDeque<Intent> pending = new ArrayDeque<>();
     @Nullable
     private Applier applier;
+    private Consumer<Integer> showProgress = ignored -> { };
     private boolean receivedInput;
-    private boolean waitingForResult;
+    @Nullable
+    private MainActivityIncomingLocationRead activeRead;
 
     void restore(@Nullable Bundle state, @Nullable Intent launchIntent) {
         ArrayList<Intent> saved = state == null ? null
@@ -45,31 +49,53 @@ final class MainActivityIncomingLocationState {
             return;
         }
         receivedInput = true;
-        pending.addLast(intent);
+        // Give each delivery a separate identity so a skipped read cannot apply to the next input.
+        pending.addLast(new Intent(intent));
         drain();
     }
 
-    void onStartupReady(@NonNull Applier applier) {
+    void onStartupReady(@NonNull Applier applier, @NonNull Consumer<Integer> showProgress) {
         this.applier = applier;
+        this.showProgress = showProgress;
         drain();
     }
 
     private void drain() {
-        while (applier != null && !waitingForResult && !pending.isEmpty()) {
-            waitingForResult = applier.apply(pending.getFirst(), this::completeAsync);
-            if (!waitingForResult) {
+        while (applier != null && activeRead == null && !pending.isEmpty()) {
+            Intent input = pending.getFirst();
+            activeRead = applier.apply(input, result -> completeAsync(input, result));
+            if (activeRead == null) {
                 pending.removeFirst();
             }
         }
+        showProgress.accept(activeRead == null ? 0 : activeRead.label());
     }
 
-    private void completeAsync() {
+    private void completeAsync(@NonNull Intent input, @NonNull Runnable result) {
+        if (activeRead != null && pending.peekFirst() == input) {
+            result.run();
+            advance();
+        }
+    }
+
+    void skipActiveRead() {
+        if (activeRead != null) {
+            activeRead.cancel();
+            advance();
+        }
+    }
+
+    private void advance() {
         pending.removeFirst();
-        waitingForResult = false;
+        activeRead = null;
         drain();
     }
 
     void dispose() {
+        if (activeRead != null) {
+            activeRead.cancel();
+            activeRead = null;
+        }
         applier = null;
     }
 

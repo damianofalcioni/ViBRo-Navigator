@@ -136,6 +136,9 @@
     <string name="msg_open_brouter_store_failed">لم نتمكن من فتح صفحة متجر BRouter على هذا الجهاز.</string>
     <string name="msg_intent_unrecognized">الموقع المشترك غير معروف</string>
     <string name="msg_gpx_import_failed">لم نتمكن من تحميل نقاط طريق GPX.</string>
+    <string name="msg_resolving_map_link">جارٍ فتح رابط الخريطة…</string>
+    <string name="msg_importing_gpx">جارٍ استيراد ملف GPX…</string>
+    <string name="action_skip_incoming_route_input">تخطي</string>
     <string name="msg_gpx_import_blocked_navigation">أوقف التنقل قبل فتح مسار GPX.</string>
     <string name="msg_speech_input_unavailable">لم يتم تمكين خدمة التعرف على الكلام. قم بتمكين تطبيق Google أو إدخال الصوت Android.</string>
     <string name="msg_speech_input_listening">الاستماع…</string>

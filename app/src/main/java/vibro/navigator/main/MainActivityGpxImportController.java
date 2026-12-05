@@ -8,16 +8,13 @@ import android.widget.Toast;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.core.content.IntentCompat;
+import androidx.core.util.Consumer;
 
 import java.io.IOException;
 import java.io.InputStream;
 import java.util.Locale;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
 
 import vibro.navigator.R;
-import vibro.navigator.android.dispatch.AndroidTaskScheduler;
-import vibro.navigator.dispatch.TaskScheduler;
 import vibro.navigator.intent.GpxWaypointParser;
 import vibro.navigator.intent.GpxWaypointRoute;
 import vibro.navigator.logging.AppLogger;
@@ -30,8 +27,6 @@ final class MainActivityGpxImportController {
     private static final String GPX_MIME_TYPE = "application/gpx+xml";
     private static final String GPX_MIME_TYPE_LEGACY = "application/gpx";
     private static final String GPX_MIME_TYPE_ALTERNATE = "application/x-gpx+xml";
-    @NonNull
-    private static final ExecutorService EXECUTOR = Executors.newSingleThreadExecutor();
 
     @NonNull
     private final Activity activity;
@@ -43,8 +38,6 @@ final class MainActivityGpxImportController {
     private final MainActivityRouteModeController routeModeController;
     @NonNull
     private final PoiReverseGeocodeController reverseGeocodeController;
-    @NonNull
-    private final TaskScheduler mainThreadScheduler;
     @NonNull
     private final GpxWaypointParser parser;
 
@@ -60,31 +53,29 @@ final class MainActivityGpxImportController {
         this.stopController = stopController;
         this.routeModeController = routeModeController;
         this.reverseGeocodeController = reverseGeocodeController;
-        mainThreadScheduler = AndroidTaskScheduler.main();
         parser = new GpxWaypointParser();
     }
 
-    static boolean importIfSupported(
+    @Nullable
+    static MainActivityIncomingLocationRead importRoute(
             @NonNull Activity activity,
-            @NonNull Intent intent,
+            @NonNull Uri uri,
             @NonNull PoiInputController destinationController,
             @NonNull MainActivityStopController stopController,
             @NonNull MainActivityRouteModeController routeModeController,
             @NonNull PoiReverseGeocodeController reverseGeocodeController,
-            @NonNull Runnable onAsyncComplete
+            @NonNull Consumer<Runnable> onAsyncComplete
     ) {
-        Uri uri = gpxUri(intent);
-        if (uri == null) {
-            return false;
-        }
-        new MainActivityGpxImportController(
+        MainActivityGpxImportController importer = new MainActivityGpxImportController(
                 activity,
                 destinationController,
                 stopController,
                 routeModeController,
                 reverseGeocodeController
-        ).startImport(uri, onAsyncComplete);
-        return true;
+        );
+        AppLogger.i(TAG, "Reading incoming GPX uri=" + uri);
+        return MainActivityIncomingLocationRead.start(R.string.msg_importing_gpx,
+                () -> importer.readRoute(uri), importer::finishImport, onAsyncComplete);
     }
 
     static boolean isGpxImportIntent(@Nullable Intent intent) {
@@ -92,7 +83,7 @@ final class MainActivityGpxImportController {
     }
 
     @Nullable
-    private static Uri gpxUri(@NonNull Intent intent) {
+    static Uri gpxUri(@NonNull Intent intent) {
         if (!isSupportedGpxType(intent.getType()) && !hasGpxFileName(intent)) {
             return null;
         }
@@ -117,17 +108,6 @@ final class MainActivityGpxImportController {
                 : intent.getData();
         return uri != null && uri.getLastPathSegment() != null
                 && uri.getLastPathSegment().toLowerCase(Locale.ROOT).endsWith(".gpx");
-    }
-
-    private void startImport(@NonNull Uri uri, @NonNull Runnable onAsyncComplete) {
-        AppLogger.i(TAG, "Reading incoming GPX uri=" + uri);
-        EXECUTOR.execute(() -> {
-            GpxWaypointRoute route = readRoute(uri);
-            mainThreadScheduler.post(() -> {
-                finishImport(route);
-                onAsyncComplete.run();
-            });
-        });
     }
 
     @Nullable

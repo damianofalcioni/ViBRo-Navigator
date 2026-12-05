@@ -136,6 +136,9 @@
     <string name="msg_open_brouter_store_failed">无法在此设备上打开 BRouter 商店页面。</string>
     <string name="msg_intent_unrecognized">共享的位置无法识别</string>
     <string name="msg_gpx_import_failed">无法加载 GPX 路点。</string>
+    <string name="msg_resolving_map_link">正在打开地图链接…</string>
+    <string name="msg_importing_gpx">正在导入 GPX 文件…</string>
+    <string name="action_skip_incoming_route_input">跳过</string>
     <string name="msg_gpx_import_blocked_navigation">在打开 GPX 路线前停止导航。</string>
     <string name="msg_speech_input_unavailable">没有启用语音识别服务。请启用 Google 应用或 Android 语音输入。</string>
     <string name="msg_speech_input_listening">正在聆听…</string>

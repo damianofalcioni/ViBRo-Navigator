@@ -136,6 +136,9 @@
     <string name="msg_open_brouter_store_failed">Die Store-Seite für BRouter konnte auf diesem Gerät nicht geöffnet werden.</string>
     <string name="msg_intent_unrecognized">Geteilter Standort nicht erkannt</string>
     <string name="msg_gpx_import_failed">GPX-Wegpunkte konnten nicht geladen werden.</string>
+    <string name="msg_resolving_map_link">Kartenlink wird geöffnet…</string>
+    <string name="msg_importing_gpx">GPX-Datei wird importiert…</string>
+    <string name="action_skip_incoming_route_input">Überspringen</string>
     <string name="msg_gpx_import_blocked_navigation">Beende die Navigation, bevor du eine GPX-Route öffnest.</string>
     <string name="msg_speech_input_unavailable">Kein Spracherkennungsdienst ist aktiviert. Aktiviere die Google-App oder die Android-Spracheingabe.</string>
     <string name="msg_speech_input_listening">Höre zu…</string>

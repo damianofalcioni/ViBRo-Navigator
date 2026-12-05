@@ -136,6 +136,9 @@
     <string name="msg_open_brouter_store_failed">Nie udało się otworzyć strony sklepu BRouter na tym urządzeniu.</string>
     <string name="msg_intent_unrecognized">Udostępniona lokalizacja nie została rozpoznana</string>
     <string name="msg_gpx_import_failed">Nie udało się załadować punktów trasy GPX.</string>
+    <string name="msg_resolving_map_link">Otwieranie linku do mapy…</string>
+    <string name="msg_importing_gpx">Importowanie pliku GPX…</string>
+    <string name="action_skip_incoming_route_input">Pomiń</string>
     <string name="msg_gpx_import_blocked_navigation">Zatrzymaj nawigację przed otwarciem trasy GPX.</string>
     <string name="msg_speech_input_unavailable">Żadna usługa rozpoznawania mowy nie jest włączona. Włącz aplikację Google lub wprowadzanie głosowe Android.</string>
     <string name="msg_speech_input_listening">Słucham…</string>

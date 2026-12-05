@@ -23,7 +23,8 @@ final class MainActivityStartupCoordinator {
     private final MainActivityProfileCoordinator profiles;
     private final MainActivityBackgroundRestriction backgroundRestriction;
     private final MainActivityIncomingLocationState incomingLocations = new MainActivityIncomingLocationState();
-    private MainActivityIncomingLocationState.Applier applyIncomingIntent = (intent, complete) -> false;
+    private final MainActivityIncomingLocationProgress incomingProgress;
+    private MainActivityIncomingLocationState.Applier applyIncomingIntent = (intent, complete) -> null;
     private AndroidFirstRunPermissions permissions;
     private MainActivityWelcomeScreen welcome;
     private AlertDialog installDialog;
@@ -38,6 +39,7 @@ final class MainActivityStartupCoordinator {
         this.activity = activity;
         this.profiles = profiles;
         backgroundRestriction = new MainActivityBackgroundRestriction(activity);
+        incomingProgress = new MainActivityIncomingLocationProgress(activity, incomingLocations::skipActiveRead);
         permissions = new AndroidFirstRunPermissions(activity, null, this::complete);
     }
 
@@ -100,7 +102,7 @@ final class MainActivityStartupCoordinator {
 
     private void finishStartup() {
         ready = true;
-        incomingLocations.onStartupReady(applyIncomingIntent);
+        incomingLocations.onStartupReady(applyIncomingIntent, incomingProgress::render);
         permissions.setBRouterForegroundChecksEnabled(resumed);
     }
 

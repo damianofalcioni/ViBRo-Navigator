@@ -70,10 +70,22 @@ $reviewFilters = @('--tests','*MainActivityBackgroundRestrictionTest','--tests',
 
 Reviewed `e82bcd55` against `origin/main` at `4900c919` by tracing first-run setup, the restriction warning and Settings return, and incoming route inputs before and after startup.
 
-- Open finding. An earlier input can hold up a later plain address, coordinates, or local GPX on the already-open route screen. The new queue waits for short-link redirect resolution or a GPX read before handling the next input. Short-link requests have separate eight-second connect and read timeouts per request. A GPX provider read has no application deadline. The route screen provides no pending status or way to skip the stalled input. The base branch applied a plain share immediately and read local GPX independently of a short link.
+- Finding, resolved below. An earlier input could hold up a later plain address, coordinates, or local GPX on the already-open route screen. The queue waited for short-link redirect resolution or a GPX read before handling the next input. Short-link requests have separate eight-second connect and read timeouts per request. A GPX provider read has no application deadline. The route screen showed no pending status and gave users no way to skip the stalled input. The base branch applied a plain share immediately and read local GPX independently of a short link.
 
 No other routine-use regression was identified. Findings are based on code inspection. Lint and tests were already green and were skipped. `git diff --check main...HEAD` passed. No device check was performed.
 
 ## Independent routine-use recheck
 
 Rechecked `22686363` against `origin/main` at `4900c919` for findings beyond the recorded input-queue delay. The application diff is unchanged from `e82bcd55`. Traced first-run completion, returning from Android Settings, BRouter setup, navigation notification handoff, and About diagnostics. Code inspection found no additional meaningful regression. `git diff --check main...HEAD` passed. Lint, tests and device verification were skipped.
+
+## Fix for the stalled input queue
+
+The user asked to fix all open findings. The route screen now shows whether it is opening a map link or importing GPX. Skip removes the current request, releases the queue immediately, and discards any late callback. Remaining inputs retain arrival order. The worker pool permits another read if a cancelled provider or connection is still returning, with a fixed limit on concurrent workers. The status and Skip label are localized in all 18 catalogs.
+
+Added coverage for skipping a stalled short link, ignoring a result already posted, preserving a skip across recreation, and protecting the existing route when a GPX is skipped. The full command below passed PMD and debug lint in both flavors. F-Droid ran 2,389 unit tests and Google Play ran 2,529, with zero failures, errors, or skips. XML validation found each new label exactly once in each of the 18 catalogs. `git diff --cached --check` passed. Gradle reported its deprecation notice. No build is running, and `adb devices` reported no connected device.
+
+```powershell
+.\gradlew.bat --console=plain --offline --continue --max-workers 4 complexityCheck testFdroidDebugUnitTest testGplayDebugUnitTest lintFdroidDebug lintGplayDebug
+```
+
+The local build log is `.codex-temp/route-input-verification.log`.

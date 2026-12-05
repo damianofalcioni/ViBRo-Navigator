@@ -136,6 +136,9 @@
     <string name="msg_open_brouter_store_failed">Não foi possível abrir uma página da loja BRouter neste dispositivo.</string>
     <string name="msg_intent_unrecognized">Localização compartilhada não reconhecida</string>
     <string name="msg_gpx_import_failed">Não foi possível carregar os pontos de referência do GPX.</string>
+    <string name="msg_resolving_map_link">Abrindo link do mapa…</string>
+    <string name="msg_importing_gpx">Importando arquivo GPX…</string>
+    <string name="action_skip_incoming_route_input">Ignorar</string>
     <string name="msg_gpx_import_blocked_navigation">Pare a navegação antes de abrir uma rota GPX.</string>
     <string name="msg_speech_input_unavailable">Nenhum serviço de reconhecimento de fala está ativado. Ative o aplicativo Google ou a entrada de voz Android.</string>
     <string name="msg_speech_input_listening">Ouvindo…</string>

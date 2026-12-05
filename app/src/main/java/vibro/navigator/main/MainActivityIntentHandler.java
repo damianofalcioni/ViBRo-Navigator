@@ -1,7 +1,6 @@
 package vibro.navigator.main;
 
 import vibro.navigator.R;
-import vibro.navigator.android.dispatch.AndroidTaskScheduler;
 import vibro.navigator.android.service.AndroidServiceRunningState;
 import vibro.navigator.android.intent.AndroidNavigationRequestIntentContract;
 import vibro.navigator.intent.IntentLocationParser;
@@ -12,14 +11,14 @@ import vibro.navigator.nav.ui.NavigationActivity;
 
 import android.app.Activity;
 import android.content.Intent;
+import android.net.Uri;
 import android.widget.Toast;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.core.util.Consumer;
 
 import java.io.IOException;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
 
 import vibro.navigator.poi.CoordinateParser;
 import vibro.navigator.poi.Poi;
@@ -35,7 +34,6 @@ final class MainActivityIntentHandler {
     }
 
     private static final String TAG = "MainIntentHandler";
-    private static final ExecutorService SHORT_LINK_EXECUTOR = Executors.newSingleThreadExecutor();
 
     private MainActivityIntentHandler() {
     }
@@ -88,32 +86,27 @@ final class MainActivityIntentHandler {
         return true;
     }
 
-    static boolean handleIncomingIntent(
+    @Nullable
+    static MainActivityIncomingLocationRead handleIncomingIntent(
             @NonNull Activity activity,
             @NonNull Intent intent,
             @NonNull PoiInputController destinationController,
             @NonNull MainActivityStopController stopController,
             @NonNull MainActivityRouteModeController routeModeController,
             @NonNull PoiReverseGeocodeController reverseGeocodeController,
-            @NonNull Runnable onAsyncComplete
+            @NonNull Consumer<Runnable> onAsyncComplete
     ) {
         if (activity.isFinishing() || activity.isDestroyed()) {
-            return false;
+            return null;
         }
         if (redirectGpxImportDuringActiveNavigation(activity, intent)) {
             activity.finish();
-            return false;
+            return null;
         }
-        if (MainActivityGpxImportController.importIfSupported(
-                activity,
-                intent,
-                destinationController,
-                stopController,
-                routeModeController,
-                reverseGeocodeController,
-                onAsyncComplete
-        )) {
-            return true;
+        Uri gpx = MainActivityGpxImportController.gpxUri(intent);
+        if (gpx != null) {
+            return MainActivityGpxImportController.importRoute(activity, gpx, destinationController,
+                    stopController, routeModeController, reverseGeocodeController, onAsyncComplete);
         }
         return handleIncomingLocation(
                 activity,
@@ -124,16 +117,17 @@ final class MainActivityIntentHandler {
         );
     }
 
-    private static boolean handleIncomingLocation(
+    @Nullable
+    private static MainActivityIncomingLocationRead handleIncomingLocation(
             @NonNull Activity activity,
             @NonNull Intent intent,
             @NonNull LocationTarget targetController,
             @NonNull PoiReverseGeocodeController reverseGeocodeController,
-            @NonNull Runnable onAsyncComplete
+            @NonNull Consumer<Runnable> onAsyncComplete
     ) {
         if (intent.getBooleanExtra(MainActivityIncomingLocationState.APPLIED, false)) {
             AppLogger.d(TAG, "handleIncomingIntent ignored applied intent");
-            return false;
+            return null;
         }
         String query = IntentLocationParser.parseToQuery(
                 intent.getAction(),
@@ -147,20 +141,19 @@ final class MainActivityIntentHandler {
                     intent.getStringExtra(Intent.EXTRA_TEXT)
             );
             if (shortMapUrl != null) {
-                expandIncomingShortMapUrl(
-                        activity,
-                        intent,
-                        shortMapUrl,
-                        targetController,
-                        reverseGeocodeController,
+                AppLogger.i(TAG, "Expanding incoming Google Maps short link=" + shortMapUrl);
+                return MainActivityIncomingLocationRead.start(
+                        R.string.msg_resolving_map_link,
+                        () -> parseExpandedShortMapUrl(shortMapUrl),
+                        result -> applyResolvedShortMapUrl(activity, intent, result, targetController,
+                                reverseGeocodeController),
                         onAsyncComplete
                 );
-                return true;
             }
             showUnrecognizedIntent(activity, intent);
             AppLogger.d(TAG, "No destination extracted from intent");
             intent.putExtra(MainActivityIncomingLocationState.APPLIED, true);
-            return false;
+            return null;
         }
         String trimmedQuery = query.trim();
         applyIncomingLocation(
@@ -169,25 +162,7 @@ final class MainActivityIntentHandler {
                 trimmedQuery
         );
         intent.putExtra(MainActivityIncomingLocationState.APPLIED, true);
-        return false;
-    }
-
-    private static void expandIncomingShortMapUrl(
-            @NonNull Activity activity,
-            @NonNull Intent intent,
-            @NonNull String shortMapUrl,
-            @NonNull LocationTarget targetController,
-            @NonNull PoiReverseGeocodeController reverseGeocodeController,
-            @NonNull Runnable onAsyncComplete
-    ) {
-        AppLogger.i(TAG, "Expanding incoming Google Maps short link=" + shortMapUrl);
-        SHORT_LINK_EXECUTOR.execute(() -> {
-            String query = parseExpandedShortMapUrl(shortMapUrl);
-            AndroidTaskScheduler.main().post(() -> {
-                applyResolvedShortMapUrl(activity, intent, query, targetController, reverseGeocodeController);
-                onAsyncComplete.run();
-            });
-        });
+        return null;
     }
 
     @Nullable

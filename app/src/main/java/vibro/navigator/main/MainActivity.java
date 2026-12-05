@@ -142,7 +142,9 @@ public class MainActivity extends AndroidLocalizedActivity {
     protected void onPostCreate(Bundle savedInstanceState) {
         super.onPostCreate(savedInstanceState);
         MainActivityProfileCoordinator.startup(profileCoordinator, savedInstanceState,
-                this::applyIncomingIntent);
+                (intent, complete) -> MainActivityIntentHandler.handleIncomingIntent(
+                        this, intent, destinationController, stopController, routeModeController,
+                        reverseGeocodeController, complete));
     }
 
     @Override
@@ -164,18 +166,6 @@ public class MainActivity extends AndroidLocalizedActivity {
             routeModeController.onNewIntent(intent, profileCoordinator.isBRouterInstalled());
         }
         MainActivityProfileCoordinator.handleIncomingIntent(profileCoordinator, intent);
-    }
-
-    private boolean applyIncomingIntent(@NonNull Intent intent, @NonNull Runnable onAsyncComplete) {
-        return MainActivityIntentHandler.handleIncomingIntent(
-                this,
-                intent,
-                destinationController,
-                stopController,
-                routeModeController,
-                reverseGeocodeController,
-                onAsyncComplete
-        );
     }
 
     @Override

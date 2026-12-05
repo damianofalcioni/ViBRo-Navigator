@@ -136,6 +136,9 @@
     <string name="msg_open_brouter_store_failed">Kon geen BRouter-winkelpagina op dit apparaat openen.</string>
     <string name="msg_intent_unrecognized">Gedeelde locatie niet herkend</string>
     <string name="msg_gpx_import_failed">Kon GPX-waypoints niet laden.</string>
+    <string name="msg_resolving_map_link">Kaartlink openen…</string>
+    <string name="msg_importing_gpx">GPX-bestand importeren…</string>
+    <string name="action_skip_incoming_route_input">Overslaan</string>
     <string name="msg_gpx_import_blocked_navigation">Stop met navigeren voordat u een GPX-route opent.</string>
     <string name="msg_speech_input_unavailable">Er is geen spraakherkenningsservice ingeschakeld. Schakel de Google-app of Android spraakinvoer in.</string>
     <string name="msg_speech_input_listening">Luisteren…</string>

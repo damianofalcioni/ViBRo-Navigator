@@ -136,6 +136,9 @@
     <string name="msg_open_brouter_store_failed">Kunne ikke åbne en BRouter storeside på denne enhed.</string>
     <string name="msg_intent_unrecognized">Delte lokationer blev ikke genkendt</string>
     <string name="msg_gpx_import_failed">Kunne ikke indlæse GPX-vejspunkter.</string>
+    <string name="msg_resolving_map_link">Åbner kortlink…</string>
+    <string name="msg_importing_gpx">Importerer GPX-fil…</string>
+    <string name="action_skip_incoming_route_input">Spring over</string>
     <string name="msg_gpx_import_blocked_navigation">Stop navigation, før du åbner en GPX-rute.</string>
     <string name="msg_speech_input_unavailable">Ingen talegenkendelsestjeneste er aktiveret. Aktivér Google-appen eller Android-stemmeinput.</string>
     <string name="msg_speech_input_listening">Lytter…</string>

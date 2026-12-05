@@ -136,6 +136,9 @@
     <string name="msg_open_brouter_store_failed">Impossible d\'ouvrir une page de magasin BRouter sur cet appareil.</string>
     <string name="msg_intent_unrecognized">Localisation partagée non reconnue</string>
     <string name="msg_gpx_import_failed">Impossible de charger les points de passage GPX.</string>
+    <string name="msg_resolving_map_link">Ouverture du lien cartographique…</string>
+    <string name="msg_importing_gpx">Importation du fichier GPX…</string>
+    <string name="action_skip_incoming_route_input">Ignorer</string>
     <string name="msg_gpx_import_blocked_navigation">Arrêtez la navigation avant d\'ouvrir un itinéraire GPX.</string>
     <string name="msg_speech_input_unavailable">Aucun service de reconnaissance vocale n\'est activé. Activez l\'application Google ou la saisie vocale Android.</string>
     <string name="msg_speech_input_listening">Écoute…</string>

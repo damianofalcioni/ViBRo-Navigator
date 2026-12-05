@@ -989,6 +989,7 @@ The navigation UI must show the following in large text:
 
 - The app must support opening or sharing map coordinates or addresses into the app
 - A location shared to an already open main screen must switch to the destination form, including when a startup advisory defers filling the form. Preserve pending location shares and GPX imports across activity recreation and a return via the launcher. Apply incoming locations and GPX imports in arrival order, waiting for each short link or file read before applying the next input.
+- While a short link or GPX file is loading, show its status and offer Skip above the route form. Skipping discards that input even if it finishes later and immediately resumes processing the remaining inputs in order. A skipped input must stay skipped after activity recreation.
 - Shared/opened coordinates or addresses must fill the destination only when its text is empty (ignoring whitespace). When the destination already contains text or a selected POI, preserve it and fill the first empty intermediate stop in displayed order; if every existing stop is filled, append and fill a new intermediate stop. Other filled stops must remain unchanged.
 - The same placement rule must apply after a shared short map link finishes resolving, using the current form values at that time.
 - Activity recreation must preserve the filled route without inserting an already applied incoming location again. A pending incoming location must be applied only after the destination and stops are restored.

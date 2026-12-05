@@ -136,6 +136,9 @@
     <string name="msg_open_brouter_store_failed">Αποτυχία ανοίγματος σελίδας καταστήματος του BRouter σε αυτή τη συσκευή.</string>
     <string name="msg_intent_unrecognized">Η κοινόχρηστη τοποθεσία δεν αναγνωρίστηκε</string>
     <string name="msg_gpx_import_failed">Αποτυχία φόρτωσης σημείων διαδρομής του GPX.</string>
+    <string name="msg_resolving_map_link">Άνοιγμα συνδέσμου χάρτη…</string>
+    <string name="msg_importing_gpx">Εισαγωγή αρχείου GPX…</string>
+    <string name="action_skip_incoming_route_input">Παράλειψη</string>
     <string name="msg_gpx_import_blocked_navigation">Σταματήστε την πλοήγηση πριν ανοίξετε μια διαδρομή GPX.</string>
     <string name="msg_speech_input_unavailable">Κανένας υπηρεσία αναγνώρισης ομιλίας δεν είναι ενεργοποιημένη. Ενεργοποιήστε την εφαρμογή Google ή την εισαγωγή φωνής Android.</string>
     <string name="msg_speech_input_listening">Ακρόαση…</string>

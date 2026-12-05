@@ -4,6 +4,7 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNotSame;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 import static org.robolectric.Shadows.shadowOf;
@@ -22,6 +23,7 @@ import android.provider.Settings;
 import android.view.View;
 import android.widget.EditText;
 import android.widget.LinearLayout;
+import android.widget.TextView;
 
 import androidx.test.core.app.ApplicationProvider;
 
@@ -41,7 +43,7 @@ import org.robolectric.util.ReflectionHelpers;
 
 import java.io.IOException;
 import java.nio.file.Files;
-import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Semaphore;
 import java.util.concurrent.TimeUnit;
 
 import vibro.navigator.R;
@@ -54,6 +56,7 @@ import vibro.navigator.settings.AppMainUiSettings;
 @Config(sdk = Build.VERSION_CODES.R)
 public class MainActivityBackgroundRestrictionTest {
     private static final String CAFE_CENTRAL = "Cafe Central";
+    private static final String INTENT_PACKAGE = "vibro.navigator.intent";
     private final Application app = ApplicationProvider.getApplicationContext();
     @Rule
     public final TemporaryFolder temp = new TemporaryFolder();
@@ -188,7 +191,7 @@ public class MainActivityBackgroundRestrictionTest {
     }
 
     @Test
-    @Config(shadows = ShadowShortMapLink.class, instrumentedPackages = "vibro.navigator.intent")
+    @Config(shadows = ShadowShortMapLink.class, instrumentedPackages = INTENT_PACKAGE)
     public void deferredShortLinkFillsDestinationBeforeFollowingAddress() throws Exception {
         setRestricted(true);
         Intent link = sharedAddress("https://maps.app.goo.gl/destination");
@@ -196,14 +199,14 @@ public class MainActivityBackgroundRestrictionTest {
             controller.newIntent(sharedAddress(CAFE_CENTRAL));
 
             dismiss(assertRestrictionPrompt(controller.get()));
-            finishWorker(MainActivityIntentHandler.class, "SHORT_LINK_EXECUTOR");
+            finishRead(controller.get());
 
             assertRoute(controller.get(), "Stephansplatz", CAFE_CENTRAL);
         }
     }
 
     @Test
-    @Config(shadows = ShadowShortMapLink.class, instrumentedPackages = "vibro.navigator.intent")
+    @Config(shadows = ShadowShortMapLink.class, instrumentedPackages = INTENT_PACKAGE)
     public void failedShortLinkReleasesFollowingAddress() throws Exception {
         setRestricted(true);
         Intent link = sharedAddress("https://maps.app.goo.gl/offline");
@@ -212,7 +215,7 @@ public class MainActivityBackgroundRestrictionTest {
             controller.newIntent(sharedAddress(CAFE_CENTRAL));
 
             dismiss(assertRestrictionPrompt(activity));
-            finishWorker(MainActivityIntentHandler.class, "SHORT_LINK_EXECUTOR");
+            finishRead(activity);
 
             assertEquals(CAFE_CENTRAL, ((EditText) activity.findViewById(R.id.destinationEdit)).getText().toString());
             assertEquals(0, ((LinearLayout) activity.findViewById(R.id.stopsContainer)).getChildCount());
@@ -220,27 +223,81 @@ public class MainActivityBackgroundRestrictionTest {
     }
 
     @Test
+    @Config(shadows = ShadowShortMapLink.class, instrumentedPackages = INTENT_PACKAGE)
+    public void skipAllowsAnotherLinkToLoadWhileTheFirstReadIsStalled() throws Exception {
+        try (var controller = Robolectric.buildActivity(MainActivity.class).setup()) {
+            dismiss(ShadowAlertDialog.getLatestAlertDialog());
+            MainActivity activity = controller.get();
+            controller.newIntent(sharedAddress("https://maps.app.goo.gl/stalled"));
+            assertTrue(ShadowShortMapLink.STARTED.tryAcquire(5, TimeUnit.SECONDS));
+            assertProgress(activity, R.string.msg_resolving_map_link);
+            controller.newIntent(sharedAddress("https://maps.app.goo.gl/destination"));
+            controller.newIntent(sharedAddress(CAFE_CENTRAL));
+
+            activity.findViewById(R.id.skipIncomingRouteButton).performClick();
+            finishRead(activity);
+
+            assertRoute(activity, "Stephansplatz", CAFE_CENTRAL);
+            assertEquals(View.GONE, activity.findViewById(R.id.incomingRouteProgress).getVisibility());
+        } finally {
+            ShadowShortMapLink.RELEASE.release();
+        }
+    }
+
+    @Test
+    @Config(shadows = ShadowShortMapLink.class, instrumentedPackages = INTENT_PACKAGE)
+    public void skipDiscardsAResultAlreadyPostedAndSurvivesRecreation() throws Exception {
+        try (var controller = Robolectric.buildActivity(MainActivity.class).setup()) {
+            dismiss(ShadowAlertDialog.getLatestAlertDialog());
+            MainActivity activity = controller.get();
+            controller.newIntent(sharedAddress("https://maps.app.goo.gl/destination"));
+            awaitRead(activity);
+            controller.newIntent(sharedAddress(CAFE_CENTRAL));
+
+            activity.findViewById(R.id.skipIncomingRouteButton).performClick();
+            shadowOf(Looper.getMainLooper()).idle();
+            controller.recreate();
+
+            MainActivity restored = controller.get();
+            assertNull(activeRead(restored));
+            assertEquals(CAFE_CENTRAL, ((EditText) restored.findViewById(R.id.destinationEdit)).getText().toString());
+            assertEquals(0, ((LinearLayout) restored.findViewById(R.id.stopsContainer)).getChildCount());
+        }
+    }
+
+    @Test
     public void deferredGpxSurvivesLauncherReturnAndRecreation() throws Exception {
         setRestricted(true);
-        var route = temp.newFile("route.gpx");
-        Files.writeString(route.toPath(), """
-                <gpx><wpt lat="48.21" lon="16.37"><name>Cafe Central</name></wpt>
-                <wpt lat="48.20" lon="16.38"><name>Stephansplatz</name></wpt></gpx>
-                """);
-        Intent file = new Intent(Intent.ACTION_VIEW).setDataAndType(Uri.fromFile(route), "application/gpx+xml");
-        try (var controller = Robolectric.buildActivity(MainActivity.class, file).setup()) {
+        try (var controller = Robolectric.buildActivity(MainActivity.class, gpxIntent()).setup()) {
             assertRestrictionPrompt(controller.get());
             controller.newIntent(new Intent(Intent.ACTION_MAIN));
             controller.recreate();
 
             dismiss(assertRestrictionPrompt(controller.get()));
-            finishWorker(MainActivityGpxImportController.class, "EXECUTOR");
+            finishRead(controller.get());
             assertRoute(controller.get(), "Stephansplatz", CAFE_CENTRAL);
 
             ((EditText) controller.get().findViewById(R.id.destinationEdit)).setText("Edited destination");
             controller.recreate();
-            finishWorker(MainActivityGpxImportController.class, "EXECUTOR");
+            assertNull(activeRead(controller.get()));
             assertRoute(controller.get(), "Edited destination", CAFE_CENTRAL);
+        }
+    }
+
+    @Test
+    public void skipGpxKeepsTheExistingRouteAndAppliesTheNextShare() throws Exception {
+        try (var controller = Robolectric.buildActivity(MainActivity.class, sharedAddress("Existing destination")).setup()) {
+            dismiss(ShadowAlertDialog.getLatestAlertDialog());
+            MainActivity activity = controller.get();
+            controller.newIntent(gpxIntent());
+            assertProgress(activity, R.string.msg_importing_gpx);
+            awaitRead(activity);
+            controller.newIntent(sharedAddress(CAFE_CENTRAL));
+
+            activity.findViewById(R.id.skipIncomingRouteButton).performClick();
+            shadowOf(Looper.getMainLooper()).idle();
+
+            assertRoute(activity, "Existing destination", CAFE_CENTRAL);
         }
     }
 
@@ -272,6 +329,15 @@ public class MainActivityBackgroundRestrictionTest {
         return new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, address);
     }
 
+    private Intent gpxIntent() throws IOException {
+        var route = temp.newFile("route.gpx");
+        Files.writeString(route.toPath(), """
+                <gpx><wpt lat="48.21" lon="16.37"><name>Cafe Central</name></wpt>
+                <wpt lat="48.20" lon="16.38"><name>Stephansplatz</name></wpt></gpx>
+                """);
+        return new Intent(Intent.ACTION_VIEW).setDataAndType(Uri.fromFile(route), "application/gpx+xml");
+    }
+
     private static void assertRoute(MainActivity activity, String destination, String stop) {
         EditText destinationEdit = activity.findViewById(R.id.destinationEdit);
         assertEquals(destination, destinationEdit.getText().toString());
@@ -299,16 +365,43 @@ public class MainActivityBackgroundRestrictionTest {
         shadowOf(Looper.getMainLooper()).idle();
     }
 
-    private static void finishWorker(Class<?> owner, String fieldName) throws Exception {
-        ExecutorService worker = ReflectionHelpers.getStaticField(owner, fieldName);
-        worker.submit(() -> { }).get(5, TimeUnit.SECONDS);
+    private static void assertProgress(MainActivity activity, int message) {
+        assertEquals(View.VISIBLE, activity.findViewById(R.id.incomingRouteProgress).getVisibility());
+        TextView label = activity.findViewById(R.id.incomingRouteMessage);
+        assertEquals(activity.getString(message), label.getText().toString());
+    }
+
+    private static MainActivityIncomingLocationRead activeRead(MainActivity activity) {
+        MainActivityProfileCoordinator profiles = ReflectionHelpers.getField(activity, "profileCoordinator");
+        MainActivityStartupCoordinator startup = ReflectionHelpers.getField(profiles, "startup");
+        MainActivityIncomingLocationState queue = ReflectionHelpers.getField(startup, "incomingLocations");
+        return ReflectionHelpers.getField(queue, "activeRead");
+    }
+
+    private static void awaitRead(MainActivity activity) throws Exception {
+        MainActivityIncomingLocationRead read = activeRead(activity);
+        assertNotNull(read);
+        read.worker().get(5, TimeUnit.SECONDS);
+    }
+
+    private static void finishRead(MainActivity activity) throws Exception {
+        if (activeRead(activity) != null) {
+            awaitRead(activity);
+        }
         shadowOf(Looper.getMainLooper()).idle();
     }
 
     @Implements(value = IntentMapShortUrlResolver.class, isInAndroidSdk = false)
     public static class ShadowShortMapLink {
+        static final Semaphore STARTED = new Semaphore(0);
+        static final Semaphore RELEASE = new Semaphore(0);
+
         @Implementation
         protected static String expand(String url) throws IOException {
+            if (url.endsWith("/stalled")) {
+                STARTED.release();
+                RELEASE.acquireUninterruptibly();
+            }
             if (url.endsWith("/offline")) {
                 throw new IOException("No connection");
             }

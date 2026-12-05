@@ -136,6 +136,9 @@
     <string name="msg_open_brouter_store_failed">Kunde inte öppna en BRouter-butiksida på denna enhet.</string>
     <string name="msg_intent_unrecognized">Delad plats inte igenkänd</string>
     <string name="msg_gpx_import_failed">Kunde inte ladda GPX-vägpunkter.</string>
+    <string name="msg_resolving_map_link">Öppnar kartlänk…</string>
+    <string name="msg_importing_gpx">Importerar GPX-fil…</string>
+    <string name="action_skip_incoming_route_input">Hoppa över</string>
     <string name="msg_gpx_import_blocked_navigation">Stoppa navigering innan du öppnar en GPX-rutt.</string>
     <string name="msg_speech_input_unavailable">Ingen taligenkänningstjänst är aktiverad. Aktivera Google-appen eller Android röstinmatning.</string>
     <string name="msg_speech_input_listening">Lyssnar…</string>

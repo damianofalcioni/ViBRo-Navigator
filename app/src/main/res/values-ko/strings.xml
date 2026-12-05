@@ -136,6 +136,9 @@
     <string name="msg_open_brouter_store_failed">이 기기에서 BRouter 스토어 페이지를 열 수 없습니다.</string>
     <string name="msg_intent_unrecognized">공유된 위치를 인식할 수 없습니다.</string>
     <string name="msg_gpx_import_failed">GPX 웨이포인트를 불러올 수 없습니다.</string>
+    <string name="msg_resolving_map_link">지도 링크를 여는 중…</string>
+    <string name="msg_importing_gpx">GPX 파일을 가져오는 중…</string>
+    <string name="action_skip_incoming_route_input">건너뛰기</string>
     <string name="msg_gpx_import_blocked_navigation">GPX 경로를 열기 전에 길찾기를 중지하세요.</string>
     <string name="msg_speech_input_unavailable">음성 인식 서비스가 활성화되어 있지 않습니다. Google 앱 또는 Android 음성 입력을 활성화하세요.</string>
     <string name="msg_speech_input_listening">듣는 중…</string>

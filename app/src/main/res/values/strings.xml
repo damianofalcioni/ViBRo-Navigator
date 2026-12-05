@@ -152,6 +152,9 @@
     <string name="msg_open_brouter_store_failed">Could not open a BRouter store page on this device.</string>
     <string name="msg_intent_unrecognized">Shared location not recognized</string>
     <string name="msg_gpx_import_failed">Could not load GPX waypoints.</string>
+    <string name="msg_resolving_map_link">Opening map link…</string>
+    <string name="msg_importing_gpx">Importing GPX file…</string>
+    <string name="action_skip_incoming_route_input">Skip</string>
     <string name="msg_gpx_import_blocked_navigation">Stop navigation before opening a GPX route.</string>
     <string name="msg_speech_input_unavailable">No speech recognition service is enabled. Enable the Google app or Android voice input.</string>
     <string name="msg_speech_input_listening">Listening&#8230;</string>

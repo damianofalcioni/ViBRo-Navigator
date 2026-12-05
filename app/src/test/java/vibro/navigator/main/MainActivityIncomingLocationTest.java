@@ -196,7 +196,7 @@ public class MainActivityIncomingLocationTest {
 
     private void receive(Intent intent) {
         MainActivityIntentHandler.handleIncomingIntent(activity, intent, destination, stops,
-                null, PoiReverseGeocodeController.disabled(), () -> { });
+                null, PoiReverseGeocodeController.disabled(), Runnable::run);
     }
 
     private PoiInputController stop(int index) {

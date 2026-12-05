@@ -136,6 +136,9 @@
     <string name="msg_open_brouter_store_failed">Na tomto zařízení se nepodařilo otevřít stránku obchodu BRouter.</string>
     <string name="msg_intent_unrecognized">Sdílená poloha nebyla rozpoznána</string>
     <string name="msg_gpx_import_failed">Nepodařilo se načíst body trasy GPX.</string>
+    <string name="msg_resolving_map_link">Otevírání odkazu na mapu…</string>
+    <string name="msg_importing_gpx">Import souboru GPX…</string>
+    <string name="action_skip_incoming_route_input">Přeskočit</string>
     <string name="msg_gpx_import_blocked_navigation">Zastavte navigaci před otevřením trasy GPX.</string>
     <string name="msg_speech_input_unavailable">Žádná služba rozpoznávání řeči není povolena. Povolit aplikaci Google nebo hlasový vstup Android.</string>
     <string name="msg_speech_input_listening">Poslouchám…</string>

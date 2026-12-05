@@ -136,6 +136,9 @@
     <string name="msg_open_brouter_store_failed">No s\'ha pogut obrir una pàgina d\'emmagatzematge de BRouter en aquest dispositiu.</string>
     <string name="msg_intent_unrecognized">Ubicació compartida no reconeguda</string>
     <string name="msg_gpx_import_failed">No s\'ha pogut carregar els punts de ruta de GPX.</string>
+    <string name="msg_resolving_map_link">S\'està obrint l\'enllaç del mapa…</string>
+    <string name="msg_importing_gpx">S\'està important el fitxer GPX…</string>
+    <string name="action_skip_incoming_route_input">Omet</string>
     <string name="msg_gpx_import_blocked_navigation">Atura la navegació abans d\'obrir una ruta GPX.</string>
     <string name="msg_speech_input_unavailable">Cap servei de reconeixement de veu està habilitat. Activa l\'aplicació Google o l\'entrada de veu Android.</string>
     <string name="msg_speech_input_listening">Escoltant…</string>

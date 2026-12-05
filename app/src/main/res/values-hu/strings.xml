@@ -136,6 +136,9 @@
     <string name="msg_open_brouter_store_failed">Nem sikerült megnyitni a BRouter áruházi oldalát ezen az eszközön.</string>
     <string name="msg_intent_unrecognized">A megosztott hely nem ismert</string>
     <string name="msg_gpx_import_failed">Nem sikerült betölteni a GPX útvonalpontjait.</string>
+    <string name="msg_resolving_map_link">Térképlink megnyitása…</string>
+    <string name="msg_importing_gpx">GPX-fájl importálása…</string>
+    <string name="action_skip_incoming_route_input">Kihagyás</string>
     <string name="msg_gpx_import_blocked_navigation">Állítsd meg a navigációt, mielőtt megnyitnád a GPX útvonalat.</string>
     <string name="msg_speech_input_unavailable">Nincs beszédfelismerő szolgáltatás engedélyezve. Kapcsold be a Google alkalmazást vagy Android hangbemenetet.</string>
     <string name="msg_speech_input_listening">Hallgatok…</string>
