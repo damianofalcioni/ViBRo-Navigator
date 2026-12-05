@@ -48,7 +48,7 @@ The main UI must include a navigation-mode selector at the top, with the BRouter
 - Persist completion only after Continue. Closing before completion must show the welcome on the next open, and activity recreation must retain the welcome and its scroll position. After completion, resume normal setup and preserve any incoming destination or GPX intent. Subsequent opens skip the welcome.
 - Keep welcome completion in installation-local storage excluded from Android and in-app backups. A restored settings backup or an updated package timestamp must not skip an uncompleted welcome. Ordinary updates retain completion; reinstalls or clearing app data show the welcome again. Existing installations with only the legacy preference show the welcome once when migrating to this storage.
 - Notification taps must still resume an existing navigation session immediately while the welcome is open.
-- Offer background restriction guidance after the first-run permission steps. On later launches, advise users when Android reports a restriction, including when a restriction becomes active while the main screen is away. Allow users to continue through the advisory.
+- Offer background restriction guidance after the first-run permission steps. On later launches, advise users when Android reports a restriction, including when a restriction becomes active while the main screen is away. Preserve the previous status and any unacknowledged warning across activity recreation. Allow users to continue through the advisory.
 
 #### 1.1 Routing profiles
 
@@ -988,7 +988,7 @@ The navigation UI must show the following in large text:
 ### 6. Shared/opened coordinates and addresses
 
 - The app must support opening or sharing map coordinates or addresses into the app
-- A location shared to an already open main screen must switch to the destination form, including when a startup advisory defers filling the form.
+- A location shared to an already open main screen must switch to the destination form, including when a startup advisory defers filling the form. Preserve all deferred location shares across activity recreation and process them in arrival order when startup continues.
 - Shared/opened coordinates or addresses must fill the destination only when its text is empty (ignoring whitespace). When the destination already contains text or a selected POI, preserve it and fill the first empty intermediate stop in displayed order; if every existing stop is filled, append and fill a new intermediate stop. Other filled stops must remain unchanged.
 - The same placement rule must apply after a shared short map link finishes resolving, using the current form values at that time.
 - Activity recreation must preserve the filled route without inserting an already applied incoming location again. A pending incoming location must be applied only after the destination and stops are restored.

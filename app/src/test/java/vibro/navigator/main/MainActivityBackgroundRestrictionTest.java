@@ -3,6 +3,7 @@ package vibro.navigator.main;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNotSame;
 import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 import static org.robolectric.Shadows.shadowOf;
@@ -14,10 +15,12 @@ import android.app.Application;
 import android.content.Intent;
 import android.content.pm.PackageInfo;
 import android.os.Build;
+import android.os.Bundle;
 import android.os.Looper;
 import android.provider.Settings;
 import android.view.View;
 import android.widget.EditText;
+import android.widget.LinearLayout;
 
 import androidx.test.core.app.ApplicationProvider;
 
@@ -108,6 +111,68 @@ public class MainActivityBackgroundRestrictionTest {
     }
 
     @Test
+    public void foregroundCheckComparesWithStatusFromBeforeRecreation() {
+        setRestricted(false);
+        Bundle saved = new Bundle();
+        try (var controller = Robolectric.buildActivity(MainActivity.class).setup()) {
+            dismiss(ShadowAlertDialog.getLatestAlertDialog());
+            controller.pause().stop();
+            controller.saveInstanceState(saved);
+        }
+
+        setRestricted(true);
+        try (var restored = Robolectric.buildActivity(MainActivity.class).setup(saved)) {
+            assertRestrictionPrompt(restored.get());
+        }
+    }
+
+    @Test
+    public void foregroundWarningSurvivesRecreationUntilDismissed() {
+        setRestricted(false);
+        try (var controller = Robolectric.buildActivity(MainActivity.class).setup()) {
+            dismiss(ShadowAlertDialog.getLatestAlertDialog());
+            controller.pause().stop();
+            setRestricted(true);
+            controller.start().resume();
+            AlertDialog first = assertRestrictionPrompt(controller.get());
+
+            controller.recreate();
+
+            AlertDialog restored = assertRestrictionPrompt(controller.get());
+            assertNotSame(first, restored);
+            dismiss(restored);
+
+            controller.recreate();
+
+            assertSame(restored, ShadowAlertDialog.getLatestAlertDialog());
+            assertFalse(restored.isShowing());
+        }
+    }
+
+    @Test
+    public void deferredSharesSurviveRecreationAndApplyOnceInArrivalOrder() {
+        setRestricted(true);
+        String destination = "Stephansplatz, Vienna";
+        String stop = "Cafe Central, Vienna";
+        try (var controller = Robolectric.buildActivity(MainActivity.class, sharedAddress(destination)).setup()) {
+            assertRestrictionPrompt(controller.get());
+            controller.newIntent(sharedAddress(stop));
+            controller.newIntent(new Intent(Intent.ACTION_MAIN));
+
+            controller.recreate();
+
+            EditText destinationEdit = controller.get().findViewById(R.id.destinationEdit);
+            assertEquals("", destinationEdit.getText().toString());
+            dismiss(assertRestrictionPrompt(controller.get()));
+            assertRoute(controller.get(), destination, stop);
+
+            controller.recreate();
+
+            assertRoute(controller.get(), destination, stop);
+        }
+    }
+
+    @Test
     public void sharedLocationReplacesRoundTripModeWhileStartupPromptIsOpen() {
         PackageInfo brouter = new PackageInfo();
         brouter.packageName = BRouterProfilesRepository.BROUTER_PACKAGE_NAME;
@@ -115,15 +180,13 @@ public class MainActivityBackgroundRestrictionTest {
         AppMainUiSettings.setRoutingMode(app, NavigationRoutingMode.ROUND_TRIP);
         setRestricted(true);
         String address = "Stephansplatz, Vienna";
-        Intent share = new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, address);
-
         try (var controller = Robolectric.buildActivity(MainActivity.class).setup()) {
             MainActivity activity = controller.get();
             AlertDialog guidance = assertRestrictionPrompt(activity);
             EditText destination = activity.findViewById(R.id.destinationEdit);
             assertEquals(View.GONE, activity.findViewById(R.id.routeSetupPanel).getVisibility());
 
-            controller.newIntent(share);
+            controller.newIntent(sharedAddress(address));
             assertEquals("", destination.getText().toString());
             dismiss(guidance);
 
@@ -131,6 +194,19 @@ public class MainActivityBackgroundRestrictionTest {
             assertEquals(NavigationRoutingMode.BROUTER, AppMainUiSettings.getRoutingMode(app));
             assertEquals(address, destination.getText().toString());
         }
+    }
+
+    private static Intent sharedAddress(String address) {
+        return new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, address);
+    }
+
+    private static void assertRoute(MainActivity activity, String destination, String stop) {
+        EditText destinationEdit = activity.findViewById(R.id.destinationEdit);
+        assertEquals(destination, destinationEdit.getText().toString());
+        LinearLayout stops = activity.findViewById(R.id.stopsContainer);
+        assertEquals(1, stops.getChildCount());
+        EditText stopEdit = stops.getChildAt(0).findViewById(R.id.stopEdit);
+        assertEquals(stop, stopEdit.getText().toString());
     }
 
     private void setRestricted(boolean restricted) {

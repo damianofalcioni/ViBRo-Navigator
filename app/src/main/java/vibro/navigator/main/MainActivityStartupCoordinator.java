@@ -4,8 +4,10 @@ import android.app.AlertDialog;
 import android.content.Intent;
 import android.os.Bundle;
 
-import java.util.ArrayList;
+import androidx.core.util.Consumer;
 import androidx.core.util.Supplier;
+
+import java.util.ArrayList;
 
 import vibro.navigator.R;
 import vibro.navigator.android.startup.AndroidFirstRunPermissions;
@@ -21,7 +23,8 @@ final class MainActivityStartupCoordinator {
     private final MainActivity activity;
     private final MainActivityProfileCoordinator profiles;
     private final MainActivityBackgroundRestriction backgroundRestriction;
-    private Runnable onReady = () -> { };
+    private final MainActivityIncomingLocationState incomingLocations = new MainActivityIncomingLocationState();
+    private Consumer<Intent> applyIncomingIntent = intent -> { };
     private AndroidFirstRunPermissions permissions;
     private MainActivityWelcomeScreen welcome;
     private AlertDialog installDialog;
@@ -39,8 +42,9 @@ final class MainActivityStartupCoordinator {
         permissions = new AndroidFirstRunPermissions(activity, null, this::complete);
     }
 
-    void start(Bundle state, Runnable onReady) {
-        this.onReady = onReady;
+    void start(Bundle state, Consumer<Intent> applyIncomingIntent) {
+        this.applyIncomingIntent = applyIncomingIntent;
+        incomingLocations.restore(state, activity.getIntent());
         permissions = new AndroidFirstRunPermissions(activity, state, this::complete);
         storagePickerPending = permissions.bindBRouterAction(activity.findViewById(R.id.brouterStorageAccessButton),
                 profiles::refreshAfterAccessChange, profiles::isCustomPickerRequested, profiles::onBRouterPromptClosed);
@@ -62,9 +66,7 @@ final class MainActivityStartupCoordinator {
 
     private void readyAfterFirstRun(boolean showStartupPrompt) {
         profiles.showStartupPrompt(showStartupPrompt);
-        ready = true;
-        onReady.run();
-        permissions.setBRouterForegroundChecksEnabled(resumed);
+        finishStartup();
     }
 
     boolean isBRouterPickerPending() {
@@ -94,13 +96,17 @@ final class MainActivityStartupCoordinator {
         AppMainUiSettings.completeFirstRunSetup(activity);
         backgroundRestriction.rememberStatus();
         profiles.refreshAfterAccessChange();
+        finishStartup();
+    }
+
+    private void finishStartup() {
         ready = true;
-        onReady.run();
+        incomingLocations.onStartupReady(activity.getIntent(), applyIncomingIntent);
         permissions.setBRouterForegroundChecksEnabled(resumed);
     }
 
-    boolean isPending() {
-        return !ready;
+    void handleIncomingIntent(Intent intent) {
+        incomingLocations.accept(intent);
     }
 
     ArrayList<String> skippedSegmentsFolders() {
@@ -151,6 +157,7 @@ final class MainActivityStartupCoordinator {
         state.putBoolean(STATE_INSTALL_WAITING, waitingForInstall);
         state.putBoolean(STATE_INSTALL_LEFT, leftForInstall);
         backgroundRestriction.saveState(state);
+        incomingLocations.save(state);
         permissions.saveState(state);
     }
 

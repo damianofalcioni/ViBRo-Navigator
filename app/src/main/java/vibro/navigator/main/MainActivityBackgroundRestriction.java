@@ -17,23 +17,33 @@ final class MainActivityBackgroundRestriction {
     private static final int REQUEST_SETTINGS = 1105;
     private static final String STATE_PROMPT_PENDING = "startup_background_restriction_prompt";
     private static final String STATE_WAITING_FOR_SETTINGS = "startup_background_restriction_settings";
+    private static final String STATE_WAS_RESTRICTED = "background_restriction_previous_status";
+    private static final String STATE_RESUME_PROMPT_PENDING = "background_restriction_resume_prompt";
 
     private final MainActivity activity;
-    private Status lastStatus;
     private AlertDialog dialog;
     private Runnable continueStartup;
     private boolean waitingForSettings;
+    private boolean wasRestricted;
+    private boolean resumePromptPending;
 
     MainActivityBackgroundRestriction(MainActivity activity) {
         this.activity = activity;
     }
 
     void start(Bundle state, Consumer<Boolean> onReady) {
-        rememberStatus();
+        boolean restricted = isRestricted();
         boolean startupPending = state == null || state.getBoolean(STATE_PROMPT_PENDING);
         waitingForSettings = state != null && state.getBoolean(STATE_WAITING_FOR_SETTINGS);
-        if (!startupPending || (!waitingForSettings && lastStatus != Status.RESTRICTED)) {
-            onReady.accept(startupPending);
+        if (!startupPending) {
+            wasRestricted = state.getBoolean(STATE_WAS_RESTRICTED, restricted);
+            resumePromptPending = state.getBoolean(STATE_RESUME_PROMPT_PENDING);
+            onReady.accept(false);
+            return;
+        }
+        wasRestricted = restricted;
+        if (!waitingForSettings && !restricted) {
+            onReady.accept(true);
             return;
         }
         continueStartup = () -> onReady.accept(true);
@@ -44,16 +54,35 @@ final class MainActivityBackgroundRestriction {
     }
 
     void rememberStatus() {
-        lastStatus = AndroidBackgroundRestriction.inspect(activity);
+        wasRestricted = isRestricted();
     }
 
     void onResume() {
-        Status previous = lastStatus;
-        rememberStatus();
-        if (lastStatus == Status.RESTRICTED && previous != Status.RESTRICTED && (dialog == null || !dialog.isShowing())) {
-            dialog = AndroidBackgroundRestriction.showStartupGuidance(
-                    activity, intent -> AndroidNavigationSettingsLauncher.launch(activity, intent), () -> { });
+        boolean restricted = isRestricted();
+        boolean newlyRestricted = restricted && !wasRestricted;
+        wasRestricted = restricted;
+        if (!restricted) {
+            if (resumePromptPending) {
+                resumePromptPending = false;
+                dispose();
+            }
+            return;
         }
+        if ((newlyRestricted || resumePromptPending) && (dialog == null || !dialog.isShowing())) {
+            showResumeGuidance();
+        }
+    }
+
+    private boolean isRestricted() {
+        return AndroidBackgroundRestriction.inspect(activity) == Status.RESTRICTED;
+    }
+
+    private void showResumeGuidance() {
+        resumePromptPending = true;
+        dialog = AndroidBackgroundRestriction.showStartupGuidance(activity, intent -> {
+            resumePromptPending = false;
+            AndroidNavigationSettingsLauncher.launch(activity, intent);
+        }, () -> resumePromptPending = false);
     }
 
     private void openSettingsForResult(Intent intent) {
@@ -86,6 +115,8 @@ final class MainActivityBackgroundRestriction {
     void saveState(Bundle state) {
         state.putBoolean(STATE_PROMPT_PENDING, continueStartup != null);
         state.putBoolean(STATE_WAITING_FOR_SETTINGS, waitingForSettings);
+        state.putBoolean(STATE_WAS_RESTRICTED, wasRestricted);
+        state.putBoolean(STATE_RESUME_PROMPT_PENDING, resumePromptPending);
     }
 
     void dispose() {

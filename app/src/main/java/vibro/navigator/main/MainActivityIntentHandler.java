@@ -177,6 +177,7 @@ final class MainActivityIntentHandler {
             }
             showUnrecognizedIntent(context, intent);
             AppLogger.d(TAG, "No destination extracted from intent");
+            intent.putExtra(MainActivityIncomingLocationState.APPLIED, true);
             return;
         }
         String trimmedQuery = query.trim();
@@ -236,6 +237,7 @@ final class MainActivityIntentHandler {
         if (query == null || query.trim().isEmpty()) {
             showUnrecognizedIntent(context, intent);
             AppLogger.d(TAG, "No destination extracted from expanded Google Maps short link");
+            intent.putExtra(MainActivityIncomingLocationState.APPLIED, true);
             return;
         }
         applyIncomingLocation(

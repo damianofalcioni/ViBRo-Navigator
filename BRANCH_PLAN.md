@@ -27,3 +27,14 @@ Both findings are pending. Remove this temporary plan before an approved merge, 
 ## Additional routine-use review
 
 Rechecked `a939c238` against `origin/main` at `4900c919` for other regressions in routine use. Traced navigation notification resume, first-run and returning-user BRouter setup, and the background restriction status and Settings paths. No additional meaningful regression was confirmed by code inspection. The two findings above remain pending. Lint and tests were skipped for this review.
+
+## Fixes for both follow-up findings
+
+The user requested both fixes. MainActivity now retains pending locations independently of the most recent activity intent. It dispatches deferred shares in arrival order when startup continues and saves any unapplied locations across recreation. A short link still selects its field against the form present when resolution completes. The background restriction check now saves the previous status and any unacknowledged resume warning and restores them before the next foreground check.
+
+Added focused coverage for multiple deferred shares, including recreation before and after applying the route, and for recreation before and during a foreground warning. The final run below passed PMD and debug lint. F-Droid and Google Play each ran 100 focused tests with zero failures, errors, or skips. `git diff --check` passed. Gradle reported its existing deprecation notice. No build is running and no phone was connected for on-device verification.
+
+```powershell
+$reviewFilters = @('--tests','*MainActivityBackgroundRestrictionTest','--tests','*AboutBackgroundRestrictionRobolectricTest','--tests','*AboutPermissionStatusRowsRobolectricTest','--tests','*AndroidFirstRunPermissionsTest','--tests','*MainActivityFirstRunSetupTest','--tests','*MainActivityWelcomeScreenTest','--tests','*MainActivityIncomingLocation*Test','--tests','*MainActivityRouteModeControllerTest','--tests','*MainActivityGpx*Test','--tests','*MainActivityBRouterRecoveryTest','--tests','*MainActivityCustomProfileTaskTest')
+.\gradlew.bat --console=plain --offline --continue --max-workers 4 complexityCheck testFdroidDebugUnitTest @reviewFilters testGplayDebugUnitTest @reviewFilters lintFdroidDebug lintGplayDebug
+```
