@@ -271,7 +271,7 @@ public class MainActivityWelcomeScreenTest {
         ShadowAlertDialog.getLatestAlertDialog().getButton(AlertDialog.BUTTON_NEGATIVE).performClick();
         shadowOf(Looper.getMainLooper()).idle();
         activity.onRequestPermissionsResult(AndroidFirstRunPermissions.REQUEST_RUNTIME, new String[0], new int[0]);
-        for (int attempts = 0; attempts < 3 && AppMainUiSettings.isFirstRunSetupPending(activity); attempts++) {
+        for (int attempts = 0; attempts < 4 && AppMainUiSettings.isFirstRunSetupPending(activity); attempts++) {
             AlertDialog prompt = ShadowAlertDialog.getLatestAlertDialog();
             assertTrue(prompt.isShowing());
             prompt.getButton(AlertDialog.BUTTON_NEGATIVE).performClick();

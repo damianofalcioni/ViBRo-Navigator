@@ -24,6 +24,9 @@ import org.robolectric.Robolectric;
 import org.robolectric.RobolectricTestRunner;
 import org.robolectric.annotation.Config;
 import org.robolectric.shadows.ShadowAlertDialog;
+import org.robolectric.shadows.ShadowBuild;
+
+import vibro.navigator.R;
 
 @RunWith(RobolectricTestRunner.class)
 @Config(sdk = Build.VERSION_CODES.TIRAMISU)
@@ -49,6 +52,7 @@ public class AndroidFirstRunPermissionsTest {
                 shadowOf(activity).getLastRequestedPermission().requestedPermissions);
         assertEquals(0, completions);
         assertTrue(setup.onRequestPermissionsResult(AndroidFirstRunPermissions.REQUEST_RUNTIME));
+        continuePastBackgroundRestriction(activity);
         assertEquals(1, completions);
         assertFalse(setup.onRequestPermissionsResult(AndroidFirstRunPermissions.REQUEST_RUNTIME));
     }
@@ -71,6 +75,7 @@ public class AndroidFirstRunPermissionsTest {
         Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
         setup(activity, null).start();
         assertNull(shadowOf(activity).getLastRequestedPermission());
+        continuePastBackgroundRestriction(activity);
         assertEquals(1, completions);
     }
 
@@ -87,6 +92,7 @@ public class AndroidFirstRunPermissionsTest {
         assertNull(shadowOf(replacement).getLastRequestedPermission());
         assertFalse(restored.onRequestPermissionsResult(9999));
         restored.onRequestPermissionsResult(AndroidFirstRunPermissions.REQUEST_RUNTIME);
+        continuePastBackgroundRestriction(replacement);
         assertEquals(1, completions);
     }
 
@@ -112,7 +118,40 @@ public class AndroidFirstRunPermissionsTest {
         AndroidFirstRunPermissions restored = setup(activity, state);
         restored.start();
         assertTrue(restored.onActivityResult(AndroidFirstRunPermissions.REQUEST_SETTINGS, Activity.RESULT_CANCELED, null));
+        continuePastBackgroundRestriction(activity);
         assertEquals(1, completions);
+    }
+
+    @Test
+    @Config(sdk = Build.VERSION_CODES.O)
+    public void firstRunHuaweiGuidanceOpensSettingsAndCompletesAfterReturning() {
+        ShadowBuild.setBrand("HUAWEI");
+        try (var controller = Robolectric.buildActivity(Activity.class).setup()) {
+            Activity activity = controller.get();
+            AndroidFirstRunPermissions setup = setup(activity, null);
+            setup.start();
+            assertNull(ShadowAlertDialog.getLatestAlertDialog());
+            assertTrue(setup.onRequestPermissionsResult(AndroidFirstRunPermissions.REQUEST_RUNTIME));
+
+            AlertDialog guidance = ShadowAlertDialog.getLatestAlertDialog();
+            assertTrue(shadowOf(guidance).getTitle().toString().endsWith("--"));
+            assertTrue(shadowOf(guidance).getMessage().toString().contains(activity.getString(
+                    R.string.about_background_restriction_huawei, activity.getString(R.string.app_name))));
+            guidance.getButton(AlertDialog.BUTTON_POSITIVE).performClick();
+            shadowOf(Looper.getMainLooper()).idle();
+            assertEquals(Settings.ACTION_SETTINGS, shadowOf(activity).getNextStartedActivityForResult().intent.getAction());
+            assertEquals(0, completions);
+
+            Bundle saved = new Bundle();
+            setup.saveState(saved);
+            setup.dispose();
+            AndroidFirstRunPermissions restored = setup(activity, saved);
+            restored.start();
+            assertFalse(ShadowAlertDialog.getLatestAlertDialog().isShowing());
+            assertTrue(restored.onActivityResult(AndroidFirstRunPermissions.REQUEST_SETTINGS, Activity.RESULT_CANCELED, null));
+            assertEquals(1, completions);
+            restored.dispose();
+        }
     }
 
     @Test
@@ -133,7 +172,7 @@ public class AndroidFirstRunPermissionsTest {
         restored.start();
 
         assertTrue(restored.onRequestPermissionsResult(AndroidFirstRunPermissions.REQUEST_RUNTIME));
-        assertEquals(activity.getString(vibro.navigator.R.string.msg_location_disabled),
+        assertEquals(activity.getString(R.string.msg_location_disabled),
                 shadowOf(ShadowAlertDialog.getLatestAlertDialog()).getMessage());
         assertEquals(0, completions);
     }
@@ -160,6 +199,17 @@ public class AndroidFirstRunPermissionsTest {
         state.putInt("first_run_permission_step", step);
         state.putBoolean("first_run_permission_waiting", true);
         return state;
+    }
+
+    private void continuePastBackgroundRestriction(Activity activity) {
+        AlertDialog guidance = ShadowAlertDialog.getLatestAlertDialog();
+        assertNotNull(guidance);
+        assertTrue(guidance.isShowing());
+        assertTrue(shadowOf(guidance).getTitle().toString().contains(
+                activity.getString(R.string.label_permission_background_restriction)));
+        assertEquals(0, completions);
+        guidance.getButton(AlertDialog.BUTTON_NEGATIVE).performClick();
+        shadowOf(Looper.getMainLooper()).idle();
     }
 
     private AndroidFirstRunPermissions setup(Activity activity, Bundle state) {

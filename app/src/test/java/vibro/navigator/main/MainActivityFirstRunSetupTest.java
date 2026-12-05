@@ -67,6 +67,8 @@ public class MainActivityFirstRunSetupTest {
         }
         try (ActivityController<MainActivity> reopened = Robolectric.buildActivity(MainActivity.class).setup()) {
             assertNull(shadowOf(reopened.get()).getLastRequestedPermission());
+            assertEquals(reopened.get().getString(R.string.title_brouter_not_found),
+                    shadowOf(ShadowAlertDialog.getLatestAlertDialog()).getTitle());
         }
     }
 
@@ -378,7 +380,7 @@ public class MainActivityFirstRunSetupTest {
 
     private static void finishPermissions(MainActivity activity) {
         activity.onRequestPermissionsResult(AndroidFirstRunPermissions.REQUEST_RUNTIME, new String[0], new int[0]);
-        for (int attempts = 0; attempts < 3 && AppMainUiSettings.isFirstRunSetupPending(activity); attempts++) {
+        for (int attempts = 0; attempts < 4 && AppMainUiSettings.isFirstRunSetupPending(activity); attempts++) {
             cancelPrompt();
         }
         assertFalse(AppMainUiSettings.isFirstRunSetupPending(activity));

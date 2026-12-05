@@ -552,6 +552,17 @@
     <string name="label_permission_location_services">Apparaatlocatie</string>
     <string name="label_permission_notifications">Meldingen</string>
     <string name="label_permission_battery">Batterijoptimalisatie</string>
+    <string name="label_permission_background_restriction">Achtergrondbeperking</string>
+    <string name="permission_status_unavailable">Niet beschikbaar</string>
+    <string name="about_background_restriction_status_note">Android meldt deze status vanaf versie 9. Je telefoon kan aanvullende achtergrondbeperkingen toepassen.</string>
+    <string name="about_background_restriction_huawei">Zoek in Instellingen naar Apps starten en selecteer %1$s. Schakel Automatisch beheren uit en sta uitvoering op de achtergrond toe.</string>
+    <string name="about_background_restriction_samsung">Zoek in Instellingen naar Limieten voor achtergrondgebruik. Open de lijst met apps die nooit automatisch in slaapstand gaan en voeg %1$s toe.</string>
+    <string name="about_background_restriction_xiaomi">Zoek in Instellingen naar Batterijbesparing voor apps, selecteer %1$s en kies Geen beperkingen.</string>
+    <string name="about_background_restriction_oppo">Zoek in Instellingen onder Batterij naar batterijbeheer voor apps. Selecteer %1$s en sta achtergrondactiviteit toe als die optie beschikbaar is.</string>
+    <string name="about_background_restriction_vivo">Zoek in Instellingen onder Batterij naar beheer van stroomverbruik op de achtergrond. Selecteer %1$s en sta uitvoering op de achtergrond toe.</string>
+    <string name="about_background_restriction_motorola">Zoek in Instellingen onder Batterij naar beheer van achtergrondapps. Verplaats %1$s naar Altijd toestaan als die optie beschikbaar is.</string>
+    <string name="about_background_restriction_google">Ga in Instellingen naar Apps &gt; Batterijgebruik van apps en selecteer %1$s. Sta gebruik op de achtergrond toe.</string>
+    <string name="about_background_restriction_generic">Open de app-instellingen voor %1$s en zoek naar Batterij of Batterijgebruik van de app. Sta achtergrondactiviteit toe als je telefoon die optie biedt.</string>
     <string name="format_about_permission_status_content_description">%1$s: %2$s. Tik om op te lossen.</string>
     <string name="label_sensor_fused_provider">Google fused-provider</string>
     <string name="label_sensor_gps_provider">GPS-provider</string>

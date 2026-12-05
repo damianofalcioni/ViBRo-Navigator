@@ -552,6 +552,17 @@
     <string name="label_permission_location_services">Lokalizacja urządzenia</string>
     <string name="label_permission_notifications">Powiadomienia</string>
     <string name="label_permission_battery">Optymalizacja baterii</string>
+    <string name="label_permission_background_restriction">Ograniczenie działania w tle</string>
+    <string name="permission_status_unavailable">Niedostępne</string>
+    <string name="about_background_restriction_status_note">Android zgłasza ten stan od wersji 9. Telefon może stosować dodatkowe ograniczenia działania w tle.</string>
+    <string name="about_background_restriction_huawei">W Ustawieniach znajdź Uruchamianie aplikacji i wybierz %1$s. Wyłącz automatyczne zarządzanie i włącz działanie w tle.</string>
+    <string name="about_background_restriction_samsung">W Ustawieniach znajdź Limity użycia w tle. Otwórz listę aplikacji, które nigdy nie są automatycznie usypiane, i dodaj %1$s.</string>
+    <string name="about_background_restriction_xiaomi">W Ustawieniach znajdź Oszczędzanie baterii aplikacji, wybierz %1$s i ustaw Bez ograniczeń.</string>
+    <string name="about_background_restriction_oppo">W Ustawieniach w sekcji Bateria znajdź zarządzanie baterią aplikacji. Wybierz %1$s i zezwól na działanie w tle, jeśli ta opcja jest dostępna.</string>
+    <string name="about_background_restriction_vivo">W Ustawieniach w sekcji Bateria znajdź zarządzanie zużyciem energii w tle. Wybierz %1$s i zezwól aplikacji na działanie w tle.</string>
+    <string name="about_background_restriction_motorola">W Ustawieniach w sekcji Bateria znajdź zarządzanie aplikacjami w tle. Przenieś %1$s na listę Zawsze zezwalaj, jeśli opcja jest dostępna.</string>
+    <string name="about_background_restriction_google">W Ustawieniach otwórz Aplikacje &gt; Zużycie baterii przez aplikacje i wybierz %1$s. Zezwól na użycie w tle.</string>
+    <string name="about_background_restriction_generic">Otwórz ustawienia aplikacji %1$s i znajdź opcję Bateria lub Zużycie baterii przez aplikację. Zezwól na działanie w tle, jeśli telefon oferuje taką opcję.</string>
     <string name="format_about_permission_status_content_description">%1$s: %2$s. Stuknij, aby rozwiązać.</string>
     <string name="label_sensor_fused_provider">Dostawca zunifikowany Google</string>
     <string name="label_sensor_gps_provider">Dostawca GPS</string>

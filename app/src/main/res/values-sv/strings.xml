@@ -552,6 +552,17 @@
     <string name="label_permission_location_services">Enhetens plats</string>
     <string name="label_permission_notifications">Aviseringar</string>
     <string name="label_permission_battery">Batterioptimering</string>
+    <string name="label_permission_background_restriction">Bakgrundsbegränsning</string>
+    <string name="permission_status_unavailable">Inte tillgänglig</string>
+    <string name="about_background_restriction_status_note">Android visar den här statusen från version 9. Telefonen kan ha ytterligare begränsningar för bakgrundsaktivitet.</string>
+    <string name="about_background_restriction_huawei">Sök efter Appstart i Inställningar och välj %1$s. Stäng av automatisk hantering och tillåt att appen körs i bakgrunden.</string>
+    <string name="about_background_restriction_samsung">Sök efter gränser för bakgrundsanvändning i Inställningar. Öppna listan över appar som aldrig försätts i viloläge automatiskt och lägg till %1$s.</string>
+    <string name="about_background_restriction_xiaomi">Sök efter batterisparfunktionen för appar i Inställningar, välj %1$s och välj Inga begränsningar.</string>
+    <string name="about_background_restriction_oppo">Leta efter batterihantering för appar under Batteri i Inställningar. Välj %1$s och tillåt bakgrundsaktivitet om alternativet finns.</string>
+    <string name="about_background_restriction_vivo">Leta efter hantering av energiförbrukning i bakgrunden under Batteri i Inställningar. Välj %1$s och tillåt att appen körs i bakgrunden.</string>
+    <string name="about_background_restriction_motorola">Leta efter hantering av bakgrundsappar under Batteri i Inställningar. Flytta %1$s till Tillåt alltid om alternativet finns.</string>
+    <string name="about_background_restriction_google">Gå till Appar &gt; Appars batterianvändning i Inställningar och välj %1$s. Tillåt användning i bakgrunden.</string>
+    <string name="about_background_restriction_generic">Öppna appinställningarna för %1$s och leta efter Batteri eller Appens batterianvändning. Tillåt bakgrundsaktivitet om telefonen har det alternativet.</string>
     <string name="format_about_permission_status_content_description">%1$s: %2$s. Tryck för att åtgärda.</string>
     <string name="label_sensor_fused_provider">Google sammanslagen leverantör</string>
     <string name="label_sensor_gps_provider">GPS-leverantör</string>

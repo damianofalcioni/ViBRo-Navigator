@@ -17,7 +17,7 @@ public final class AndroidNavigationSettingsLauncher {
     }
 
     public static boolean launch(@NonNull Activity activity, @NonNull Intent primaryIntent) {
-        if (tryLaunch(activity, primaryIntent, "primary")) {
+        if (launchDirect(activity, primaryIntent)) {
             return true;
         }
 
@@ -27,6 +27,10 @@ public final class AndroidNavigationSettingsLauncher {
             return false;
         }
         return tryLaunch(activity, fallbackIntent, "fallback");
+    }
+
+    public static boolean launchDirect(@NonNull Activity activity, @NonNull Intent intent) {
+        return tryLaunch(activity, intent, "primary");
     }
 
     private static boolean tryLaunch(

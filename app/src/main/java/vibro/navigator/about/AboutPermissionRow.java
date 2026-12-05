@@ -6,11 +6,13 @@ import android.view.View;
 import android.widget.TextView;
 import android.widget.Toast;
 
+import androidx.annotation.ColorInt;
 import androidx.annotation.NonNull;
 import androidx.core.content.ContextCompat;
 
 import vibro.navigator.R;
 import vibro.navigator.android.startup.AndroidNavigationSettingsLauncher;
+import vibro.navigator.android.theme.AndroidAppTheme;
 
 final class AboutPermissionRow {
 
@@ -70,14 +72,22 @@ final class AboutPermissionRow {
                 ? R.drawable.bg_permission_status_ok
                 : R.drawable.bg_permission_status_error;
 
-        renderStatus(statusResId, colorResId, markerResId);
+        renderStatus(statusResId, ContextCompat.getColor(activity, colorResId), markerResId);
     }
 
     void renderWarningKo() {
         renderStatus(
                 R.string.permission_status_needs_attention,
-                R.color.warning,
+                ContextCompat.getColor(activity, R.color.warning),
                 R.drawable.bg_permission_status_warning
+        );
+    }
+
+    void renderUnavailable() {
+        renderStatus(
+                R.string.nav_status_unavailable,
+                AndroidAppTheme.color(activity, R.attr.vibroTextSecondaryColor),
+                R.drawable.bg_permission_status_unavailable
         );
     }
 
@@ -85,14 +95,17 @@ final class AboutPermissionRow {
         rowView.setVisibility(visible ? View.VISIBLE : View.GONE);
     }
 
-    private void renderStatus(int statusResId, int colorResId, int markerResId) {
+    private void renderStatus(int statusResId, @ColorInt int color, int markerResId) {
         markerView.setBackgroundResource(markerResId);
         statusView.setText(statusResId);
-        statusView.setTextColor(ContextCompat.getColor(activity, colorResId));
+        statusView.setTextColor(color);
+        int spokenStatus = statusResId == R.string.nav_status_unavailable
+                ? R.string.permission_status_unavailable
+                : statusResId;
         rowView.setContentDescription(activity.getString(
                 R.string.format_about_permission_status_content_description,
                 labelView.getText(),
-                statusView.getText()
+                activity.getString(spokenStatus)
         ));
     }
 

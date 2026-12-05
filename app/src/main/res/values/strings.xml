@@ -625,9 +625,20 @@
     <string name="label_permission_location_services">Device location</string>
     <string name="label_permission_notifications">Notifications</string>
     <string name="label_permission_battery">Battery optimization</string>
+    <string name="label_permission_background_restriction">Background restriction</string>
     <string name="permission_status_ok" translatable="false">OK</string>
     <string name="permission_status_needs_attention" translatable="false">KO</string>
+    <string name="permission_status_unavailable">Unavailable</string>
     <string name="format_about_permission_status_content_description">%1$s: %2$s. Tap to resolve.</string>
+    <string name="about_background_restriction_status_note">Android reports this status on Android 9 and later. Your phone may apply additional background limits.</string>
+    <string name="about_background_restriction_huawei">In Settings, search for App launch and select %1$s. Turn off Manage automatically, then enable Run in background.</string>
+    <string name="about_background_restriction_samsung">In Settings, search for Background usage limits. Open Never auto sleeping apps and add %1$s.</string>
+    <string name="about_background_restriction_xiaomi">In Settings, search for App battery saver, select %1$s, and choose No restrictions.</string>
+    <string name="about_background_restriction_oppo">In Settings, look for App battery management under Battery, select %1$s, and turn on Allow background activity if available.</string>
+    <string name="about_background_restriction_vivo">In Settings, look for Background power consumption management under Battery. Select %1$s and allow it to run in the background.</string>
+    <string name="about_background_restriction_motorola">In Settings, look for Manage background apps under Battery and move %1$s to Always allow if those options are available.</string>
+    <string name="about_background_restriction_google">In Settings, go to Apps > App battery usage and select %1$s. Turn on Allow background usage.</string>
+    <string name="about_background_restriction_generic">Open the app settings for %1$s and look for Battery or App battery usage. Allow background activity if your phone offers that option.</string>
     <string name="label_sensor_fused_provider">Google fused provider</string>
     <string name="label_sensor_gps_provider">GPS provider</string>
     <string name="label_sensor_network_provider">Network provider</string>

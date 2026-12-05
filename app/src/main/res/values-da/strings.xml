@@ -552,6 +552,17 @@
     <string name="label_permission_location_services">Enhedsplacering</string>
     <string name="label_permission_notifications">Notifikationer</string>
     <string name="label_permission_battery">Batterioptimering</string>
+    <string name="label_permission_background_restriction">Baggrundsbegrænsning</string>
+    <string name="permission_status_unavailable">Ikke tilgængelig</string>
+    <string name="about_background_restriction_status_note">Android viser denne status fra version 9. Telefonen kan have yderligere begrænsninger for baggrundsaktivitet.</string>
+    <string name="about_background_restriction_huawei">Søg efter Appstart i Indstillinger, og vælg %1$s. Slå automatisk administration fra, og tillad kørsel i baggrunden.</string>
+    <string name="about_background_restriction_samsung">Søg efter Grænser for baggrundsbrug i Indstillinger. Åbn listen over apps, der aldrig sættes automatisk i dvale, og tilføj %1$s.</string>
+    <string name="about_background_restriction_xiaomi">Søg efter batterisparefunktionen for apps i Indstillinger, vælg %1$s, og vælg Ingen begrænsninger.</string>
+    <string name="about_background_restriction_oppo">Se efter administration af apps’ batteribrug under Batteri i Indstillinger. Vælg %1$s, og tillad baggrundsaktivitet, hvis muligheden findes.</string>
+    <string name="about_background_restriction_vivo">Se efter styring af strømforbrug i baggrunden under Batteri i Indstillinger. Vælg %1$s, og tillad kørsel i baggrunden.</string>
+    <string name="about_background_restriction_motorola">Se efter administration af baggrundsapps under Batteri i Indstillinger. Flyt %1$s til Tillad altid, hvis muligheden findes.</string>
+    <string name="about_background_restriction_google">Gå til Indstillinger &gt; Apps &gt; Apps’ batteriforbrug, og vælg %1$s. Tillad brug i baggrunden.</string>
+    <string name="about_background_restriction_generic">Åbn appindstillingerne for %1$s, og find Batteri eller Appens batteriforbrug. Tillad baggrundsaktivitet, hvis telefonen har den mulighed.</string>
     <string name="format_about_permission_status_content_description">%1$s: %2$s. Tryk for at løse.</string>
     <string name="label_sensor_fused_provider">Google fusioneret udbyder</string>
     <string name="label_sensor_gps_provider">GPS udbyder</string>

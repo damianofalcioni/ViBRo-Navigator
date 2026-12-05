@@ -189,6 +189,44 @@
             </LinearLayout>
 
             <LinearLayout
+                android:id="@+id/aboutPermissionBackgroundRestrictionRow"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:background="?android:attr/selectableItemBackground"
+                android:clickable="true"
+                android:focusable="true"
+                android:gravity="center_vertical"
+                android:minHeight="44dp"
+                android:orientation="horizontal">
+
+                <View
+                    android:id="@+id/aboutPermissionBackgroundRestrictionMark"
+                    android:layout_width="12dp"
+                    android:layout_height="12dp"
+                    android:layout_marginEnd="12dp"
+                    android:background="@drawable/bg_permission_status_unavailable"
+                    android:importantForAccessibility="no" />
+
+                <TextView
+                    android:id="@+id/aboutPermissionBackgroundRestrictionLabel"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:text="@string/label_permission_background_restriction"
+                    android:textColor="?attr/vibroTextPrimaryColor"
+                    android:textSize="15sp" />
+
+                <TextView
+                    android:id="@+id/aboutPermissionBackgroundRestrictionStatus"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="12dp"
+                    android:text="@string/nav_status_unavailable"
+                    android:textColor="?attr/vibroTextSecondaryColor"
+                    android:textSize="14sp" />
+            </LinearLayout>
+
+            <LinearLayout
                 android:id="@+id/aboutPermissionBRouterStorageRow"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"

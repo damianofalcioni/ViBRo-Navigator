@@ -553,6 +553,17 @@
     <string name="label_permission_location_services">Ubicación del dispositivo</string>
     <string name="label_permission_notifications">Notificaciones</string>
     <string name="label_permission_battery">Optimización de batería</string>
+    <string name="label_permission_background_restriction">Restricción en segundo plano</string>
+    <string name="permission_status_unavailable">No disponible</string>
+    <string name="about_background_restriction_status_note">Android indica este estado a partir de la versión 9. Tu teléfono puede aplicar otros límites en segundo plano.</string>
+    <string name="about_background_restriction_huawei">En Ajustes, busca Inicio de aplicaciones y selecciona %1$s. Desactiva Gestionar automáticamente y activa Ejecutar en segundo plano.</string>
+    <string name="about_background_restriction_samsung">En Ajustes, busca Límites de uso en segundo plano. Abre la lista de aplicaciones que nunca se suspenden automáticamente y añade %1$s.</string>
+    <string name="about_background_restriction_xiaomi">En Ajustes, busca Ahorro de batería en aplicaciones, selecciona %1$s y elige Sin restricciones.</string>
+    <string name="about_background_restriction_oppo">En Ajustes, busca Gestión de batería de aplicaciones en Batería. Selecciona %1$s y permite la actividad en segundo plano si está disponible.</string>
+    <string name="about_background_restriction_vivo">En Ajustes, busca Gestión del consumo en segundo plano en Batería. Selecciona %1$s y permite que se ejecute en segundo plano.</string>
+    <string name="about_background_restriction_motorola">En Ajustes, busca Gestionar aplicaciones en segundo plano en Batería. Mueve %1$s a Permitir siempre si la opción está disponible.</string>
+    <string name="about_background_restriction_google">En Ajustes, ve a Aplicaciones &gt; Uso de batería de aplicaciones y selecciona %1$s. Activa Permitir uso en segundo plano.</string>
+    <string name="about_background_restriction_generic">Abre los ajustes de %1$s y busca Batería o Uso de batería de la aplicación. Permite la actividad en segundo plano si tu teléfono ofrece esa opción.</string>
     <string name="format_about_permission_status_content_description">%1$s: %2$s. Toca para resolver.</string>
     <string name="label_sensor_fused_provider">Proveedor fusionado Google</string>
     <string name="label_sensor_gps_provider">Proveedor GPS</string>

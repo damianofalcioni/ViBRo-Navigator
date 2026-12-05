@@ -552,6 +552,17 @@
     <string name="label_permission_location_services">Localisation de l\'appareil</string>
     <string name="label_permission_notifications">Notifications</string>
     <string name="label_permission_battery">Optimisation de la batterie</string>
+    <string name="label_permission_background_restriction">Restriction en arrière-plan</string>
+    <string name="permission_status_unavailable">Indisponible</string>
+    <string name="about_background_restriction_status_note">Android indique cet état à partir de la version 9. Ton téléphone peut appliquer d’autres restrictions en arrière-plan.</string>
+    <string name="about_background_restriction_huawei">Dans les paramètres, recherche Lancement d’application et sélectionne %1$s. Désactive la gestion automatique, puis autorise l’exécution en arrière-plan.</string>
+    <string name="about_background_restriction_samsung">Dans les paramètres, recherche Limites d’utilisation en arrière-plan. Ouvre la liste des applications jamais mises en veille automatiquement et ajoute %1$s.</string>
+    <string name="about_background_restriction_xiaomi">Dans les paramètres, recherche l’économiseur de batterie des applications, sélectionne %1$s et choisis Aucune restriction.</string>
+    <string name="about_background_restriction_oppo">Dans les paramètres, cherche la gestion de la batterie des applications sous Batterie. Sélectionne %1$s et autorise l’activité en arrière-plan si l’option est disponible.</string>
+    <string name="about_background_restriction_vivo">Dans les paramètres, cherche la gestion de la consommation en arrière-plan sous Batterie. Sélectionne %1$s et autorise son exécution en arrière-plan.</string>
+    <string name="about_background_restriction_motorola">Dans les paramètres, cherche la gestion des applications en arrière-plan sous Batterie. Déplace %1$s vers Toujours autoriser si l’option est disponible.</string>
+    <string name="about_background_restriction_google">Dans les paramètres, ouvre Applications &gt; Utilisation de la batterie des applications et sélectionne %1$s. Autorise l’utilisation en arrière-plan.</string>
+    <string name="about_background_restriction_generic">Ouvre les paramètres de %1$s et cherche Batterie ou Utilisation de la batterie de l’application. Autorise l’activité en arrière-plan si ton téléphone le permet.</string>
     <string name="format_about_permission_status_content_description">%1$s : %2$s. Appuyez pour résoudre.</string>
     <string name="label_sensor_fused_provider">Fournisseur Google fusionné</string>
     <string name="label_sensor_gps_provider">Fournisseur GPS</string>

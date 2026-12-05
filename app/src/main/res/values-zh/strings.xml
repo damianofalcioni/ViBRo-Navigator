@@ -550,6 +550,17 @@
     <string name="label_permission_location_services">设备位置</string>
     <string name="label_permission_notifications">通知</string>
     <string name="label_permission_battery">电池优化</string>
+    <string name="label_permission_background_restriction">后台运行限制</string>
+    <string name="permission_status_unavailable">无法检测</string>
+    <string name="about_background_restriction_status_note">Android 9 及更高版本会报告此状态。手机可能还会施加其他后台限制。</string>
+    <string name="about_background_restriction_huawei">在设置中搜索应用启动管理并选择 %1$s。关闭自动管理，然后开启允许后台活动。</string>
+    <string name="about_background_restriction_samsung">在设置中搜索后台使用限制。打开从不自动休眠的应用列表，并添加 %1$s。</string>
+    <string name="about_background_restriction_xiaomi">在设置中搜索应用智能省电，选择 %1$s，然后选择无限制。</string>
+    <string name="about_background_restriction_oppo">在设置的电池页面查找应用耗电管理。选择 %1$s，然后开启允许后台活动（如有此选项）。</string>
+    <string name="about_background_restriction_vivo">在设置的电池页面查找后台耗电管理。选择 %1$s 并允许其在后台运行。</string>
+    <string name="about_background_restriction_motorola">在设置的电池页面查找后台应用管理。如果有对应选项，请将 %1$s 移至始终允许列表。</string>
+    <string name="about_background_restriction_google">在设置中依次打开应用和应用电池用量，选择 %1$s，然后开启允许后台使用。</string>
+    <string name="about_background_restriction_generic">打开 %1$s 的应用设置，查找电池或应用电池用量。如果有对应选项，请允许后台活动。</string>
     <string name="format_about_permission_status_content_description">%1$s：%2$s。点击以解决。</string>
     <string name="label_sensor_fused_provider">Google 融合提供者</string>
     <string name="label_sensor_gps_provider">GPS 提供者</string>

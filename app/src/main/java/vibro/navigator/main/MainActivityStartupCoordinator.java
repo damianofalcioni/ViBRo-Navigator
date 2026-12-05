@@ -20,6 +20,7 @@ final class MainActivityStartupCoordinator {
 
     private final MainActivity activity;
     private final MainActivityProfileCoordinator profiles;
+    private final MainActivityBackgroundRestriction backgroundRestriction;
     private Runnable onReady = () -> { };
     private AndroidFirstRunPermissions permissions;
     private MainActivityWelcomeScreen welcome;
@@ -34,6 +35,7 @@ final class MainActivityStartupCoordinator {
     MainActivityStartupCoordinator(MainActivity activity, MainActivityProfileCoordinator profiles) {
         this.activity = activity;
         this.profiles = profiles;
+        backgroundRestriction = new MainActivityBackgroundRestriction(activity);
         permissions = new AndroidFirstRunPermissions(activity, null, this::complete);
     }
 
@@ -53,11 +55,16 @@ final class MainActivityStartupCoordinator {
         }
         if (AppMainUiSettings.isFirstRunSetupPending(activity)) {
             firstRun();
-        } else {
-            profiles.showStartupPrompt(state == null);
-            ready = true;
-            onReady.run();
+            return;
         }
+        backgroundRestriction.start(state, this::readyAfterFirstRun);
+    }
+
+    private void readyAfterFirstRun(boolean showStartupPrompt) {
+        profiles.showStartupPrompt(showStartupPrompt);
+        ready = true;
+        onReady.run();
+        permissions.setBRouterForegroundChecksEnabled(resumed);
     }
 
     boolean isBRouterPickerPending() {
@@ -85,6 +92,7 @@ final class MainActivityStartupCoordinator {
 
     private void complete() {
         AppMainUiSettings.completeFirstRunSetup(activity);
+        backgroundRestriction.rememberStatus();
         profiles.refreshAfterAccessChange();
         ready = true;
         onReady.run();
@@ -100,6 +108,9 @@ final class MainActivityStartupCoordinator {
     }
 
     boolean onActivityResult(int requestCode, int resultCode, Intent data) {
+        if (backgroundRestriction.onActivityResult(requestCode)) {
+            return true;
+        }
         if (requestCode == REQUEST_INSTALL && waitingForInstall) {
             // Stores can return RESULT_CANCELED immediately when opening another task.
             // Continue only after MainActivity has left and resumed in the foreground.
@@ -127,6 +138,7 @@ final class MainActivityStartupCoordinator {
         if (waitingForInstall && leftForInstall) {
             afterInstall();
         } else if (ready) {
+            backgroundRestriction.onResume();
             permissions.setBRouterForegroundChecksEnabled(true);
         }
     }
@@ -138,6 +150,7 @@ final class MainActivityStartupCoordinator {
         state.putBoolean(STATE_INSTALL_DONE, installDone);
         state.putBoolean(STATE_INSTALL_WAITING, waitingForInstall);
         state.putBoolean(STATE_INSTALL_LEFT, leftForInstall);
+        backgroundRestriction.saveState(state);
         permissions.saveState(state);
     }
 
@@ -148,6 +161,7 @@ final class MainActivityStartupCoordinator {
         if (installDialog != null) {
             installDialog.dismiss();
         }
+        backgroundRestriction.dispose();
         permissions.dispose();
     }
 }

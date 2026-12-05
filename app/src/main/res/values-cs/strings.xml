@@ -552,6 +552,17 @@
     <string name="label_permission_location_services">Poloha zařízení</string>
     <string name="label_permission_notifications">Oznámení</string>
     <string name="label_permission_battery">Optimalizace baterie</string>
+    <string name="label_permission_background_restriction">Omezení na pozadí</string>
+    <string name="permission_status_unavailable">Nedostupné</string>
+    <string name="about_background_restriction_status_note">Android hlásí tento stav od verze 9. Telefon může uplatňovat další omezení na pozadí.</string>
+    <string name="about_background_restriction_huawei">V Nastavení vyhledejte Spouštění aplikací a vyberte %1$s. Vypněte automatickou správu a povolte běh na pozadí.</string>
+    <string name="about_background_restriction_samsung">V Nastavení vyhledejte Limity využití na pozadí. Otevřete seznam aplikací, které se automaticky neuspávají, a přidejte %1$s.</string>
+    <string name="about_background_restriction_xiaomi">V Nastavení vyhledejte Spořič baterie aplikací, vyberte %1$s a zvolte Bez omezení.</string>
+    <string name="about_background_restriction_oppo">V Nastavení vyhledejte správu baterie aplikací v části Baterie. Vyberte %1$s a povolte aktivitu na pozadí, pokud je tato možnost dostupná.</string>
+    <string name="about_background_restriction_vivo">V Nastavení vyhledejte správu spotřeby energie na pozadí v části Baterie. Vyberte %1$s a povolte běh na pozadí.</string>
+    <string name="about_background_restriction_motorola">V Nastavení vyhledejte správu aplikací na pozadí v části Baterie. Přesuňte %1$s do seznamu Vždy povolit, pokud je tato možnost dostupná.</string>
+    <string name="about_background_restriction_google">V Nastavení přejděte na Aplikace &gt; Využití baterie aplikacemi a vyberte %1$s. Povolte využití na pozadí.</string>
+    <string name="about_background_restriction_generic">Otevřete nastavení aplikace %1$s a vyhledejte položku Baterie nebo Využití baterie aplikací. Povolte aktivitu na pozadí, pokud je tato možnost dostupná.</string>
     <string name="format_about_permission_status_content_description">%1$s: %2$s. Klepněte pro vyřešení.</string>
     <string name="label_sensor_fused_provider">Poskytovatel Google fused</string>
     <string name="label_sensor_gps_provider">Poskytovatel GPS</string>

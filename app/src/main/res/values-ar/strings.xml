@@ -552,6 +552,17 @@
     <string name="label_permission_location_services">موقع الجهاز</string>
     <string name="label_permission_notifications">الإشعارات</string>
     <string name="label_permission_battery">تحسين البطارية</string>
+    <string name="label_permission_background_restriction">قيود التشغيل في الخلفية</string>
+    <string name="permission_status_unavailable">غير متاح</string>
+    <string name="about_background_restriction_status_note">يعرض Android هذه الحالة بدءًا من الإصدار 9. قد يفرض هاتفك قيودًا إضافية على التشغيل في الخلفية.</string>
+    <string name="about_background_restriction_huawei">في الإعدادات، ابحث عن إدارة تشغيل التطبيقات واختر %1$s. أوقف الإدارة التلقائية ثم فعّل التشغيل في الخلفية.</string>
+    <string name="about_background_restriction_samsung">في الإعدادات، ابحث عن حدود استخدام الخلفية. افتح قائمة التطبيقات التي لا تدخل في وضع السكون تلقائيًا وأضف %1$s.</string>
+    <string name="about_background_restriction_xiaomi">في الإعدادات، ابحث عن توفير البطارية للتطبيقات، واختر %1$s ثم اختر بلا قيود.</string>
+    <string name="about_background_restriction_oppo">في الإعدادات، ابحث عن إدارة بطارية التطبيقات ضمن البطارية، واختر %1$s واسمح بالنشاط في الخلفية إذا كان الخيار متاحًا.</string>
+    <string name="about_background_restriction_vivo">في الإعدادات، ابحث عن إدارة استهلاك الطاقة في الخلفية ضمن البطارية. اختر %1$s واسمح له بالعمل في الخلفية.</string>
+    <string name="about_background_restriction_motorola">في الإعدادات، ابحث عن إدارة تطبيقات الخلفية ضمن البطارية. انقل %1$s إلى السماح دائمًا إذا ظهر الخيار.</string>
+    <string name="about_background_restriction_google">في الإعدادات، انتقل إلى التطبيقات ثم استخدام بطارية التطبيقات واختر %1$s. فعّل السماح بالاستخدام في الخلفية.</string>
+    <string name="about_background_restriction_generic">افتح إعدادات التطبيق %1$s وابحث عن البطارية أو استخدام بطارية التطبيق. اسمح بالنشاط في الخلفية إذا كان الخيار متاحًا.</string>
     <string name="format_about_permission_status_content_description">%1$s: %2$s. اضغط للحل.</string>
     <string name="label_sensor_fused_provider">مزود Google المدمج</string>
     <string name="label_sensor_gps_provider">مزود GPS</string>

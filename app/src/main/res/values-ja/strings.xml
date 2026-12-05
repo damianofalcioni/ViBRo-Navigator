@@ -552,6 +552,17 @@
     <string name="label_permission_location_services">デバイスの位置情報</string>
     <string name="label_permission_notifications">通知</string>
     <string name="label_permission_battery">バッテリー最適化</string>
+    <string name="label_permission_background_restriction">バックグラウンドの制限</string>
+    <string name="permission_status_unavailable">取得不可</string>
+    <string name="about_background_restriction_status_note">この状態は Android 9 以降で確認できます。端末によっては追加のバックグラウンド制限が適用されます。</string>
+    <string name="about_background_restriction_huawei">設定でアプリ起動を検索し、%1$s を選択します。自動的に管理をオフにし、バックグラウンドで実行をオンにします。</string>
+    <string name="about_background_restriction_samsung">設定でバックグラウンドでの使用を制限する項目を検索します。自動でスリープにしないアプリの一覧に %1$s を追加します。</string>
+    <string name="about_background_restriction_xiaomi">設定でアプリのバッテリーセーバーを検索し、%1$s を選択して制限なしに設定します。</string>
+    <string name="about_background_restriction_oppo">設定のバッテリーでアプリのバッテリー管理を探します。%1$s を選択し、設定項目があればバックグラウンドアクティビティを許可します。</string>
+    <string name="about_background_restriction_vivo">設定のバッテリーでバックグラウンドの電力消費管理を探します。%1$s を選択し、バックグラウンドでの実行を許可します。</string>
+    <string name="about_background_restriction_motorola">設定のバッテリーでバックグラウンドアプリの管理を探します。設定項目があれば、%1$s を常に許可の一覧に移動します。</string>
+    <string name="about_background_restriction_google">設定でアプリ、アプリのバッテリー使用量の順に開き、%1$s を選択します。バックグラウンドでの使用を許可します。</string>
+    <string name="about_background_restriction_generic">%1$s のアプリ設定を開き、バッテリーまたはアプリのバッテリー使用量を探します。設定項目があればバックグラウンドでの動作を許可します。</string>
     <string name="format_about_permission_status_content_description">%1$s: %2$s。タップして解決します。</string>
     <string name="label_sensor_fused_provider">Google統合プロバイダー</string>
     <string name="label_sensor_gps_provider">GPSプロバイダー</string>

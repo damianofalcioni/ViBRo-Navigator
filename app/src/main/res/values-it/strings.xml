@@ -554,6 +554,17 @@
     <string name="label_permission_location_services">Posizione del dispositivo</string>
     <string name="label_permission_notifications">Notifiche</string>
     <string name="label_permission_battery">Ottimizzazione della batteria</string>
+    <string name="label_permission_background_restriction">Restrizione in background</string>
+    <string name="permission_status_unavailable">Non disponibile</string>
+    <string name="about_background_restriction_status_note">Android segnala questo stato dalla versione 9. Il telefono può applicare ulteriori limiti in background.</string>
+    <string name="about_background_restriction_huawei">Nelle Impostazioni, cerca Avvio app e seleziona %1$s. Disattiva Gestisci automaticamente e attiva Esegui in background.</string>
+    <string name="about_background_restriction_samsung">Nelle Impostazioni, cerca Limiti per l’uso in background. Apri l’elenco delle app mai sospese automaticamente e aggiungi %1$s.</string>
+    <string name="about_background_restriction_xiaomi">Nelle Impostazioni, cerca il risparmio batteria delle app, seleziona %1$s e scegli Nessuna restrizione.</string>
+    <string name="about_background_restriction_oppo">Nelle Impostazioni, cerca la gestione batteria delle app in Batteria. Seleziona %1$s e consenti l’attività in background, se l’opzione è disponibile.</string>
+    <string name="about_background_restriction_vivo">Nelle Impostazioni, cerca la gestione del consumo in background in Batteria. Seleziona %1$s e consenti l’esecuzione in background.</string>
+    <string name="about_background_restriction_motorola">Nelle Impostazioni, cerca la gestione delle app in background in Batteria. Sposta %1$s in Consenti sempre, se l’opzione è disponibile.</string>
+    <string name="about_background_restriction_google">Nelle Impostazioni, vai su App &gt; Utilizzo batteria delle app e seleziona %1$s. Attiva Consenti utilizzo in background.</string>
+    <string name="about_background_restriction_generic">Apri le impostazioni di %1$s e cerca Batteria o Utilizzo batteria dell’app. Consenti l’attività in background se il telefono offre questa opzione.</string>
     <string name="format_about_permission_status_content_description">%1$s: %2$s. Tocca per risolvere.</string>
     <string name="label_sensor_fused_provider">Provider combinato Google</string>
     <string name="label_sensor_gps_provider">Provider GPS</string>

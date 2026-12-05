@@ -552,6 +552,17 @@
     <string name="label_permission_location_services">Localització del dispositiu</string>
     <string name="label_permission_notifications">Notificacions</string>
     <string name="label_permission_battery">Optimització de la bateria</string>
+    <string name="label_permission_background_restriction">Restricció en segon pla</string>
+    <string name="permission_status_unavailable">No disponible</string>
+    <string name="about_background_restriction_status_note">Android indica aquest estat a partir de la versió 9. El telèfon pot aplicar altres límits en segon pla.</string>
+    <string name="about_background_restriction_huawei">A Configuració, cerca Inici d’aplicacions i selecciona %1$s. Desactiva la gestió automàtica i permet l’execució en segon pla.</string>
+    <string name="about_background_restriction_samsung">A Configuració, cerca Límits d’ús en segon pla. Obre la llista d’aplicacions que no se suspenen automàticament i afegeix-hi %1$s.</string>
+    <string name="about_background_restriction_xiaomi">A Configuració, cerca Estalvi de bateria d’aplicacions, selecciona %1$s i tria Sense restriccions.</string>
+    <string name="about_background_restriction_oppo">A Configuració, cerca Gestió de la bateria d’aplicacions a Bateria. Selecciona %1$s i permet l’activitat en segon pla si l’opció està disponible.</string>
+    <string name="about_background_restriction_vivo">A Configuració, cerca Gestió del consum en segon pla a Bateria. Selecciona %1$s i permet que s’executi en segon pla.</string>
+    <string name="about_background_restriction_motorola">A Configuració, cerca Gestiona les aplicacions en segon pla a Bateria. Mou %1$s a Permet sempre si l’opció està disponible.</string>
+    <string name="about_background_restriction_google">A Configuració, ves a Aplicacions &gt; Ús de la bateria de les aplicacions i selecciona %1$s. Permet l’ús en segon pla.</string>
+    <string name="about_background_restriction_generic">Obre la configuració de %1$s i cerca Bateria o Ús de la bateria de l’aplicació. Permet l’activitat en segon pla si el telèfon ofereix aquesta opció.</string>
     <string name="format_about_permission_status_content_description">%1$s: %2$s. Toca per resoldre.</string>
     <string name="label_sensor_fused_provider">Proveïdor fusionat Google</string>
     <string name="label_sensor_gps_provider">Proveïdor GPS</string>

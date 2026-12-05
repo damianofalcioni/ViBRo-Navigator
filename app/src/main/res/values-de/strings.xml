@@ -550,6 +550,17 @@
     <string name="label_permission_location_services">Gerätestandort</string>
     <string name="label_permission_notifications">Benachrichtigungen</string>
     <string name="label_permission_battery">Akkuoptimierung</string>
+    <string name="label_permission_background_restriction">Hintergrundbeschränkung</string>
+    <string name="permission_status_unavailable">Nicht verfügbar</string>
+    <string name="about_background_restriction_status_note">Android meldet diesen Status ab Version 9. Dein Smartphone kann zusätzliche Hintergrundbeschränkungen anwenden.</string>
+    <string name="about_background_restriction_huawei">Suche in den Einstellungen nach App-Start und wähle %1$s aus. Deaktiviere Automatisch verwalten und aktiviere Im Hintergrund ausführen.</string>
+    <string name="about_background_restriction_samsung">Suche in den Einstellungen nach Grenzen der Hintergrundnutzung. Öffne die Liste der Apps, die nie automatisch in den Standby versetzt werden, und füge %1$s hinzu.</string>
+    <string name="about_background_restriction_xiaomi">Suche in den Einstellungen nach App-Akkusparmodus, wähle %1$s aus und stelle Keine Beschränkungen ein.</string>
+    <string name="about_background_restriction_oppo">Suche in den Einstellungen unter Akku nach der App-Akkuverwaltung. Wähle %1$s aus und aktiviere Hintergrundaktivität zulassen, falls die Option verfügbar ist.</string>
+    <string name="about_background_restriction_vivo">Suche in den Einstellungen unter Akku nach der Verwaltung des Stromverbrauchs im Hintergrund. Wähle %1$s aus und erlaube die Ausführung im Hintergrund.</string>
+    <string name="about_background_restriction_motorola">Suche in den Einstellungen unter Akku nach der Verwaltung von Hintergrund-Apps. Verschiebe %1$s in die Liste Immer zulassen, falls die Option verfügbar ist.</string>
+    <string name="about_background_restriction_google">Öffne in den Einstellungen Apps &gt; App-Akkunutzung und wähle %1$s aus. Aktiviere Hintergrundnutzung zulassen.</string>
+    <string name="about_background_restriction_generic">Öffne die App-Einstellungen für %1$s und suche nach Akku oder App-Akkunutzung. Erlaube die Hintergrundaktivität, falls dein Smartphone diese Option anbietet.</string>
     <string name="format_about_permission_status_content_description">%1$s: %2$s. Zum Beheben tippen.</string>
     <string name="label_sensor_fused_provider">Google Fused Provider</string>
     <string name="label_sensor_gps_provider">GPS-Anbieter</string>

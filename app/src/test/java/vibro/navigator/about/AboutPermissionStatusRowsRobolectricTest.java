@@ -5,13 +5,14 @@ import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 import static org.robolectric.Shadows.shadowOf;
+import static vibro.navigator.about.AboutActivityTestSupport.clickAndReadIntent;
+import static vibro.navigator.about.AboutActivityTestSupport.idleInitialDiagnosticRender;
+import static vibro.navigator.about.AboutActivityTestSupport.registerResolvableIntent;
 
 import android.app.AlertDialog;
 import android.app.Application;
-import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
-import android.content.IntentFilter;
 import android.content.pm.PackageInfo;
 import android.os.Build;
 import android.os.Looper;
@@ -308,39 +309,10 @@ public class AboutPermissionStatusRowsRobolectricTest {
         assertTrue(status.length() > 0);
     }
 
-    private static Intent clickAndReadIntent(AboutActivity activity, int rowId) {
-        View row = activity.findViewById(rowId);
-        row.performClick();
-        return shadowOf(activity).getNextStartedActivity();
-    }
-
-    private static void idleInitialDiagnosticRender() {
-        shadowOf(Looper.getMainLooper()).idleFor(
-                AboutDiagnosticRenderScheduler.INITIAL_DIAGNOSTIC_RENDER_DELAY_MS + 50,
-                TimeUnit.MILLISECONDS
-        );
-    }
-
     private static void setBatteryOptimizationIgnored(boolean ignored) {
         Application context = ApplicationProvider.getApplicationContext();
         ShadowPowerManager powerManager = Shadow.extract(context.getSystemService("power"));
         powerManager.setIgnoringBatteryOptimizations(context.getPackageName(), ignored);
-    }
-
-    private static void registerResolvableIntent(AboutActivity activity, Intent intent) {
-        ShadowPackageManager shadowPackageManager = shadowOf(activity.getPackageManager());
-        ComponentName component = new ComponentName("com.android.settings", "com.android.settings.SettingsActivity");
-        shadowPackageManager.addActivityIfNotPresent(component);
-        shadowPackageManager.addIntentFilterForActivity(component, intentFilterFor(intent));
-    }
-
-    private static IntentFilter intentFilterFor(Intent intent) {
-        IntentFilter filter = new IntentFilter(intent.getAction());
-        filter.addCategory(Intent.CATEGORY_DEFAULT);
-        if (intent.getData() != null && intent.getData().getScheme() != null) {
-            filter.addDataScheme(intent.getData().getScheme());
-        }
-        return filter;
     }
 
     private static void installBRouterPackage() {

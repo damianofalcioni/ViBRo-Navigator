@@ -43,12 +43,12 @@ public final class AndroidFirstRunPermissions {
         this.onComplete = onComplete;
         storage = new AndroidBRouterStorageSetup(activity, state);
         steps = new Step[]{this::brouterStorage, this::runtime, this::location,
-                this::notifications, this::battery};
+                this::notifications, this::battery, this::backgroundRestriction};
         SavedStep saved = SavedStep.restore(state, storage.completedFirstRunStep());
         step = saved.index;
         waitingForResult = saved.waiting;
         folderContinuation = new FolderContinuation(state, saved, storage.completedFirstRunStep(), this::resumeSetup);
-        storage.watchFirstRun(this::advanceAfterFolder, this::resumeAfterFolder);
+        storage.watchFirstRun(this::advanceAfterFolder, folderContinuation::continueWhenResumed);
     }
 
     public void start() {
@@ -80,10 +80,6 @@ public final class AndroidFirstRunPermissions {
 
     private void advanceAfterFolder() {
         step++;
-        resumeAfterFolder();
-    }
-
-    private void resumeAfterFolder() {
         folderContinuation.continueWhenResumed();
     }
 
@@ -121,6 +117,11 @@ public final class AndroidFirstRunPermissions {
                 AndroidNavigationPreflight.newBatteryOptimizationRequestIntent(activity));
     }
 
+    private boolean backgroundRestriction() {
+        settingsDialog = AndroidBackgroundRestriction.showStartupGuidance(activity, this::launchSettings, this::next);
+        return true;
+    }
+
     private NavigationPreflight.Status status() {
         return AndroidNavigationPreflight.inspect(activity);
     }
@@ -152,7 +153,7 @@ public final class AndroidFirstRunPermissions {
         }
         return folderContinuation.acceptLegacyResult(storage, requestCode, resultCode, data)
                 || storage.handleActivityResult(requestCode, resultCode, data,
-                this::advanceAfterFolder, this::resumeAfterFolder);
+                this::advanceAfterFolder, folderContinuation::continueWhenResumed);
     }
 
     public boolean onRequestPermissionsResult(int requestCode) {

@@ -552,6 +552,17 @@
     <string name="label_permission_location_services">Τοποθεσία συσκευής</string>
     <string name="label_permission_notifications">Ειδοποιήσεις</string>
     <string name="label_permission_battery">Βελτιστοποίηση μπαταρίας</string>
+    <string name="label_permission_background_restriction">Περιορισμός στο παρασκήνιο</string>
+    <string name="permission_status_unavailable">Μη διαθέσιμο</string>
+    <string name="about_background_restriction_status_note">Το Android αναφέρει αυτήν την κατάσταση από την έκδοση 9. Το τηλέφωνο μπορεί να εφαρμόζει επιπλέον περιορισμούς στο παρασκήνιο.</string>
+    <string name="about_background_restriction_huawei">Στις Ρυθμίσεις αναζητήστε την εκκίνηση εφαρμογών και επιλέξτε %1$s. Απενεργοποιήστε την αυτόματη διαχείριση και επιτρέψτε την εκτέλεση στο παρασκήνιο.</string>
+    <string name="about_background_restriction_samsung">Στις Ρυθμίσεις αναζητήστε τα όρια χρήσης στο παρασκήνιο. Ανοίξτε τη λίστα εφαρμογών που δεν αδρανοποιούνται αυτόματα και προσθέστε το %1$s.</string>
+    <string name="about_background_restriction_xiaomi">Στις Ρυθμίσεις αναζητήστε την εξοικονόμηση μπαταρίας εφαρμογών, επιλέξτε %1$s και ορίστε Χωρίς περιορισμούς.</string>
+    <string name="about_background_restriction_oppo">Στις Ρυθμίσεις αναζητήστε τη διαχείριση μπαταρίας εφαρμογών στην ενότητα Μπαταρία. Επιλέξτε %1$s και επιτρέψτε τη δραστηριότητα στο παρασκήνιο, εφόσον υπάρχει η επιλογή.</string>
+    <string name="about_background_restriction_vivo">Στις Ρυθμίσεις αναζητήστε τη διαχείριση κατανάλωσης ενέργειας στο παρασκήνιο στην ενότητα Μπαταρία. Επιλέξτε %1$s και επιτρέψτε την εκτέλεση στο παρασκήνιο.</string>
+    <string name="about_background_restriction_motorola">Στις Ρυθμίσεις αναζητήστε τη διαχείριση εφαρμογών παρασκηνίου στην ενότητα Μπαταρία. Μετακινήστε το %1$s στη λίστα Να επιτρέπεται πάντα, εφόσον υπάρχει η επιλογή.</string>
+    <string name="about_background_restriction_google">Στις Ρυθμίσεις μεταβείτε στις Εφαρμογές &gt; Χρήση μπαταρίας εφαρμογών και επιλέξτε %1$s. Επιτρέψτε τη χρήση στο παρασκήνιο.</string>
+    <string name="about_background_restriction_generic">Ανοίξτε τις ρυθμίσεις της εφαρμογής %1$s και αναζητήστε Μπαταρία ή Χρήση μπαταρίας εφαρμογής. Επιτρέψτε τη δραστηριότητα στο παρασκήνιο, εφόσον υπάρχει η επιλογή.</string>
     <string name="format_about_permission_status_content_description">%1$s: %2$s. Πατήστε για επίλυση.</string>
     <string name="label_sensor_fused_provider">Πάροχος Google fused</string>
     <string name="label_sensor_gps_provider">Πάροχος GPS</string>

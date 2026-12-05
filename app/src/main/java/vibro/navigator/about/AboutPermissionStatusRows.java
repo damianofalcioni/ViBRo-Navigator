@@ -12,6 +12,7 @@ import vibro.navigator.android.brouter.AndroidBRouterSegmentsRepositoryFactory;
 import vibro.navigator.android.brouter.AndroidBRouterFolderAccess;
 import vibro.navigator.android.brouter.AndroidBRouterProfilesRepositoryFactory;
 import vibro.navigator.android.brouter.AndroidBRouterProfilesStorageAccess;
+import vibro.navigator.android.startup.AndroidBackgroundRestriction;
 import vibro.navigator.android.storage.AndroidLegacyExternalStorageAccess;
 import vibro.navigator.brouter.BRouterProfilesRepository;
 import vibro.navigator.android.startup.AndroidNavigationPreflight;
@@ -33,6 +34,8 @@ final class AboutPermissionStatusRows {
     private final AboutPermissionRow notificationsRow;
     @NonNull
     private final AboutPermissionRow batteryOptimizationRow;
+    @NonNull
+    private final AboutPermissionRow backgroundRestrictionRow;
     @NonNull
     private final AboutPermissionRow brouterStorageRow;
     @NonNull
@@ -76,6 +79,14 @@ final class AboutPermissionStatusRows {
                 R.id.aboutPermissionBatteryStatus,
                 AboutPermissionStatusRows::newBatteryOptimizationIntent
         );
+        backgroundRestrictionRow = new AboutPermissionRow(
+                activity,
+                R.id.aboutPermissionBackgroundRestrictionRow,
+                R.id.aboutPermissionBackgroundRestrictionMark,
+                R.id.aboutPermissionBackgroundRestrictionLabel,
+                R.id.aboutPermissionBackgroundRestrictionStatus,
+                () -> AndroidBackgroundRestriction.openSettings(activity)
+        );
         brouterStorageRow = new AboutPermissionRow(
                 activity,
                 R.id.aboutPermissionBRouterStorageRow,
@@ -92,6 +103,7 @@ final class AboutPermissionStatusRows {
         locationServicesRow.render(status.locationEnabled);
         notificationsRow.render(status.hasNotificationAccess());
         renderBatteryOptimization(status);
+        renderBackgroundRestriction();
         renderBRouterStorage();
     }
 
@@ -132,6 +144,15 @@ final class AboutPermissionStatusRows {
             return;
         }
         batteryOptimizationRow.render(true);
+    }
+
+    private void renderBackgroundRestriction() {
+        AndroidBackgroundRestriction.Status status = AndroidBackgroundRestriction.inspect(activity);
+        if (status == AndroidBackgroundRestriction.Status.UNAVAILABLE) {
+            backgroundRestrictionRow.renderUnavailable();
+            return;
+        }
+        backgroundRestrictionRow.render(status == AndroidBackgroundRestriction.Status.NOT_RESTRICTED);
     }
 
     @NonNull
