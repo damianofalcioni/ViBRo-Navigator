@@ -57,6 +57,7 @@ public final class NavigationSession {
             return false;
         }
         paused = true;
+        components.tripStatsTracker.breakLocationContinuity();
         components.headingResolver.clearRouteDisagreement();
         components.routeState.clearMotionEvidence(true);
         components.straightLineState.clearMotionEvidence();

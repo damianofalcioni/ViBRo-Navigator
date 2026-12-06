@@ -159,7 +159,8 @@ final class NavigationSessionLocationEvaluator {
                 locationState.isLikelyStationary(nowMs),
                 update.startsNewSegment(),
                 stationarySleepEndedAtMs,
-                locationState.isMotionKnown(nowMs)
+                locationState.isMotionKnown(nowMs),
+                expectedUpdateIntervalMs
         );
         stationarySleepEndedAtMs = -1L;
         routeRequestManager.clearRouteFailure();

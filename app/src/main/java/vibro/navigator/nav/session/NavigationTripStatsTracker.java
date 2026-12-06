@@ -73,17 +73,28 @@ final class NavigationTripStatsTracker {
 
     void recordAcceptedLocation(NavigationLocation location, long nowElapsedMs, float displaySpeedMps,
             boolean likelyStationary, boolean startNewSegment, long stationarySleepEndedAtMs, boolean motionKnown) {
+        recordAcceptedLocation(location, nowElapsedMs, displaySpeedMps, likelyStationary, startNewSegment,
+                stationarySleepEndedAtMs, motionKnown, 0L);
+    }
+
+    void recordAcceptedLocation(NavigationLocation location, long nowElapsedMs, float displaySpeedMps,
+            boolean likelyStationary, boolean startNewSegment, long stationarySleepEndedAtMs, boolean motionKnown,
+            long expectedUpdateIntervalMs) {
         if (!started) {
             return;
         }
         motionStats.record(location, nowElapsedMs, likelyStationary, startNewSegment,
-                stationarySleepEndedAtMs, motionKnown);
+                stationarySleepEndedAtMs, motionKnown, expectedUpdateIntervalMs);
         if (location.getElapsedRealtimeMs() < 0
                 || NavigationMotionState.isFresh(location.getElapsedRealtimeMs(), nowElapsedMs)) {
             maxSpeedMps = maxSpeed(maxSpeedMps, displaySpeedMps);
         }
         acceptedFixCount++;
         lastAcceptedFixElapsedMs = nowElapsedMs;
+    }
+
+    void breakLocationContinuity() {
+        motionStats.breakLocationContinuity();
     }
 
     void recordScreenInteractive(boolean interactive, long nowElapsedMs) {
