@@ -13,3 +13,9 @@ Before the fix, `gradlew.bat testGplayDebugUnitTest --tests '*NavigationMovingEv
 ```
 
 The final check passed all 55 focused tests in each flavor, both Android lint tasks with no issues, and the PMD complexity check. The Gradle 10 compatibility notice also appeared on the baseline. `git diff --check` passed. No on-device run was possible without a connected device.
+
+## Routine-use regression review
+
+Reviewed `3b901c9e` against `main` at `ba790496`, including the requested cadence, motion expiry, provider recovery, pause and intentional stationary sleep paths. The review focused on meaningful regressions in routine use. It used code inspection and `git diff --check` because lint and tests were already passing.
+
+One regression remains in routed navigation. `NavigationSessionLocationEvaluator` records the trip fix before `NavigationRouteEvaluator` runs off-track verification. A fresh same-provider fix that reports movement after a scheduled long gap can permanently add the full interval and a distance segment to an unverified off-route position. At a 60-second cadence the baseline credits at most the initial 10 seconds of motion and adds no distance segment for that gap. Returning to the route during verification leaves the new credit in the trip totals. A follow-up should gate trip settlement and the distance anchor on route position verification, with coverage for a sparse off-route fix followed by an on-route correction. The review did not change app code.
