@@ -151,3 +151,9 @@ The original scheduler-driven replays recovered 6 seconds and 47.4 m for a right
 $filters = @('--tests','*NavigationSparseTripStatsIntegrationTest','--tests','*NavigationMovingEvidenceIntegrationTest','--tests','*NavigationTrip*','--tests','*NavigationStationarySleepTripStatsTest','--tests','*NavigationServiceLocationPauseTest','--tests','*NavigationReacquisitionRouteTest','--tests','*OffTrackPositionVerificationTest')
 .\gradlew.bat testGplayDebugUnitTest @filters testFdroidDebugUnitTest @filters lintGplayDebug lintFdroidDebug complexityCheck --offline --continue --max-workers 4 --console=plain
 ```
+
+## Routine-use review after measured trip timing
+
+Compared `b361b8b6` with `main` at `ba790496`. A standalone Java replay used the scheduler-driven routed session and two accurate 3-second fixes after the first detour observation. On a near-straight rejoin at constant speed, omitting only the return fix's speed accuracy reduced the branch's credited travel from 6 seconds and 149.7 m to zero. `main` credited the same 6 seconds and 149.7 m in both variants, and the session still classified the return fix as moving. When the driver instead rejoined and braked to a stop from 12 m/s, `main` credited 6 seconds and 35.8 m from the supported moving observations. The branch again credited zero. The early-return path requires trustworthy speed metadata on both connectors and discards the entire provisional buffer if the last fix cannot corroborate it. A follow-up should preserve independently supported travel without accepting an unverified return connector.
+
+Ran `& .codex-temp/trip-stats-additional-review/run-review.ps1 -Replay TripReviewFollowup` and `git diff --check main...HEAD`. App code was unchanged. Lint, the test suites, and device checks were skipped.
