@@ -66,3 +66,18 @@ When slow progress fits within the two accuracy radii, the scheduled interval pa
 ## Follow-up routine-use check
 
 Reviewed `a118ee5a` against `main` at `ba790496`. A standalone session replay with both revisions returned identical moving time, stationary time, distance and maximum speed for one-second fixes, manual pause and resume, provider reacquisition, GPS-to-fused handover, and a 30-second stationary sleep followed by movement. Inspected the shared trip snapshot and location scheduling paths. No additional meaningful regression was found beyond the three findings above. `git diff --check origin/main...HEAD` passed. Lint, test suites, and device checks were skipped.
+
+## Fix the three reported trip-statistics regressions
+
+The user asked to fix all three outstanding findings on the current branch. Preserve the existing sparse timing and stop-and-go protections. Stage ordinary trip travel during off-route verification and commit it only when the off-route fixes are confirmed. Apply an upper plausibility bound to sparse displacement when both endpoint speeds are trustworthy. Mark the moving average as partial with its covered moving duration when some credited moving time is excluded. Add targeted regression coverage and validate both Android flavors.
+
+The original scheduler-driven replays recovered 9 seconds and 224.6 m of confirmed detour travel, added zero distance for the sideways drift and correction, and marked the slow-walk moving average as partial with 65 seconds of coverage. A standalone run of the sparse trip, off-track verification, and trip formatter tests passed all 12 tests after the maintainability refactor.
+
+The initial Gradle run used `.\gradlew.bat testGplayDebugUnitTest testFdroidDebugUnitTest lintGplayDebug lintFdroidDebug complexityCheck --offline --continue --max-workers 4 --console=plain`. It passed all 2,541 Google Play tests, 2,401 F-Droid tests, and both lint tasks. Its PMD task flagged method complexity and coupling on the initial implementation. The changed sources passed a standalone PMD run after the refactor. The initial Gradle log is `.codex-temp/sparse-trip-three-fixes-validation.log`. No connected device appeared in `adb devices -l`.
+
+The final Gradle run passed all 64 focused tests in each flavor, both Android lint tasks, and the PMD complexity check. The log is `.codex-temp/sparse-trip-three-fixes-verified.log`. `git diff --check` passed.
+
+```powershell
+$filters = @('--tests', '*NavigationSparseTripStatsIntegrationTest', '--tests', '*NavigationMovingEvidenceIntegrationTest', '--tests', '*NavigationTrip*', '--tests', '*NavigationStationarySleepTripStatsTest', '--tests', '*NavigationServiceLocationPauseTest', '--tests', '*NavigationReacquisitionRouteTest', '--tests', '*OffTrackPositionVerificationTest')
+.\gradlew.bat testGplayDebugUnitTest @filters testFdroidDebugUnitTest @filters lintGplayDebug lintFdroidDebug complexityCheck --offline --continue --max-workers 4 --console=plain
+```

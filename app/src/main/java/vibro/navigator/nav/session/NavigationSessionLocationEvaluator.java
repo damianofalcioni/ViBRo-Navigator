@@ -4,6 +4,7 @@ import android.content.Context;
 import vibro.navigator.nav.location.NavigationLocation;
 
 import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
 
 import java.util.Collections;
 
@@ -14,6 +15,8 @@ import vibro.navigator.nav.location.NavigationLocationController;
 import vibro.navigator.nav.location.NavigationLocationUpdateResult;
 import vibro.navigator.nav.model.NavigationRequest;
 import vibro.navigator.nav.routing.NavigationRouteRequestManager;
+
+import static vibro.navigator.nav.guidance.NavigationRouteDeviationHandler.PositionVerification.NONE;
 
 final class NavigationSessionLocationEvaluator {
     private static final String TAG = "NavigationSession";
@@ -154,7 +157,7 @@ final class NavigationSessionLocationEvaluator {
         acceptedFixHistory.record(filtered);
         routeRequestManager.clearRouteFailure();
         if (!currentRequest.isComplete()) {
-            recordTripLocation(update, nowMs, expectedUpdateIntervalMs, true);
+            recordTripLocation(update, nowMs, expectedUpdateIntervalMs, null);
             routeRequestManager.markInvalidRequest(textResources);
             AppLogger.e(TAG, "Skipping route evaluation because the request is incomplete "
                     + currentRequest.describe(), null);
@@ -168,7 +171,7 @@ final class NavigationSessionLocationEvaluator {
         }
 
         if (currentRequest.isStraightLine()) {
-            recordTripLocation(update, nowMs, expectedUpdateIntervalMs, true);
+            recordTripLocation(update, nowMs, expectedUpdateIntervalMs, null);
             long fastChecksUntilMs = warmupController.fastChecksUntilMsForEvaluation(nowMs, expectedUpdateIntervalMs);
             NavigationRouteEvaluation evaluation = straightLineState.evaluateLocation(
                     currentRequest,
@@ -211,7 +214,7 @@ final class NavigationSessionLocationEvaluator {
                 update.shouldVerifyRoutePosition(),
                 update.shouldUseRecoveryTurnTiming()
         );
-        recordTripLocation(update, nowMs, expectedUpdateIntervalMs, !evaluation.isPositionHeldForVerification());
+        recordTripLocation(update, nowMs, expectedUpdateIntervalMs, evaluation);
         routeState.recordRecalculationFixPath(
                 filtered,
                 evaluation,
@@ -243,7 +246,7 @@ final class NavigationSessionLocationEvaluator {
     }
 
     private void recordTripLocation(NavigationSessionLocationState.Update update, long nowMs,
-            long expectedUpdateIntervalMs, boolean positionUsable) {
+            long expectedUpdateIntervalMs, @Nullable NavigationRouteEvaluation evaluation) {
         NavigationLocation filtered = update.getFilteredLocation();
         tripStatsTracker.recordAcceptedLocation(
                 filtered,
@@ -252,8 +255,9 @@ final class NavigationSessionLocationEvaluator {
                 locationState.isLikelyStationary(nowMs),
                 update.startsNewSegment(),
                 stationarySleepEndedAtMs,
-                positionUsable && locationState.isMotionKnown(nowMs),
-                expectedUpdateIntervalMs
+                locationState.isMotionKnown(nowMs),
+                expectedUpdateIntervalMs,
+                evaluation != null ? evaluation.positionVerification() : NONE
         );
         stationarySleepEndedAtMs = -1L;
     }

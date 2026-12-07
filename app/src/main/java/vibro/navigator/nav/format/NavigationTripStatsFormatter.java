@@ -80,11 +80,14 @@ public final class NavigationTripStatsFormatter {
             @NonNull NavTripStatus status,
             long nowElapsedMs
     ) {
-        return formatSpeedField(
-                resources,
-                status,
-                averageSpeedMps(status.movingAverageDistanceMeters, status.movingAverageDurationMs(nowElapsedMs))
-        );
+        long coveredMs = status.movingAverageDurationMs(nowElapsedMs);
+        boolean partial = coveredMs < status.movingDurationMs(nowElapsedMs);
+        if (partial && coveredMs == 0L) {
+            return resources.getString(R.string.nav_status_unavailable);
+        }
+        String speed = formatSpeedField(resources, status, averageSpeedMps(status.movingAverageDistanceMeters, coveredMs));
+        return partial ? resources.getString(R.string.format_nav_partial_duration, speed, formatDuration(resources, coveredMs))
+                : speed;
     }
 
     @NonNull
@@ -144,7 +147,7 @@ public final class NavigationTripStatsFormatter {
             return resources.getString(R.string.nav_status_unavailable);
         }
         String amount = resources.getString(R.string.format_nav_battery_used_mah, estimate.milliAmpHours);
-        return estimate.wholeTrip ? amount : resources.getString(R.string.format_nav_battery_partial_usage,
+        return estimate.wholeTrip ? amount : resources.getString(R.string.format_nav_partial_duration,
                 amount, formatDuration(resources, estimate.coveredDurationMs()));
     }
 

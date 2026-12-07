@@ -1,6 +1,8 @@
 package vibro.navigator.nav.session;
 
 import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
+import vibro.navigator.nav.guidance.NavigationRouteDeviationHandler.PositionVerification;
 import vibro.navigator.nav.location.NavigationLocation;
 import vibro.navigator.nav.location.NavigationMotionState;
 import vibro.navigator.nav.model.NavTripStatus;
@@ -16,6 +18,7 @@ final class NavigationTripStatsTracker {
     private long lastAcceptedFixElapsedMs = NO_ACCEPTED_FIX;
     private long lastScreenTransitionElapsedMs = NO_SCREEN_TRANSITION;
     private final NavigationTripMotionStats motionStats = new NavigationTripMotionStats();
+    @Nullable private NavigationTripMotionStats detourStats;
     private long screenOnDurationMs;
     private long screenOffDurationMs;
     private float maxSpeedMps = Float.NaN;
@@ -30,6 +33,7 @@ final class NavigationTripStatsTracker {
         lastAcceptedFixElapsedMs = NO_ACCEPTED_FIX;
         lastScreenTransitionElapsedMs = NO_SCREEN_TRANSITION;
         motionStats.reset();
+        detourStats = null;
         screenOnDurationMs = 0L;
         screenOffDurationMs = 0L;
         maxSpeedMps = Float.NaN;
@@ -80,11 +84,20 @@ final class NavigationTripStatsTracker {
     void recordAcceptedLocation(NavigationLocation location, long nowElapsedMs, float displaySpeedMps,
             boolean likelyStationary, boolean startNewSegment, long stationarySleepEndedAtMs, boolean motionKnown,
             long expectedUpdateIntervalMs) {
+        recordAcceptedLocation(location, nowElapsedMs, displaySpeedMps, likelyStationary, startNewSegment,
+                stationarySleepEndedAtMs, motionKnown, expectedUpdateIntervalMs, PositionVerification.NONE);
+    }
+
+    void recordAcceptedLocation(NavigationLocation location, long nowElapsedMs, float displaySpeedMps,
+            boolean likelyStationary, boolean startNewSegment, long stationarySleepEndedAtMs, boolean motionKnown,
+            long expectedUpdateIntervalMs, PositionVerification verification) {
         if (!started) {
             return;
         }
+        recordDetour(location, nowElapsedMs, likelyStationary, startNewSegment, motionKnown, verification);
+        boolean usable = verification == PositionVerification.NONE || verification == PositionVerification.CONFIRMED_OFF_ROUTE;
         motionStats.record(location, nowElapsedMs, likelyStationary, startNewSegment,
-                stationarySleepEndedAtMs, motionKnown, expectedUpdateIntervalMs);
+                stationarySleepEndedAtMs, usable && motionKnown, expectedUpdateIntervalMs);
         if (location.getElapsedRealtimeMs() < 0
                 || NavigationMotionState.isFresh(location.getElapsedRealtimeMs(), nowElapsedMs)) {
             maxSpeedMps = maxSpeed(maxSpeedMps, displaySpeedMps);
@@ -93,8 +106,27 @@ final class NavigationTripStatsTracker {
         lastAcceptedFixElapsedMs = nowElapsedMs;
     }
 
+    private void recordDetour(NavigationLocation location, long nowElapsedMs, boolean stationary,
+            boolean newSegment, boolean motionKnown, PositionVerification verification) {
+        if (verification == PositionVerification.NONE || verification == PositionVerification.RETURNED_TO_ROUTE) {
+            detourStats = null;
+        } else if (verification == PositionVerification.STARTED) {
+            detourStats = new NavigationTripMotionStats();
+        }
+        if (detourStats == null) {
+            return;
+        }
+        // Only ordinary fresh-fix intervals can contribute while the detour is provisional.
+        detourStats.record(location, nowElapsedMs, stationary, newSegment, -1L, motionKnown, 0L);
+        if (verification == PositionVerification.CONFIRMED_OFF_ROUTE) {
+            motionStats.creditDetour(detourStats);
+            detourStats = null;
+        }
+    }
+
     void breakLocationContinuity() {
         motionStats.breakLocationContinuity();
+        detourStats = null;
     }
 
     void recordScreenInteractive(boolean interactive, long nowElapsedMs) {

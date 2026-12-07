@@ -22,8 +22,16 @@ public final class NavigationRouteDeviationHandler {
         positionVerification.reset();
     }
 
-    public boolean shouldVerifyPosition(NavigationLocation location, double distance, double accuracy, long nowMs) {
-        return positionVerification.shouldHold(location, distance, accuracy, nowMs);
+    public PositionVerification verifyPosition(NavigationLocation location, double distance, double accuracy, long nowMs) {
+        return positionVerification.evaluate(location, distance, accuracy, nowMs);
+    }
+
+    public enum PositionVerification {
+        NONE, STARTED, PENDING, CONFIRMED_OFF_ROUTE, RETURNED_TO_ROUTE;
+
+        public boolean holdsGuidance(boolean routeBeelineActive) {
+            return this != NONE && !routeBeelineActive;
+        }
     }
 
     public NavigationRouteDeviationHandler(@NonNull NavigationRouteProgressTracker progressTracker) {

@@ -34,6 +34,12 @@ final class NavigationTripMotionStats {
         lastLocation = null;
     }
 
+    void creditDetour(NavigationTripMotionStats detour) {
+        distanceMeters += detour.distanceMeters;
+        movingMs += detour.movingMs;
+        stationaryMs += detour.stationaryMs;
+    }
+
     void record(NavigationLocation location, long nowMs, boolean stopped, boolean newSegment,
             long sleepEndedMs, boolean known, long expectedUpdateIntervalMs) {
         long sleepMs = sleepDurationMs(sleepEndedMs, nowMs);
@@ -89,7 +95,8 @@ final class NavigationTripMotionStats {
         }
         double distance = connectingDistanceMeters(location);
         double positionUncertainty = (double) lastLocation.getProviderAccuracy() + location.getProviderAccuracy();
-        double supportedDistance = distance > positionUncertainty ? distance : 0;
+        double supportedDistance = NavigationScheduledTripInterval.supportedDistance(
+                lastLocation, location, distance, positionUncertainty);
         boolean continuousMotion = supportedDistance > 0 && NavigationScheduledTripInterval.supportsContinuousMovement(
                 lastLocation, location, distance + positionUncertainty);
         long creditedTime = settleTime(false, nowMs, 0, continuousMotion);

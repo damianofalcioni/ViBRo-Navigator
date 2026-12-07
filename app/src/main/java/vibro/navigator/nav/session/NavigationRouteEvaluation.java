@@ -7,6 +7,7 @@ import java.util.Collections;
 import java.util.List;
 
 import vibro.navigator.nav.guidance.NavigationRerouteNotice;
+import vibro.navigator.nav.guidance.NavigationRouteDeviationHandler.PositionVerification;
 import vibro.navigator.nav.guidance.NavigationTurnEvent;
 import vibro.navigator.nav.guidance.NavigationWrongDirectionNotice;
 import vibro.navigator.nav.guidance.RouteDeviationPolicy;
@@ -20,7 +21,7 @@ public final class NavigationRouteEvaluation {
     private final boolean requestBeelineRecovery;
     private final boolean stableOnRouteSample;
     private final boolean forwardProgress;
-    private final boolean positionHeldForVerification;
+    private final PositionVerification positionVerification;
     private final long suggestedUpdateIntervalMs;
     @Nullable
     final NavigationRouteRecalculationReason recalculationReason;
@@ -54,16 +55,16 @@ public final class NavigationRouteEvaluation {
             boolean requestBeelineRecovery) {
         this(shouldRecalculateRoute, stableOnRouteSample, suggestedUpdateIntervalMs, recalculationReason,
                 pendingDeviationReason, rerouteNotice, wrongDirectionNotice, turnEvents, requestBeelineRecovery,
-                false, false);
+                false, PositionVerification.NONE);
     }
 
     private NavigationRouteEvaluation(boolean shouldRecalculateRoute, boolean stableOnRouteSample,
             long suggestedUpdateIntervalMs, NavigationRouteRecalculationReason recalculationReason,
             RouteDeviationPolicy.Reason pendingDeviationReason, NavigationRerouteNotice rerouteNotice,
             NavigationWrongDirectionNotice wrongDirectionNotice, List<NavigationTurnEvent> turnEvents,
-            boolean requestBeelineRecovery, boolean forwardProgress, boolean positionHeldForVerification) {
+            boolean requestBeelineRecovery, boolean forwardProgress, PositionVerification positionVerification) {
         this.forwardProgress = forwardProgress;
-        this.positionHeldForVerification = positionHeldForVerification;
+        this.positionVerification = positionVerification;
         this.requestBeelineRecovery = requestBeelineRecovery;
         this.shouldRecalculateRoute = shouldRecalculateRoute;
         this.stableOnRouteSample = stableOnRouteSample;
@@ -176,16 +177,17 @@ public final class NavigationRouteEvaluation {
     static NavigationRouteEvaluation keepForwardRoute(List<NavigationTurnEvent> turnEvents, long intervalMs,
             boolean stable, boolean forward) {
         return new NavigationRouteEvaluation(false, stable, intervalMs, null, null, null,
-                null, turnEvents, false, forward, false);
+                null, turnEvents, false, forward, PositionVerification.NONE);
     }
 
-    static NavigationRouteEvaluation holdForOffTrackPositionVerification(long intervalMs) {
+    static NavigationRouteEvaluation holdForOffTrackPositionVerification(long intervalMs,
+            PositionVerification positionVerification) {
         return new NavigationRouteEvaluation(false, false, intervalMs, null, null, null,
-                null, Collections.emptyList(), false, false, true);
+                null, Collections.emptyList(), false, false, positionVerification);
     }
 
-    boolean isPositionHeldForVerification() {
-        return positionHeldForVerification;
+    PositionVerification positionVerification() {
+        return positionVerification;
     }
 
     public long getSuggestedUpdateIntervalMs() {

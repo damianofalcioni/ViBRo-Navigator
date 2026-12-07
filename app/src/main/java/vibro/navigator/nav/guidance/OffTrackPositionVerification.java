@@ -1,5 +1,6 @@
 package vibro.navigator.nav.guidance;
 
+import vibro.navigator.nav.guidance.NavigationRouteDeviationHandler.PositionVerification;
 import vibro.navigator.nav.location.NavigationLocation;
 
 /** Verify surprising off-route reacquisition before it can advance guidance or travel history. */
@@ -19,28 +20,35 @@ final class OffTrackPositionVerification {
         stableSamples = 0;
     }
 
-    boolean shouldHold(NavigationLocation location, double distance, double accuracy, long nowMs) {
+    PositionVerification evaluate(NavigationLocation location, double distance, double accuracy, long nowMs) {
         long time = location.getElapsedRealtimeOrTimeMs();
         if (time <= lastMeasurementMs) {
-            return verifying;
+            return verifying ? PositionVerification.PENDING : PositionVerification.NONE;
         }
         long gap = lastMeasurementMs < 0 ? 0 : time - lastMeasurementMs;
         boolean outside = distance > RouteDeviationPolicy.resolveOffTrackThresholdMeters(accuracy);
-        updateVerification(gap, outside, distance, nowMs);
+        boolean restarted = updateVerification(gap, outside, distance, nowMs);
         lastMeasurementMs = time;
-        if (!verifying) {
-            return false;
-        }
-        stableSamples++;
-        boolean settled = stableSamples >= 3 && nowMs - stableSinceMs >= MIN_STABLE_SPAN_MS;
-        if (!outside || settled) {
-            verifying = false;
-        }
-        // The recovery observation itself never supplies arrival/departure evidence.
-        return true;
+        return verificationResult(outside, restarted, nowMs);
     }
 
-    private void updateVerification(long gap, boolean outside, double distance, long nowMs) {
+    private PositionVerification verificationResult(boolean outside, boolean restarted, long nowMs) {
+        if (!verifying) {
+            return PositionVerification.NONE;
+        }
+        stableSamples++;
+        if (!outside) {
+            verifying = false;
+            return PositionVerification.RETURNED_TO_ROUTE;
+        }
+        if (stableSamples >= 3 && nowMs - stableSinceMs >= MIN_STABLE_SPAN_MS) {
+            verifying = false;
+            return PositionVerification.CONFIRMED_OFF_ROUTE;
+        }
+        return restarted ? PositionVerification.STARTED : PositionVerification.PENDING;
+    }
+
+    private boolean updateVerification(long gap, boolean outside, double distance, long nowMs) {
         boolean returning = verifying && distance + 3 < verificationDistance;
         boolean start = gap >= SPARSE_GAP_MS && outside;
         if (start || returning || (verifying && gap > MAX_VERIFICATION_GAP_MS)) {
@@ -48,6 +56,8 @@ final class OffTrackPositionVerification {
             stableSinceMs = nowMs;
             stableSamples = 0;
             verificationDistance = distance;
+            return true;
         }
+        return false;
     }
 }
