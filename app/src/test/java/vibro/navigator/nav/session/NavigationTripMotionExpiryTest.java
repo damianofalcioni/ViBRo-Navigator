@@ -96,15 +96,15 @@ public class NavigationTripMotionExpiryTest {
     }
 
     @Test
-    public void aDelayedStopCannotCountTimeAlreadySettledAsMoving() {
+    public void aDelayedStopBoundsTheEarlierMotionAtTheMeasuredStop() {
         tracker.start(1_000);
         accept(1_000, 1_000, 0, false);
         tracker.recordAcceptedLocation(fix(GPS_PROVIDER, 10_000, 1), 13_000, 0f, true, false, -1, true, 12_000);
         accept(16_000, 16_000, 1, true);
 
         var stats = tracker.snapshot();
-        assertEquals(10_000, stats.movingDurationMs);
-        assertEquals(5_000, stats.stationaryDurationMs);
+        assertEquals(9_000, stats.movingDurationMs);
+        assertEquals(6_000, stats.stationaryDurationMs);
     }
 
     @Test

@@ -9,6 +9,72 @@ import static vibro.navigator.nav.session.NavigationSparseTripStatsIntegrationTe
 
 public class NavigationTripContinuityIntegrationTest {
     @Test
+    public void aGeometricallyCorroboratedRejoinCanLackSpeedAccuracy() {
+        NavigationSession session = startDriving(true);
+        acceptFix(session, 70_000, 60_000, 1_725, 45, 4, 25);
+        var held = session.components.tripStatsTracker.snapshot();
+        double middleEast = 1_725 + Math.sqrt(75 * 75 - 17 * 17);
+        acceptFix(session, 73_000, 3_000, middleEast, 28, 4, 25);
+        double returnEast = middleEast + Math.sqrt(75 * 75 - 20 * 20);
+        acceptFix(session, 76_000, 76_000, 3_000, returnEast, 8, 4, 25, Float.NaN);
+
+        var rejoined = session.components.tripStatsTracker.snapshot();
+        assertEquals(6_000, rejoined.movingDurationMs - held.movingDurationMs);
+        assertEquals(150, rejoined.travelledDistanceMeters - held.travelledDistanceMeters, 1);
+    }
+
+    @Test
+    public void rejoiningAtAStopPreservesTheEarlierDetourLeg() {
+        NavigationSession session = startDriving(true);
+        acceptFix(session, 70_000, 60_000, 1_725, 35, 4, 12);
+        var held = session.components.tripStatsTracker.snapshot();
+        double middleEast = 1_725 + Math.sqrt(36 * 36 - 6 * 6);
+        acceptFix(session, 73_000, 3_000, middleEast, 29, 4, 12);
+        acceptFix(session, 76_000, 3_000, middleEast, 10, 4, 0);
+
+        var rejoined = session.components.tripStatsTracker.snapshot();
+        assertEquals(6_000, rejoined.movingDurationMs - held.movingDurationMs);
+        assertEquals(36, rejoined.travelledDistanceMeters - held.travelledDistanceMeters, 1);
+    }
+
+    @Test
+    public void aTwelveSecondOffRouteCorrectionCannotAddTripDistance() {
+        NavigationSession session = NavigationMovingEvidenceIntegrationTest.start(true);
+        long time = 1_000;
+        long interval = 3_000;
+        double east = 0;
+        while (interval < 12_000 && time < 120_000) {
+            time += interval;
+            east += interval * 0.004;
+            interval = acceptFix(session, time, interval, east, 0, 5, 4).getSuggestedUpdateIntervalMs();
+        }
+        assertEquals(12_000, interval);
+        var before = session.components.tripStatsTracker.snapshot();
+        var offRoute = acceptFix(session, time + interval, interval, east + 48, 30, 12, 4);
+        assertEquals(1_000, offRoute.getSuggestedUpdateIntervalMs());
+        acceptFix(session, time + interval + 1_000, 1_000, east + 52, 0, 5, 4);
+
+        var corrected = session.components.tripStatsTracker.snapshot();
+        assertEquals(10_000, corrected.movingDurationMs - before.movingDurationMs);
+        assertEquals(before.travelledDistanceMeters, corrected.travelledDistanceMeters, 0);
+    }
+
+    @Test
+    public void timeOnlyPrefixDoesNotEraseDistanceBetweenQueuedFreshFixes() {
+        NavigationSession session = startDriving(true);
+        var before = session.components.tripStatsTracker.snapshot();
+        for (long step = 3_000; step <= 15_000; step += 3_000) {
+            long measuredAt = 10_000 + step;
+            long receivedAt = Math.max(measuredAt, 20_500);
+            acceptFix(session, measuredAt, receivedAt, 3_000, 225 + step * 0.025, 0, 5, 25, 0.25f);
+        }
+
+        var after = session.components.tripStatsTracker.snapshot();
+        assertEquals(15_000, after.movingDurationMs - before.movingDurationMs);
+        assertEquals(300, after.travelledDistanceMeters - before.travelledDistanceMeters, 1);
+    }
+
+    @Test
     public void twoPlausibleLegsAroundARightAngleCanCorroborateARejoin() {
         NavigationSession session = startDriving(true);
         acceptFix(session, 70_000, 60_000, 1_725, 27, 4, 8);
@@ -23,15 +89,17 @@ public class NavigationTripContinuityIntegrationTest {
 
     @Test
     public void aCorrectionThatDoublesBackCannotCorroborateARejoin() {
-        NavigationSession session = startDriving(true);
-        acceptFix(session, 70_000, 60_000, 1_725, 14, 4, 8);
-        var held = session.components.tripStatsTracker.snapshot();
-        acceptFix(session, 73_000, 3_000, 1_725, 38, 4, 8);
-        acceptFix(session, 76_000, 3_000, 1_725, 11, 4, 8);
+        for (float speedAccuracy : new float[] {0.25f, Float.NaN}) {
+            NavigationSession session = startDriving(true);
+            acceptFix(session, 70_000, 60_000, 1_725, 14, 4, 8);
+            var held = session.components.tripStatsTracker.snapshot();
+            acceptFix(session, 73_000, 3_000, 1_725, 38, 4, 8);
+            acceptFix(session, 76_000, 76_000, 3_000, 1_725, 11, 4, 8, speedAccuracy);
 
-        var rejoined = session.components.tripStatsTracker.snapshot();
-        assertEquals(held.movingDurationMs, rejoined.movingDurationMs);
-        assertEquals(held.travelledDistanceMeters, rejoined.travelledDistanceMeters, 0);
+            var rejoined = session.components.tripStatsTracker.snapshot();
+            assertEquals(held.movingDurationMs, rejoined.movingDurationMs);
+            assertEquals(held.travelledDistanceMeters, rejoined.travelledDistanceMeters, 0);
+        }
     }
 
     @Test

@@ -173,3 +173,16 @@ Routed and Straight Line stationary-sleep and wake replays matched `main` with i
 ## Routine-use review of reroute and round-trip arrival
 
 Compared `c9de523c` with `main` at `ba790496` using `& .codex-temp/trip-stats-additional-review/run-review.ps1 -Replay TripRouteHandoffReview`. The replay drove a wrong turn through automatic reroute and destination arrival, then completed a Round Trip. Both revisions produced the same reroute timing, turn and arrival events, accepted-fix count, moving time, stationary time and distance at one-second and three-second fix cadences. The renamed localized duration format preserved its exact text and placeholders in all 18 resource files. No further meaningful routine-use regression was identified. `git diff --check main...HEAD` passed. App code was unchanged. Lint, the test suites and device checks were skipped.
+
+## Fix the three confirmed trip-statistics regressions
+
+The user asked to fix all three open findings. Keep guidance timing and the original sparse-stop and GPS-correction safeguards. Use an independently verified trip position at the 10-second motion expiry while retaining the existing guidance verification threshold. Allow a geometrically plausible return without trustworthy positive speed to corroborate earlier detour travel. A stop or unknown motion supplies position evidence without adding distance for its connector. Bound time-only credit by the next fresh chronological measurement so it cannot consume a later measured connector.
+
+The scheduler-driven replays in `.codex-temp/trip-stats-additional-review/fix-latest-replays.log` reproduced the findings on `2a05c3f` and verified all three fixes. The short rejoin recovered 6 seconds and 149.7 m without speed accuracy. The stopping rejoin recovered 6 seconds and 35.8 m. The 12-second off-route correction added zero distance and still requested the same 1-second follow-up. Queued fresh fixes recovered 299.7 m, up from 124.9 m, and the next interval following a delayed 8-second fix recovered 191.8 m. Reroute and Round Trip turn and arrival events were unchanged. Added focused integration coverage for each regression and kept the control for a GPS correction that doubles back.
+
+The final Gradle run passed 81 focused tests per flavor, Android lint for Google Play and F-Droid, and the PMD complexity check. The earlier runs passed tests and lint and flagged complexity, which was resolved by extracting the prefix boundary and reusing the measured-fix chronology check. The final log is `.codex-temp/trip-stats-additional-review/fix-latest-verified.log`. `git diff --check` passed. No device appeared in `adb devices -l`.
+
+```powershell
+$filters=@('--tests','*NavigationSparseTripStatsIntegrationTest','--tests','*NavigationMovingEvidenceIntegrationTest','--tests','*NavigationTrip*','--tests','*NavigationStationarySleepTripStatsTest','--tests','*NavigationServiceLocationPauseTest','--tests','*NavigationReacquisitionRouteTest','--tests','*OffTrackPositionVerificationTest')
+.\gradlew.bat testGplayDebugUnitTest @filters testFdroidDebugUnitTest @filters lintGplayDebug lintFdroidDebug complexityCheck --offline --continue --max-workers 4 --console=plain
+```

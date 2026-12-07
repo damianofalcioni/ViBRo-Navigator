@@ -17,11 +17,15 @@ final class NavigationScheduledTripInterval {
     static boolean matchesCadence(NavigationLocation previous, NavigationLocation current,
             long receiptGapMs, long expectedIntervalMs) {
         long gapLimitMs = Math.min(expectedIntervalMs, MAX_INTERVAL_MS) + FIX_SLACK_MS;
+        long measurementGapMs = current.getElapsedRealtimeMs() - previous.getElapsedRealtimeMs();
+        return expectedIntervalMs > 0 && hasChronologicalMeasurements(previous, current)
+                && measurementGapMs <= gapLimitMs && receiptGapMs <= gapLimitMs;
+    }
+
+    static boolean hasChronologicalMeasurements(NavigationLocation previous, NavigationLocation current) {
         long previousMeasurementMs = previous.getElapsedRealtimeMs();
-        long measurementGapMs = current.getElapsedRealtimeMs() - previousMeasurementMs;
-        return expectedIntervalMs > 0 && Objects.equals(previous.getProvider(), current.getProvider())
-                && previousMeasurementMs >= 0
-                && measurementGapMs > 0 && measurementGapMs <= gapLimitMs && receiptGapMs <= gapLimitMs;
+        return previousMeasurementMs >= 0 && current.getElapsedRealtimeMs() > previousMeasurementMs
+                && Objects.equals(previous.getProvider(), current.getProvider());
     }
 
     static double supportedDistance(NavigationLocation previous, NavigationLocation current,
@@ -37,10 +41,17 @@ final class NavigationScheduledTripInterval {
 
     static boolean supportsDetourConnector(NavigationLocation previous, NavigationLocation current) {
         double distance = previous.distanceTo(current);
-        return Objects.equals(previous.getProvider(), current.getProvider())
-                && current.getElapsedRealtimeMs() > previous.getElapsedRealtimeMs()
+        return hasChronologicalMeasurements(previous, current)
                 && supportsContinuousMovement(previous, current, distance)
                 && distance <= maximumEndpointTravelMeters(previous, current) * MAX_CORROBORATING_RETURN_SPEED_FACTOR;
+    }
+
+    static boolean supportsDetourReturnWithoutReliableSpeed(NavigationLocation previous, NavigationLocation current) {
+        float approachSpeed = NavigationAcquisitionQuality.trustworthyNativeSpeedMps(previous);
+        return approachSpeed > 0 && NavigationAcquisitionQuality.trustworthyNativeSpeedMps(current) == 0
+                && hasChronologicalMeasurements(previous, current)
+                && previous.distanceTo(current) <= approachSpeed * intervalSeconds(previous, current)
+                        * MAX_CORROBORATING_RETURN_SPEED_FACTOR;
     }
 
     static boolean supportsContinuousMovement(NavigationLocation previous, NavigationLocation current,

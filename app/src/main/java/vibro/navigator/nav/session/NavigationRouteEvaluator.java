@@ -108,12 +108,15 @@ final class NavigationRouteEvaluator {
         }
         var verification = deviationHandler.verifyPosition(
                 filtered, match.distanceToTrackMeters, accuracyMeters, nowMs);
-        if (verification.holdsGuidance(directGuidanceEvaluator.isRouteBeelineActive())) {
+        boolean beelineActive = directGuidanceEvaluator.isRouteBeelineActive();
+        var tripVerification = deviationHandler.verifyTripPosition(
+                filtered, match.distanceToTrackMeters, accuracyMeters, nowMs, beelineActive);
+        if (verification.holdsGuidance(beelineActive)) {
             deviationHandler.clearDeviationEvidence();
             progressTracker.reset();
             AppLogger.d(TAG, "Verifying off-route position before guidance distance=" + match.distanceToTrackMeters);
             return NavigationRouteEvaluation.holdForOffTrackPositionVerification(
-                    REACQUISITION_FOLLOW_UP_INTERVAL_MS, verification);
+                    REACQUISITION_FOLLOW_UP_INTERVAL_MS, tripVerification);
         }
         match = directGuidanceEvaluator.constrainRouteMatch(filtered, match);
         if (verifyReacquiredPosition && !directGuidanceEvaluator.isRouteBeelineActive()) {
@@ -126,7 +129,7 @@ final class NavigationRouteEvaluator {
                     nowMs,
                     fastChecksUntilMs,
                     singleInstructionMode
-            );
+            ).withTripPositionVerification(tripVerification);
         }
         return evaluateMatchedRoute(
                 filtered,
@@ -140,7 +143,7 @@ final class NavigationRouteEvaluator {
                 fastChecksUntilMs,
                 recoveryTurnTiming,
                 singleInstructionMode
-        );
+        ).withTripPositionVerification(tripVerification);
     }
 
     @NonNull

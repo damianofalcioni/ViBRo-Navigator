@@ -52,7 +52,7 @@ final class NavigationTripDetourStats {
         if (provisional == null) {
             return FixUse.UNVERIFIED;
         }
-        boolean corroborates = recordMovement(location, nowMs, motionKnown && !stationary, false);
+        boolean corroborates = recordMovement(location, nowMs, motionKnown && !stationary);
         buffer(location, nowMs, stationary, motionKnown);
         if (!corroborates) {
             return FixUse.UNVERIFIED;
@@ -69,11 +69,21 @@ final class NavigationTripDetourStats {
         if (corroboratedTravel) {
             return finish(corroboratedFixUse(location));
         }
-        if (provisional != null && (!returning || recordMovement(location, nowMs, motionKnown && !stationary, true))) {
+        if (provisional != null && (!returning || confirmsReturn(location, nowMs, motionKnown && !stationary))) {
             buffer(location, nowMs, stationary, motionKnown);
             trip.creditDetour(provisional);
         }
         return finish(FixUse.ANCHOR);
+    }
+
+    private boolean confirmsReturn(NavigationLocation location, long nowMs, boolean moving) {
+        if (!NavigationMotionState.isFresh(location.getElapsedRealtimeMs(), nowMs) || !canConnectMovement(nowMs)) {
+            return false;
+        }
+        NavigationLocation previous = provisional.lastFix();
+        // A stop or missing speed metadata can still corroborate the earlier leg by position.
+        return evidence.confirmsReturnWithoutReliableSpeed(previous, location)
+                || (moving && evidence.record(previous, location, true));
     }
 
     private FixUse corroboratedFixUse(NavigationLocation location) {
@@ -91,16 +101,20 @@ final class NavigationTripDetourStats {
         provisional.record(location, nowMs, stationary, newSegment, -1L, motionKnown, 0L);
     }
 
-    private boolean recordMovement(NavigationLocation location, long nowMs, boolean moving, boolean returning) {
+    private boolean recordMovement(NavigationLocation location, long nowMs, boolean moving) {
         if (!moving || !NavigationMotionState.isFresh(location.getElapsedRealtimeMs(), nowMs)) {
             evidence.breakMovement();
             return false;
         }
-        boolean contiguous = provisional.motion().isMoving() && nowMs <= provisional.expiresAtMs();
+        boolean contiguous = canConnectMovement(nowMs);
         if (!contiguous) {
             evidence.breakMovement();
         }
-        return evidence.record(contiguous ? provisional.lastFix() : null, location, returning);
+        return evidence.record(contiguous ? provisional.lastFix() : null, location, false);
+    }
+
+    private boolean canConnectMovement(long nowMs) {
+        return provisional.motion().isMoving() && nowMs <= provisional.expiresAtMs();
     }
 
     private static boolean fitsPositionChange(@Nullable NavigationLocation previous, NavigationLocation location) {

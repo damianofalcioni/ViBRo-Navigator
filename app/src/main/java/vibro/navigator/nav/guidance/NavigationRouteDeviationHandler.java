@@ -16,14 +16,22 @@ public final class NavigationRouteDeviationHandler {
     private final NavigationRouteProgressTracker progressTracker;
     private final OffTrackEvidence offTrackEvidence = new OffTrackEvidence();
     private final OffTrackPositionVerification positionVerification = new OffTrackPositionVerification();
+    private final OffTrackPositionVerification tripPositionVerification = new OffTrackPositionVerification(true);
 
     public void reset() {
         clearDeviationEvidence();
         positionVerification.reset();
+        tripPositionVerification.reset();
     }
 
     public PositionVerification verifyPosition(NavigationLocation location, double distance, double accuracy, long nowMs) {
         return positionVerification.evaluate(location, distance, accuracy, nowMs);
+    }
+
+    public PositionVerification verifyTripPosition(NavigationLocation location, double distance, double accuracy,
+            long nowMs, boolean routeBeelineActive) {
+        PositionVerification result = tripPositionVerification.evaluate(location, distance, accuracy, nowMs);
+        return routeBeelineActive ? PositionVerification.NONE : result;
     }
 
     public enum PositionVerification {

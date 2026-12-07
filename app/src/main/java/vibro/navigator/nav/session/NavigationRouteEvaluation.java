@@ -21,7 +21,7 @@ public final class NavigationRouteEvaluation {
     private final boolean requestBeelineRecovery;
     private final boolean stableOnRouteSample;
     private final boolean forwardProgress;
-    private final PositionVerification positionVerification;
+    private final PositionVerification tripPositionVerification;
     private final long suggestedUpdateIntervalMs;
     @Nullable
     final NavigationRouteRecalculationReason recalculationReason;
@@ -62,9 +62,9 @@ public final class NavigationRouteEvaluation {
             long suggestedUpdateIntervalMs, NavigationRouteRecalculationReason recalculationReason,
             RouteDeviationPolicy.Reason pendingDeviationReason, NavigationRerouteNotice rerouteNotice,
             NavigationWrongDirectionNotice wrongDirectionNotice, List<NavigationTurnEvent> turnEvents,
-            boolean requestBeelineRecovery, boolean forwardProgress, PositionVerification positionVerification) {
+            boolean requestBeelineRecovery, boolean forwardProgress, PositionVerification tripPositionVerification) {
         this.forwardProgress = forwardProgress;
-        this.positionVerification = positionVerification;
+        this.tripPositionVerification = tripPositionVerification;
         this.requestBeelineRecovery = requestBeelineRecovery;
         this.shouldRecalculateRoute = shouldRecalculateRoute;
         this.stableOnRouteSample = stableOnRouteSample;
@@ -181,13 +181,22 @@ public final class NavigationRouteEvaluation {
     }
 
     static NavigationRouteEvaluation holdForOffTrackPositionVerification(long intervalMs,
-            PositionVerification positionVerification) {
+            PositionVerification tripPositionVerification) {
         return new NavigationRouteEvaluation(false, false, intervalMs, null, null, null,
-                null, Collections.emptyList(), false, false, positionVerification);
+                null, Collections.emptyList(), false, false, tripPositionVerification);
     }
 
-    PositionVerification positionVerification() {
-        return positionVerification;
+    NavigationRouteEvaluation withTripPositionVerification(PositionVerification verification) {
+        if (verification == tripPositionVerification) {
+            return this;
+        }
+        return new NavigationRouteEvaluation(shouldRecalculateRoute, stableOnRouteSample, suggestedUpdateIntervalMs,
+                recalculationReason, pendingDeviationReason, rerouteNotice, wrongDirectionNotice, turnEvents,
+                requestBeelineRecovery, forwardProgress, verification);
+    }
+
+    PositionVerification tripPositionVerification() {
+        return tripPositionVerification;
     }
 
     public long getSuggestedUpdateIntervalMs() {

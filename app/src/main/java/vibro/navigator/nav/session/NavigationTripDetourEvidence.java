@@ -35,6 +35,11 @@ final class NavigationTripDetourEvidence {
         return movement.record(location) || supportedTurn;
     }
 
+    boolean confirmsReturnWithoutReliableSpeed(NavigationLocation middle, NavigationLocation last) {
+        return confirmsTurn(middle, last)
+                && NavigationScheduledTripInterval.supportsDetourReturnWithoutReliableSpeed(middle, last);
+    }
+
     private boolean confirmsTurn(NavigationLocation middle, NavigationLocation last) {
         return connectorsFitSpeed && firstLegStart != null && supportsTurn(firstLegStart, middle, last);
     }
