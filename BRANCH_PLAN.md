@@ -42,3 +42,11 @@ $filters = @('--tests', '*NavigationSparseTripStatsIntegrationTest', '--tests', 
 ```
 
 Final validation passed 61 focused tests per flavor, both Android lint tasks and the PMD complexity check. `git diff --check` passed. Both trip-stat regressions are fixed. The unrelated GPX timestamp test is outside this change.
+
+## Review after the sparse trip stats fixes
+
+Reviewed `4bf1364a` against `main` at `ba790496` for additional regressions in routine use. Used code inspection and a standalone Java replay with the existing Google Play debug classpath. Did not rerun lint, the test suites, or device checks.
+
+A genuine wrong turn or detour after a scheduled GPS gap now loses ordinary moving time and distance while routed guidance verifies the position. The replay followed the scheduler's requested intervals at 25 m/s until it requested 60 seconds. The next accurate GPS fix was 75 m off route, followed by three requested 3-second fixes along a parallel road. Both revisions excluded the minute-long connection to the first off-route fix. Over the subsequent 9 seconds, `main` credited 9 seconds and 224.6 m while the branch credited neither. The location evaluator treats every fix held for route verification as unknown for trip accounting, so it discards the short follow-up segments even when they confirm real travel.
+
+Preserve the guard against the initial sparse connection and any jump back to the route. A follow-up should retain or recover the short segments when independent fixes confirm real travel off route. No production code was changed in this review.
