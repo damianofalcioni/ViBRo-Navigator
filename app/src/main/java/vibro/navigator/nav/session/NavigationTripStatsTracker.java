@@ -27,11 +27,15 @@ final class NavigationTripStatsTracker {
     private final NavigationTripBatteryStats batteryStats = new NavigationTripBatteryStats();
 
     void reset() {
+        reset(0L);
+    }
+
+    private void reset(long startMs) {
         started = false;
         startedAtElapsedMs = 0L;
         lastAcceptedFixElapsedMs = NO_ACCEPTED_FIX;
         lastScreenTransitionElapsedMs = NO_SCREEN_TRANSITION;
-        motionStats.reset();
+        motionStats.reset(startMs);
         detourStats.reset();
         screenOnDurationMs = 0L;
         screenOffDurationMs = 0L;
@@ -50,7 +54,7 @@ final class NavigationTripStatsTracker {
             boolean screenInteractive,
             @NonNull NavigationBatterySnapshot batterySnapshot
     ) {
-        reset();
+        reset(nowElapsedMs);
         started = true;
         startedAtElapsedMs = nowElapsedMs;
         lastScreenTransitionElapsedMs = nowElapsedMs;
@@ -93,10 +97,12 @@ final class NavigationTripStatsTracker {
         if (!started) {
             return;
         }
-        boolean usable = detourStats.record(location, nowElapsedMs, likelyStationary,
+        var fixUse = detourStats.record(location, nowElapsedMs, likelyStationary,
                 startNewSegment || stationarySleepEndedAtMs >= 0, motionKnown, verification);
-        motionStats.record(location, nowElapsedMs, likelyStationary, startNewSegment,
-                stationarySleepEndedAtMs, usable && motionKnown, expectedUpdateIntervalMs);
+        motionStats.record(location, nowElapsedMs, likelyStationary,
+                startNewSegment || fixUse == NavigationTripDetourStats.FixUse.ANCHOR,
+                stationarySleepEndedAtMs, motionKnown && fixUse != NavigationTripDetourStats.FixUse.UNVERIFIED,
+                verification == PositionVerification.NONE ? expectedUpdateIntervalMs : 0L);
         if (location.getElapsedRealtimeMs() < 0
                 || NavigationMotionState.isFresh(location.getElapsedRealtimeMs(), nowElapsedMs)) {
             maxSpeedMps = maxSpeed(maxSpeedMps, displaySpeedMps);
@@ -131,13 +137,14 @@ final class NavigationTripStatsTracker {
             return NavTripStatus.unavailable();
         }
         NavigationMotionState motion = motionStats.motion();
+        NavigationTripMotionTotals totals = motionStats.totals();
         return new NavTripStatus(
                 true,
                 startedAtElapsedMs,
                 lastAcceptedFixElapsedMs,
-                motionStats.distanceMeters(),
-                motionStats.movingMs(),
-                motionStats.stationaryMs(),
+                totals.distanceMeters(),
+                totals.movingMs(),
+                totals.stationaryMs(),
                 maxSpeedMps,
                 acceptedFixCount,
                 motion.isMoving(),
@@ -149,8 +156,8 @@ final class NavigationTripStatsTracker {
                 screenInteractive,
                 batteryStats.estimate(),
                 batteryStats.batteryDropPercent(),
-                motionStats.movingAverageDistanceMeters(),
-                motionStats.timeExcludedFromMovingAverageMs()
+                totals.movingAverageDistanceMeters(),
+                totals.timeExcludedFromMovingAverageMs()
         );
     }
 

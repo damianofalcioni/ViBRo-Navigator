@@ -37,7 +37,9 @@ final class NavigationScheduledTripInterval {
 
     static boolean supportsDetourConnector(NavigationLocation previous, NavigationLocation current) {
         double distance = previous.distanceTo(current);
-        return supportsContinuousMovement(previous, current, distance)
+        return Objects.equals(previous.getProvider(), current.getProvider())
+                && current.getElapsedRealtimeMs() > previous.getElapsedRealtimeMs()
+                && supportsContinuousMovement(previous, current, distance)
                 && distance <= maximumEndpointTravelMeters(previous, current) * MAX_CORROBORATING_RETURN_SPEED_FACTOR;
     }
 

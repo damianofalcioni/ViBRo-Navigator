@@ -136,3 +136,18 @@ Fixed one-second routed and Straight Line replays matched `main` through destina
 ## Additional routine-use check through intermediate stops
 
 Compared `1286331e` with `main` at `ba790496` using `& .codex-temp/trip-stats-additional-review/run-review.ps1 -Replay TripWaypointReview`. At both one-second and three-second fix cadences, the routed replay began off the road, joined the route, reached a required intermediate stop, waited and moved on to the destination. The Straight Line replay used the same stop and arrival. Trip totals, stop and arrival events, and the routed handoff matched `main`. Verified that the renamed battery partial-duration format preserved its placeholders and text in all 18 resource files. No further meaningful routine-use regression was identified in this pass. Lint, the test suites, and device checks were skipped. This review changed no app code.
+
+## Fix the three open trip-statistics regressions
+
+The user asked to fix all three open findings on the current branch. Trip accounting now credits speed-supported right-angle detours while rejecting a correction that doubles back. It transfers corroborated intervals to the main trip as soon as the evidence supports them. A renewed verification window discards only its uncorroborated intervals, and the existing motion expiry still prevents a distance connector across a GPS interruption. Route verification still controls guidance and scheduling.
+
+Confirmed same-provider intervals now use their measurement timestamps for both moving time and distance. This includes ordinary connectors after a sparse fix so a catch-up callback cannot shorten their measured duration. Settled time keeps a monotonic boundary to prevent delayed fixes from counting an overlapping span twice. The proportional distance adjustment uses that same boundary. Hardware-sleep credit and unsupported motion prefixes continue to use their existing evidence windows. `SPECIFICATION.md` describes the behavior.
+
+Three targeted checks reproduced the failures before the fix. The final direct JUnit invocation at `& .codex-temp/trip-stats-additional-review/run-focused.ps1` passed 36 tests. The first Gradle run passed focused tests and lint in both flavors and flagged complexity. After separating the detour evidence and time and distance accumulation, the final Gradle command below passed 77 focused tests per flavor, both Android lint tasks, and the PMD complexity check. The log is `.codex-temp/trip-stats-additional-review/fix-all-final.log`. `git diff --check` passed. No device was connected.
+
+The original scheduler-driven replays recovered 6 seconds and 47.4 m for a right-angle rejoin and 18 seconds and 142.1 m for the grid detour. The interrupted detour matched `main` at 43 seconds and 823.7 m, and the delayed and immediate delivery runs both showed a partial moving average of 8 km/h over 1 min 16 s. Earlier sparse GPS safeguards, routine sleep and recovery, and waypoint completion were checked again. Replay output is `.codex-temp/trip-stats-additional-review/fix-all-replays.log`.
+
+```powershell
+$filters = @('--tests','*NavigationSparseTripStatsIntegrationTest','--tests','*NavigationMovingEvidenceIntegrationTest','--tests','*NavigationTrip*','--tests','*NavigationStationarySleepTripStatsTest','--tests','*NavigationServiceLocationPauseTest','--tests','*NavigationReacquisitionRouteTest','--tests','*OffTrackPositionVerificationTest')
+.\gradlew.bat testGplayDebugUnitTest @filters testFdroidDebugUnitTest @filters lintGplayDebug lintFdroidDebug complexityCheck --offline --continue --max-workers 4 --console=plain
+```

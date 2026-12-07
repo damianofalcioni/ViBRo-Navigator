@@ -35,12 +35,12 @@ public class NavigationSparseTripStatsIntegrationTest {
         acceptDrivingFix(session, time, interval, (time - 1_000) * 0.025, 0, 13);
     }
 
-    private static NavigationLocationUpdateResult acceptDrivingFix(NavigationSession session, long time, long interval,
+    static NavigationLocationUpdateResult acceptDrivingFix(NavigationSession session, long time, long interval,
             double eastMeters, double northMeters, float accuracyMeters) {
         return acceptFix(session, time, interval, eastMeters, northMeters, accuracyMeters, 25);
     }
 
-    private static NavigationLocationUpdateResult acceptFix(NavigationSession session, long time, long interval,
+    static NavigationLocationUpdateResult acceptFix(NavigationSession session, long time, long interval,
             double eastMeters, double northMeters, float accuracyMeters, float speed) {
         return acceptFix(session, time, interval, eastMeters, northMeters, accuracyMeters, speed,
                 speed < 2 ? 0.1f : 0.25f);
@@ -48,6 +48,11 @@ public class NavigationSparseTripStatsIntegrationTest {
 
     private static NavigationLocationUpdateResult acceptFix(NavigationSession session, long time, long interval,
             double eastMeters, double northMeters, float accuracyMeters, float speed, float speedAccuracy) {
+        return acceptFix(session, time, time, interval, eastMeters, northMeters, accuracyMeters, speed, speedAccuracy);
+    }
+
+    static NavigationLocationUpdateResult acceptFix(NavigationSession session, long time, long received,
+            long interval, double eastMeters, double northMeters, float accuracyMeters, float speed, float speedAccuracy) {
         NavigationLocation location = new NavigationLocation("gps");
         location.setTime(time, time);
         location.setLongitude(eastMeters / 111_320.0);
@@ -58,7 +63,7 @@ public class NavigationSparseTripStatsIntegrationTest {
             location.setSpeedAccuracyMetersPerSecond(speedAccuracy);
         }
         var result = NavigationSessionResourceAdapter.onRawLocationChanged(session, TestNavigationTextResources.metric(),
-                location, time, interval);
+                location, received, interval);
         assertFalse(result.isDropped());
         return result;
     }
@@ -265,7 +270,7 @@ public class NavigationSparseTripStatsIntegrationTest {
         assertEquals(before.movingAverageDistanceMeters, after.movingAverageDistanceMeters, 0.001);
     }
 
-    private static NavigationSession startDriving(boolean routed) {
+    static NavigationSession startDriving(boolean routed) {
         NavigationSession session = start(routed);
         for (long time : new long[] {4_000, 7_000, 10_000}) {
             acceptDrivingFix(session, time, 3_000);

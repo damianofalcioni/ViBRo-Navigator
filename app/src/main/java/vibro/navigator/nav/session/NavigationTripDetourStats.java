@@ -5,15 +5,15 @@ import androidx.annotation.Nullable;
 import vibro.navigator.nav.guidance.NavigationRouteDeviationHandler.PositionVerification;
 import vibro.navigator.nav.location.NavigationLocation;
 import vibro.navigator.nav.location.NavigationMotionState;
-import vibro.navigator.nav.location.NavigationMovementEvidence;
 
 /** Holds short trip intervals while routed guidance verifies an off-route position. */
 final class NavigationTripDetourStats {
+    enum FixUse { UNVERIFIED, ANCHOR, CONNECT }
+
     private final NavigationTripMotionStats trip;
-    private final NavigationMovementEvidence movement = new NavigationMovementEvidence();
+    private final NavigationTripDetourEvidence evidence = new NavigationTripDetourEvidence();
     @Nullable private NavigationTripMotionStats provisional;
     private boolean corroboratedTravel;
-    private boolean pendingConnectorsFitSpeed = true;
 
     NavigationTripDetourStats(NavigationTripMotionStats trip) {
         this.trip = trip;
@@ -22,90 +22,89 @@ final class NavigationTripDetourStats {
     void reset() {
         provisional = null;
         corroboratedTravel = false;
-        pendingConnectorsFitSpeed = true;
-        movement.reset();
+        evidence.reset();
     }
 
-    /** Returns whether the current fix can anchor the main trip history. */
-    boolean record(NavigationLocation location, long nowMs, boolean stationary, boolean newSegment,
+    FixUse record(NavigationLocation location, long nowMs, boolean stationary, boolean newSegment,
             boolean motionKnown, PositionVerification verification) {
-        updateWindow(newSegment, verification);
+        if (newSegment) {
+            reset();
+        }
         return switch (verification) {
-            case NONE -> true;
-            case STARTED, PENDING -> {
-                recordPending(location, nowMs, stationary, motionKnown);
-                yield false;
-            }
-            case CONFIRMED_OFF_ROUTE -> settle(location, nowMs, stationary, motionKnown, false);
-            case RETURNED_TO_ROUTE -> settleReturn(location, nowMs, stationary, motionKnown);
+            case NONE -> finish(FixUse.CONNECT);
+            case STARTED -> startVerification(location, nowMs, stationary, motionKnown);
+            case PENDING -> recordPending(location, nowMs, stationary, motionKnown);
+            case CONFIRMED_OFF_ROUTE, RETURNED_TO_ROUTE -> closeVerification(location, nowMs, stationary,
+                    motionKnown, verification == PositionVerification.RETURNED_TO_ROUTE);
         };
     }
 
-    private void updateWindow(boolean newSegment, PositionVerification verification) {
-        if (newSegment || verification == PositionVerification.STARTED || verification == PositionVerification.NONE) {
-            reset();
-        }
-        if (verification == PositionVerification.STARTED) {
-            provisional = new NavigationTripMotionStats();
-        }
+    private FixUse startVerification(NavigationLocation location, long nowMs, boolean stationary, boolean motionKnown) {
+        reset();
+        provisional = new NavigationTripMotionStats();
+        return recordPending(location, nowMs, stationary, motionKnown);
     }
 
-    private void recordPending(NavigationLocation location, long nowMs, boolean stationary, boolean motionKnown) {
+    private FixUse recordPending(NavigationLocation location, long nowMs, boolean stationary, boolean motionKnown) {
+        if (corroboratedTravel) {
+            return corroboratedFixUse(location);
+        }
         if (provisional == null) {
-            return;
+            return FixUse.UNVERIFIED;
         }
-        var previous = provisional.lastFix();
-        if (previous != null) {
-            pendingConnectorsFitSpeed &= NavigationScheduledTripInterval.supportsDetourConnector(previous, location);
+        boolean corroborates = recordMovement(location, nowMs, motionKnown && !stationary, false);
+        buffer(location, nowMs, stationary, motionKnown);
+        if (!corroborates) {
+            return FixUse.UNVERIFIED;
         }
-        // Provisional intervals never bridge an expired fix or claim the explicit hardware sleep.
-        provisional.record(location, nowMs, stationary, false, -1L, motionKnown, 0L);
-        recordOffRouteMovement(location, nowMs, motionKnown && !stationary);
+        // Once corroborated, credit the buffer once and let the main trip keep the live anchor.
+        trip.creditDetour(provisional);
+        provisional = null;
+        corroboratedTravel = true;
+        return FixUse.ANCHOR;
     }
 
-    private boolean settleReturn(NavigationLocation location, long nowMs, boolean stationary, boolean motionKnown) {
-        corroborateWithReturn(location, nowMs, motionKnown && !stationary);
-        if (provisional == null || !corroboratedTravel) {
-            reset();
-            // The on-route fix can start a new interval even when the detour is discarded.
-            return true;
+    private FixUse closeVerification(NavigationLocation location, long nowMs, boolean stationary,
+            boolean motionKnown, boolean returning) {
+        if (corroboratedTravel) {
+            return finish(corroboratedFixUse(location));
         }
-        var previous = provisional.lastFix();
-        return settle(location, nowMs, stationary, motionKnown,
-                previous != null && !NavigationScheduledTripInterval.fitsEndpointSpeeds(previous, location,
-                        previous.distanceTo(location) - previous.getProviderAccuracy() - location.getProviderAccuracy()));
-    }
-
-    private void corroborateWithReturn(NavigationLocation location, long nowMs, boolean moving) {
-        if (provisional == null || corroboratedTravel || !pendingConnectorsFitSpeed) {
-            return;
-        }
-        var previous = provisional.lastFix();
-        if (previous != null && nowMs <= provisional.expiresAtMs()
-                && NavigationScheduledTripInterval.supportsDetourConnector(previous, location)) {
-            // Count the rejoin as the third observation when both connectors agree with measured travel.
-            recordOffRouteMovement(location, nowMs, moving);
-        }
-    }
-
-    private boolean settle(NavigationLocation location, long nowMs, boolean stationary, boolean motionKnown,
-            boolean newSegment) {
-        if (provisional != null) {
-            provisional.record(location, nowMs, stationary, newSegment, -1L, motionKnown, 0L);
+        if (provisional != null && (!returning || recordMovement(location, nowMs, motionKnown && !stationary, true))) {
+            buffer(location, nowMs, stationary, motionKnown);
             trip.creditDetour(provisional);
         }
-        reset();
-        return true;
+        return finish(FixUse.ANCHOR);
     }
 
-    private void recordOffRouteMovement(NavigationLocation location, long nowMs, boolean moving) {
-        if (corroboratedTravel) {
-            return;
+    private FixUse corroboratedFixUse(NavigationLocation location) {
+        return fitsPositionChange(trip.lastFix(), location) ? FixUse.CONNECT : FixUse.ANCHOR;
+    }
+
+    private FixUse finish(FixUse use) {
+        reset();
+        return use;
+    }
+
+    private void buffer(NavigationLocation location, long nowMs, boolean stationary, boolean motionKnown) {
+        // Provisional intervals cannot claim hardware sleep or bridge a sparse gap.
+        boolean newSegment = !fitsPositionChange(provisional.lastFix(), location);
+        provisional.record(location, nowMs, stationary, newSegment, -1L, motionKnown, 0L);
+    }
+
+    private boolean recordMovement(NavigationLocation location, long nowMs, boolean moving, boolean returning) {
+        if (!moving || !NavigationMotionState.isFresh(location.getElapsedRealtimeMs(), nowMs)) {
+            evidence.breakMovement();
+            return false;
         }
-        if (moving && NavigationMotionState.isFresh(location.getElapsedRealtimeMs(), nowMs)) {
-            corroboratedTravel = movement.record(location);
-        } else {
-            movement.reset();
+        boolean contiguous = provisional.motion().isMoving() && nowMs <= provisional.expiresAtMs();
+        if (!contiguous) {
+            evidence.breakMovement();
         }
+        return evidence.record(contiguous ? provisional.lastFix() : null, location, returning);
+    }
+
+    private static boolean fitsPositionChange(@Nullable NavigationLocation previous, NavigationLocation location) {
+        return previous == null || NavigationScheduledTripInterval.fitsEndpointSpeeds(previous, location,
+                previous.distanceTo(location) - previous.getProviderAccuracy() - location.getProviderAccuracy());
     }
 }
