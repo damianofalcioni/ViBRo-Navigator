@@ -27,7 +27,7 @@ public final class NavigationAcquisitionQuality {
         return location.hasAccuracy() && Float.isFinite(location.getAccuracy()) && location.getAccuracy() >= 0;
     }
 
-    static float trustworthyNativeSpeedMps(NavigationLocation location) {
+    public static float trustworthyNativeSpeedMps(NavigationLocation location) {
         if (!location.hasSpeed() || !location.hasSpeedAccuracy()) {
             return 0;
         }

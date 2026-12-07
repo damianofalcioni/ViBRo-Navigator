@@ -11,6 +11,7 @@ public final class NavTripStatus {
     public final long startedAtElapsedMs;
     public final long lastAcceptedFixElapsedMs;
     public final double travelledDistanceMeters;
+    public final double movingAverageDistanceMeters;
     public final long movingDurationMs;
     public final long stationaryDurationMs;
     public final float maxSpeedMps;
@@ -25,6 +26,7 @@ public final class NavTripStatus {
     public final float batteryUsedMilliAmpHours;
     public final int batteryDropPercent;
     @NonNull public final NavBatteryEstimate batteryEstimate;
+    private final long timeExcludedFromMovingAverageMs;
 
     public NavTripStatus(
             boolean started,
@@ -104,11 +106,41 @@ public final class NavTripStatus {
             @NonNull NavBatteryEstimate batteryEstimate,
             int batteryDropPercent
     ) {
+        this(started, startedAtElapsedMs, lastAcceptedFixElapsedMs, travelledDistanceMeters,
+                movingDurationMs, stationaryDurationMs, maxSpeedMps, acceptedFixCount, activeMovingInterval,
+                activeStationaryInterval, motionEvidenceExpiresAtElapsedMs, screenOnDurationMs, screenOffDurationMs,
+                lastScreenTransitionElapsedMs, screenInteractive, batteryEstimate, batteryDropPercent,
+                travelledDistanceMeters, 0L);
+    }
+
+    public NavTripStatus(
+            boolean started,
+            long startedAtElapsedMs,
+            long lastAcceptedFixElapsedMs,
+            double travelledDistanceMeters,
+            long movingDurationMs,
+            long stationaryDurationMs,
+            float maxSpeedMps,
+            int acceptedFixCount,
+            boolean activeMovingInterval,
+            boolean activeStationaryInterval,
+            long motionEvidenceExpiresAtElapsedMs,
+            long screenOnDurationMs,
+            long screenOffDurationMs,
+            long lastScreenTransitionElapsedMs,
+            boolean screenInteractive,
+            @NonNull NavBatteryEstimate batteryEstimate,
+            int batteryDropPercent,
+            double movingAverageDistanceMeters,
+            long timeExcludedFromMovingAverageMs
+    ) {
         this.started = started;
         this.startedAtElapsedMs = startedAtElapsedMs;
         this.lastAcceptedFixElapsedMs = lastAcceptedFixElapsedMs;
         this.travelledDistanceMeters = Math.max(0.0, travelledDistanceMeters);
+        this.movingAverageDistanceMeters = Math.max(0.0, movingAverageDistanceMeters);
         this.movingDurationMs = Math.max(0L, movingDurationMs);
+        this.timeExcludedFromMovingAverageMs = timeExcludedFromMovingAverageMs;
         this.stationaryDurationMs = Math.max(0L, stationaryDurationMs);
         this.maxSpeedMps = maxSpeedMps;
         this.acceptedFixCount = Math.max(0, acceptedFixCount);
@@ -140,6 +172,10 @@ public final class NavTripStatus {
 
     public long movingDurationMs(long nowElapsedMs) {
         return movingDurationMs + (activeMovingInterval ? openAcceptedFixIntervalMs(nowElapsedMs) : 0L);
+    }
+
+    public long movingAverageDurationMs(long nowElapsedMs) {
+        return Math.max(0L, movingDurationMs(nowElapsedMs) - timeExcludedFromMovingAverageMs);
     }
 
     public long stationaryDurationMs(long nowElapsedMs) {

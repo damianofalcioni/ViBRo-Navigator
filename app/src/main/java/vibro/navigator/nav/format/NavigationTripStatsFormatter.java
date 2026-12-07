@@ -83,7 +83,7 @@ public final class NavigationTripStatsFormatter {
         return formatSpeedField(
                 resources,
                 status,
-                averageSpeedMps(status.travelledDistanceMeters, status.movingDurationMs(nowElapsedMs))
+                averageSpeedMps(status.movingAverageDistanceMeters, status.movingAverageDurationMs(nowElapsedMs))
         );
     }
 

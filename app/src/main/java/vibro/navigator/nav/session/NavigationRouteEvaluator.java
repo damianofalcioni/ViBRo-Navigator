@@ -110,7 +110,7 @@ final class NavigationRouteEvaluator {
             deviationHandler.clearDeviationEvidence();
             progressTracker.reset();
             AppLogger.d(TAG, "Verifying off-route position before guidance distance=" + match.distanceToTrackMeters);
-            return NavigationRouteEvaluation.keepRoute(Collections.emptyList(), REACQUISITION_FOLLOW_UP_INTERVAL_MS, false);
+            return NavigationRouteEvaluation.holdForOffTrackPositionVerification(REACQUISITION_FOLLOW_UP_INTERVAL_MS);
         }
         match = directGuidanceEvaluator.constrainRouteMatch(filtered, match);
         if (verifyReacquiredPosition && !directGuidanceEvaluator.isRouteBeelineActive()) {

@@ -134,7 +134,9 @@ final class NavigationTripStatsTracker {
                 lastScreenTransitionElapsedMs,
                 screenInteractive,
                 batteryStats.estimate(),
-                batteryStats.batteryDropPercent()
+                batteryStats.batteryDropPercent(),
+                motionStats.movingAverageDistanceMeters(),
+                motionStats.timeExcludedFromMovingAverageMs()
         );
     }
 

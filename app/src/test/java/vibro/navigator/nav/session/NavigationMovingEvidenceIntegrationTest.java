@@ -14,35 +14,6 @@ import static org.junit.Assert.*;
 
 public class NavigationMovingEvidenceIntegrationTest {
     @Test
-    public void scheduledSparseGpsFixesRecoverMovingTimeAndDistanceInBothModes() {
-        for (boolean routed : new boolean[] {false, true}) {
-            NavigationSession session = start(routed);
-            for (long time : new long[] {4_000, 7_000, 10_000}) {
-                acceptDrivingFix(session, time, 3_000);
-            }
-            var before = session.components.tripStatsTracker.snapshot();
-            assertEquals(before.movingDurationMs + 10_000, before.movingDurationMs(30_000));
-
-            acceptDrivingFix(session, 30_000, 20_000);
-            acceptDrivingFix(session, 90_040, 60_000);
-
-            var after = session.components.tripStatsTracker.snapshot();
-            assertEquals(80_040, after.movingDurationMs - before.movingDurationMs);
-            assertEquals(before.stationaryDurationMs, after.stationaryDurationMs);
-            assertTrue(after.travelledDistanceMeters - before.travelledDistanceMeters > 1_900);
-        }
-    }
-
-    private static void acceptDrivingFix(NavigationSession session, long time, long interval) {
-        NavigationLocation location = fix(time, (time - 1_000) * 0.025);
-        location.setSpeed(25);
-        location.setSpeedAccuracyMetersPerSecond(0.25f);
-        var result = NavigationSessionResourceAdapter.onRawLocationChanged(session, TestNavigationTextResources.metric(),
-                location, time, interval);
-        assertFalse(result.isDropped());
-    }
-
-    @Test
     public void preciseSlowSpeedWithUnconfirmedPositionsStopsStationaryAdviceAndAccountingInBothModes() {
         for (boolean routed : new boolean[] {false, true}) {
             NavigationSession session = start(routed);
@@ -215,7 +186,7 @@ public class NavigationMovingEvidenceIntegrationTest {
         assertEquals(0, stats.travelledDistanceMeters, 0);
     }
 
-    private static NavigationSession start(boolean routed) {
+    static NavigationSession start(boolean routed) {
         NavigationSession session = new NavigationSession();
         LatLon target = new LatLon(0, 0.1);
         session.loadRequest(routed

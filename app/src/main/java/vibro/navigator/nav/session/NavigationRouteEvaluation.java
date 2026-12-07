@@ -20,6 +20,7 @@ public final class NavigationRouteEvaluation {
     private final boolean requestBeelineRecovery;
     private final boolean stableOnRouteSample;
     private final boolean forwardProgress;
+    private final boolean positionHeldForVerification;
     private final long suggestedUpdateIntervalMs;
     @Nullable
     final NavigationRouteRecalculationReason recalculationReason;
@@ -52,15 +53,17 @@ public final class NavigationRouteEvaluation {
             NavigationWrongDirectionNotice wrongDirectionNotice, List<NavigationTurnEvent> turnEvents,
             boolean requestBeelineRecovery) {
         this(shouldRecalculateRoute, stableOnRouteSample, suggestedUpdateIntervalMs, recalculationReason,
-                pendingDeviationReason, rerouteNotice, wrongDirectionNotice, turnEvents, requestBeelineRecovery, false);
+                pendingDeviationReason, rerouteNotice, wrongDirectionNotice, turnEvents, requestBeelineRecovery,
+                false, false);
     }
 
     private NavigationRouteEvaluation(boolean shouldRecalculateRoute, boolean stableOnRouteSample,
             long suggestedUpdateIntervalMs, NavigationRouteRecalculationReason recalculationReason,
             RouteDeviationPolicy.Reason pendingDeviationReason, NavigationRerouteNotice rerouteNotice,
             NavigationWrongDirectionNotice wrongDirectionNotice, List<NavigationTurnEvent> turnEvents,
-            boolean requestBeelineRecovery, boolean forwardProgress) {
+            boolean requestBeelineRecovery, boolean forwardProgress, boolean positionHeldForVerification) {
         this.forwardProgress = forwardProgress;
+        this.positionHeldForVerification = positionHeldForVerification;
         this.requestBeelineRecovery = requestBeelineRecovery;
         this.shouldRecalculateRoute = shouldRecalculateRoute;
         this.stableOnRouteSample = stableOnRouteSample;
@@ -173,7 +176,16 @@ public final class NavigationRouteEvaluation {
     static NavigationRouteEvaluation keepForwardRoute(List<NavigationTurnEvent> turnEvents, long intervalMs,
             boolean stable, boolean forward) {
         return new NavigationRouteEvaluation(false, stable, intervalMs, null, null, null,
-                null, turnEvents, false, forward);
+                null, turnEvents, false, forward, false);
+    }
+
+    static NavigationRouteEvaluation holdForOffTrackPositionVerification(long intervalMs) {
+        return new NavigationRouteEvaluation(false, false, intervalMs, null, null, null,
+                null, Collections.emptyList(), false, false, true);
+    }
+
+    boolean isPositionHeldForVerification() {
+        return positionHeldForVerification;
     }
 
     public long getSuggestedUpdateIntervalMs() {

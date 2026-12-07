@@ -152,19 +152,9 @@ final class NavigationSessionLocationEvaluator {
 
         NavigationLocation filtered = update.getFilteredLocation();
         acceptedFixHistory.record(filtered);
-        tripStatsTracker.recordAcceptedLocation(
-                filtered,
-                nowMs,
-                locationState.displaySpeedMps(filtered),
-                locationState.isLikelyStationary(nowMs),
-                update.startsNewSegment(),
-                stationarySleepEndedAtMs,
-                locationState.isMotionKnown(nowMs),
-                expectedUpdateIntervalMs
-        );
-        stationarySleepEndedAtMs = -1L;
         routeRequestManager.clearRouteFailure();
         if (!currentRequest.isComplete()) {
+            recordTripLocation(update, nowMs, expectedUpdateIntervalMs, true);
             routeRequestManager.markInvalidRequest(textResources);
             AppLogger.e(TAG, "Skipping route evaluation because the request is incomplete "
                     + currentRequest.describe(), null);
@@ -178,6 +168,7 @@ final class NavigationSessionLocationEvaluator {
         }
 
         if (currentRequest.isStraightLine()) {
+            recordTripLocation(update, nowMs, expectedUpdateIntervalMs, true);
             long fastChecksUntilMs = warmupController.fastChecksUntilMsForEvaluation(nowMs, expectedUpdateIntervalMs);
             NavigationRouteEvaluation evaluation = straightLineState.evaluateLocation(
                     currentRequest,
@@ -220,6 +211,7 @@ final class NavigationSessionLocationEvaluator {
                 update.shouldVerifyRoutePosition(),
                 update.shouldUseRecoveryTurnTiming()
         );
+        recordTripLocation(update, nowMs, expectedUpdateIntervalMs, !evaluation.isPositionHeldForVerification());
         routeState.recordRecalculationFixPath(
                 filtered,
                 evaluation,
@@ -248,6 +240,22 @@ final class NavigationSessionLocationEvaluator {
                 evaluation.turnEvents,
                 departureInterval(evaluation, nowMs, false)
         );
+    }
+
+    private void recordTripLocation(NavigationSessionLocationState.Update update, long nowMs,
+            long expectedUpdateIntervalMs, boolean positionUsable) {
+        NavigationLocation filtered = update.getFilteredLocation();
+        tripStatsTracker.recordAcceptedLocation(
+                filtered,
+                nowMs,
+                locationState.displaySpeedMps(filtered),
+                locationState.isLikelyStationary(nowMs),
+                update.startsNewSegment(),
+                stationarySleepEndedAtMs,
+                positionUsable && locationState.isMotionKnown(nowMs),
+                expectedUpdateIntervalMs
+        );
+        stationarySleepEndedAtMs = -1L;
     }
 
     private boolean shouldAllowStartupFilterReset(@NonNull NavigationRequest currentRequest) {
