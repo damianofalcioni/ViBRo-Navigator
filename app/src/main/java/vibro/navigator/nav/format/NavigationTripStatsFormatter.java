@@ -34,7 +34,7 @@ public final class NavigationTripStatsFormatter {
                 formatDurationField(resources, status, status.movingDurationMs(nowElapsedMs)),
                 formatDurationField(resources, status, status.stationaryDurationMs(nowElapsedMs)),
                 formatOverallAverageSpeed(resources, status, nowElapsedMs),
-                formatMovingAverageSpeed(resources, status, nowElapsedMs),
+                formatMovingAverageSpeed(resources, status),
                 formatSpeedField(resources, status, status.maxSpeedMps),
                 formatDurationField(resources, status, status.screenOnDurationMs(nowElapsedMs)),
                 formatDurationField(resources, status, status.screenOffDurationMs(nowElapsedMs)),
@@ -77,16 +77,15 @@ public final class NavigationTripStatsFormatter {
     @NonNull
     private static String formatMovingAverageSpeed(
             @NonNull NavigationTextResources resources,
-            @NonNull NavTripStatus status,
-            long nowElapsedMs
+            @NonNull NavTripStatus status
     ) {
-        long coveredMs = status.movingAverageDurationMs(nowElapsedMs);
-        boolean partial = coveredMs < status.movingDurationMs(nowElapsedMs);
-        if (partial && coveredMs == 0L) {
+        long coveredMs = status.movingAverageDurationMs();
+        if (coveredMs == 0L) {
             return resources.getString(R.string.nav_status_unavailable);
         }
         String speed = formatSpeedField(resources, status, averageSpeedMps(status.movingAverageDistanceMeters, coveredMs));
-        return partial ? resources.getString(R.string.format_nav_partial_duration, speed, formatDuration(resources, coveredMs))
+        return coveredMs < status.movingDurationMs
+                ? resources.getString(R.string.format_nav_partial_duration, speed, formatDuration(resources, coveredMs))
                 : speed;
     }
 

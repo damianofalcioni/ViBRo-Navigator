@@ -15,10 +15,10 @@ public class OffTrackPositionVerificationTest {
         OffTrackPositionVerification guard = new OffTrackPositionVerification();
         assertEquals(NONE, guard.evaluate(fix(1_000), 4, 15, 1_000));
         assertEquals(STARTED, guard.evaluate(fix(63_820), 105.27, 21.939, 63_820));
-        assertEquals(STARTED, guard.evaluate(fix(66_022), 72.57, 41.575, 66_022));
-        assertEquals(STARTED, guard.evaluate(fix(67_023), 50.03, 31.009, 67_023));
-        assertEquals(STARTED, guard.evaluate(fix(68_028), 40.92, 26.853, 68_028));
-        assertEquals(STARTED, guard.evaluate(fix(69_842), 37.66, 20.815, 69_842));
+        assertEquals(PENDING, guard.evaluate(fix(66_022), 72.57, 41.575, 66_022));
+        assertEquals(PENDING, guard.evaluate(fix(67_023), 50.03, 31.009, 67_023));
+        assertEquals(PENDING, guard.evaluate(fix(68_028), 40.92, 26.853, 68_028));
+        assertEquals(PENDING, guard.evaluate(fix(69_842), 37.66, 20.815, 69_842));
         assertEquals(RETURNED_TO_ROUTE, guard.evaluate(fix(72_842), 18, 14, 72_842));
         assertEquals(NONE, guard.evaluate(fix(75_842), 14, 13, 75_842));
     }

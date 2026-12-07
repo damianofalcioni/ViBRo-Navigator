@@ -27,12 +27,12 @@ final class OffTrackPositionVerification {
         }
         long gap = lastMeasurementMs < 0 ? 0 : time - lastMeasurementMs;
         boolean outside = distance > RouteDeviationPolicy.resolveOffTrackThresholdMeters(accuracy);
-        boolean restarted = updateVerification(gap, outside, distance, nowMs);
+        boolean startsNewWindow = updateVerification(gap, outside, distance, nowMs);
         lastMeasurementMs = time;
-        return verificationResult(outside, restarted, nowMs);
+        return verificationResult(outside, startsNewWindow, nowMs);
     }
 
-    private PositionVerification verificationResult(boolean outside, boolean restarted, long nowMs) {
+    private PositionVerification verificationResult(boolean outside, boolean startsNewWindow, long nowMs) {
         if (!verifying) {
             return PositionVerification.NONE;
         }
@@ -45,19 +45,19 @@ final class OffTrackPositionVerification {
             verifying = false;
             return PositionVerification.CONFIRMED_OFF_ROUTE;
         }
-        return restarted ? PositionVerification.STARTED : PositionVerification.PENDING;
+        return startsNewWindow ? PositionVerification.STARTED : PositionVerification.PENDING;
     }
 
     private boolean updateVerification(long gap, boolean outside, double distance, long nowMs) {
         boolean returning = verifying && distance + 3 < verificationDistance;
-        boolean start = gap >= SPARSE_GAP_MS && outside;
-        if (start || returning || (verifying && gap > MAX_VERIFICATION_GAP_MS)) {
+        boolean startsNewWindow = (gap >= SPARSE_GAP_MS && outside) || (verifying && gap > MAX_VERIFICATION_GAP_MS);
+        if (startsNewWindow || returning) {
             verifying = true;
             stableSinceMs = nowMs;
             stableSamples = 0;
             verificationDistance = distance;
-            return true;
         }
-        return false;
+        // Approaching the route restarts guidance checks while trip observations remain contiguous.
+        return startsNewWindow;
     }
 }

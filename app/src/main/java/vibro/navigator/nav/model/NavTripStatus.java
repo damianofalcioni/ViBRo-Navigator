@@ -174,8 +174,8 @@ public final class NavTripStatus {
         return movingDurationMs + (activeMovingInterval ? openAcceptedFixIntervalMs(nowElapsedMs) : 0L);
     }
 
-    public long movingAverageDurationMs(long nowElapsedMs) {
-        return Math.max(0L, movingDurationMs(nowElapsedMs) - timeExcludedFromMovingAverageMs);
+    public long movingAverageDurationMs() {
+        return Math.max(0L, movingDurationMs - timeExcludedFromMovingAverageMs);
     }
 
     public long stationaryDurationMs(long nowElapsedMs) {

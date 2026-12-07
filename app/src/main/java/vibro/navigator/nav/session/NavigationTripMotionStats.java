@@ -1,6 +1,9 @@
 package vibro.navigator.nav.session;
 
 import java.util.Objects;
+
+import androidx.annotation.Nullable;
+
 import vibro.navigator.nav.location.NavigationLocation;
 import vibro.navigator.nav.location.NavigationMotionState;
 
@@ -9,8 +12,7 @@ final class NavigationTripMotionStats {
     private NavigationLocation lastLocation;
     private long lastReceiptMs = -1;
     private long expiresAtMs = -1;
-    private boolean moving;
-    private boolean stationary;
+    private NavigationMotionState motion = NavigationMotionState.UNKNOWN;
     private double distanceMeters;
     private double distanceExcludedFromMovingAverageMeters;
     private long movingMs;
@@ -21,8 +23,7 @@ final class NavigationTripMotionStats {
         lastLocation = null;
         lastReceiptMs = -1;
         expiresAtMs = -1;
-        moving = false;
-        stationary = false;
+        motion = NavigationMotionState.UNKNOWN;
         distanceMeters = 0;
         distanceExcludedFromMovingAverageMeters = 0;
         movingMs = 0;
@@ -42,7 +43,7 @@ final class NavigationTripMotionStats {
 
     void record(NavigationLocation location, long nowMs, boolean stopped, boolean newSegment,
             long sleepEndedMs, boolean known, long expectedUpdateIntervalMs) {
-        long sleepMs = sleepDurationMs(sleepEndedMs, nowMs);
+        long sleepMs = lastReceiptMs < 0 ? 0 : Math.max(0L, Math.min(sleepEndedMs, nowMs) - lastReceiptMs);
         stationaryMs += sleepMs;
         long measurementMs = location.getElapsedRealtimeMs() >= 0 ? location.getElapsedRealtimeMs() : nowMs;
         boolean freshKnown = known && NavigationMotionState.isFresh(measurementMs, nowMs);
@@ -59,8 +60,10 @@ final class NavigationTripMotionStats {
         lastLocation = freshKnown ? new NavigationLocation(location) : null;
         lastReceiptMs = nowMs;
         expiresAtMs = measurementMs + NavigationMotionState.MAX_EVIDENCE_AGE_MS;
-        moving = freshKnown && !stopped;
-        stationary = freshKnown && stopped;
+        motion = NavigationMotionState.UNKNOWN;
+        if (freshKnown) {
+            motion = stopped ? NavigationMotionState.STATIONARY : NavigationMotionState.MOVING;
+        }
     }
 
     private void settleAcceptedInterval(NavigationLocation location, long nowMs, boolean stopped, long sleepMs,
@@ -84,7 +87,7 @@ final class NavigationTripMotionStats {
     // Sparse intervals need two agreeing fixes. Their cadence does not extend the live timer.
     private boolean confirmsScheduledGap(NavigationLocation location, long nowMs, boolean stopped,
             long expectedUpdateIntervalMs) {
-        return stopped == stationary && NavigationScheduledTripInterval.matchesCadence(
+        return stopped == (motion == NavigationMotionState.STATIONARY) && NavigationScheduledTripInterval.matchesCadence(
                 lastLocation, location, nowMs - lastReceiptMs, expectedUpdateIntervalMs);
     }
 
@@ -109,9 +112,13 @@ final class NavigationTripMotionStats {
     }
 
     private long settleTime(boolean stopped, long nowMs, long sleepMs, boolean closesInterval) {
-        long intervalMs = intervalMs(nowMs, sleepMs, closesInterval);
+        if (!motion.isKnown()) {
+            return 0;
+        }
+        long endMs = closesInterval ? nowMs : Math.min(nowMs, expiresAtMs);
+        long intervalMs = Math.max(0L, endMs - lastReceiptMs - sleepMs);
         // Unsupported new evidence cannot erase or relabel the earlier supported prefix.
-        boolean stoppedForInterval = closesInterval ? stopped : stationary;
+        boolean stoppedForInterval = closesInterval ? stopped : motion == NavigationMotionState.STATIONARY;
         if (stoppedForInterval) {
             stationaryMs += intervalMs;
         } else {
@@ -128,24 +135,12 @@ final class NavigationTripMotionStats {
         return Double.isFinite(distance) ? Math.max(0, distance) : 0;
     }
 
-    private long intervalMs(long nowMs, long sleepMs, boolean closesInterval) {
-        if (!(moving || stationary)) {
-            return 0;
-        }
-        long endMs = closesInterval ? nowMs : Math.min(nowMs, expiresAtMs);
-        return Math.max(0L, endMs - lastReceiptMs - sleepMs);
-    }
-
-    private long sleepDurationMs(long endedMs, long nowMs) {
-        return lastReceiptMs < 0 ? 0 : Math.max(0L, Math.min(endedMs, nowMs) - lastReceiptMs);
-    }
-
     double distanceMeters() { return distanceMeters; }
     double movingAverageDistanceMeters() { return distanceMeters - distanceExcludedFromMovingAverageMeters; }
     long movingMs() { return movingMs; }
     long timeExcludedFromMovingAverageMs() { return timeExcludedFromMovingAverageMs; }
     long stationaryMs() { return stationaryMs; }
-    boolean moving() { return moving; }
-    boolean stationary() { return stationary; }
+    NavigationMotionState motion() { return motion; }
     long expiresAtMs() { return expiresAtMs; }
+    @Nullable NavigationLocation lastFix() { return lastLocation; }
 }
