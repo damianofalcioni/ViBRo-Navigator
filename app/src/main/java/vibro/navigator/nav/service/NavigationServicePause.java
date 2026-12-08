@@ -12,6 +12,7 @@ import vibro.navigator.nav.model.NavState;
 import vibro.navigator.nav.presentation.NavStateResourceComposer;
 import vibro.navigator.nav.session.NavigationSession;
 import vibro.navigator.nav.session.NavigationSessionContextResources;
+import vibro.navigator.nav.session.NavigationSessionPause;
 
 final class NavigationServicePause {
     private static final String TAG = "NavigationService";
@@ -63,7 +64,7 @@ final class NavigationServicePause {
     }
 
     void pauseManually() {
-        if (session.pause()) {
+        if (session.isStarted() && !session.isPaused() && pauseSession()) {
             suspendGuidance();
         }
     }
@@ -73,10 +74,13 @@ final class NavigationServicePause {
         if (!locationPause.isEnabled()) {
             return false;
         }
-        if (locationPause.isAcquiring() || !session.resume()) {
+        if (locationPause.isAcquiring() || !session.isPaused()) {
             return true;
         }
         var runtime = runtimeProvider.runtime();
+        if (!NavigationSessionPause.resume(session, runtime.elapsedRealtimeMs())) {
+            return true;
+        }
         runtime.requestLocationUpdates(runtime.lastRequestedLocationMinTimeMsOrDefault(
                 NavigationLocationController.DEFAULT_UPDATE_INTERVAL_MS));
         runtime.locationRecovery.start();
@@ -105,7 +109,7 @@ final class NavigationServicePause {
             case SUSPEND -> pauseForLocation();
             case ACQUIRE -> acquireLocation();
             case RESUME -> {
-                session.resume();
+                NavigationSessionPause.resume(session, runtimeProvider.runtime().elapsedRealtimeMs());
                 restoreGuidance();
                 AppLogger.i(TAG, "Navigation resumed after a new fix");
             }
@@ -114,7 +118,7 @@ final class NavigationServicePause {
     }
 
     private void pauseForLocation() {
-        boolean wasRunning = session.pause();
+        boolean wasRunning = pauseSession();
         suspendGuidance();
         if (wasRunning) {
             Toast.makeText(context, R.string.nav_turn_on_location_to_resume, Toast.LENGTH_SHORT).show();
@@ -131,12 +135,17 @@ final class NavigationServicePause {
 
     private void suspendGuidance() {
         var runtime = runtimeProvider.runtime();
-        runtime.locationRecovery.suspend();
         runtime.stopTrackingAndOrientation();
         runtime.stopManeuverSpeech();
         updateNotification.run();
         emitState.run();
         AppLogger.i(TAG, "Navigation paused");
+    }
+
+    private boolean pauseSession() {
+        var runtime = runtimeProvider.runtime();
+        runtime.locationRecovery.suspend();
+        return NavigationSessionPause.pause(session, runtime.elapsedRealtimeMs());
     }
 
     private void restoreGuidance() {

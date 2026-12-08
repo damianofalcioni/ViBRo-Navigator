@@ -17,6 +17,42 @@ public class NavigationSparseTravelRegressionTest {
         assertWalkingAverageUsesBothSidesOfScatter(true);
     }
 
+    @Test
+    public void delayedWalkingPairsSettleTheirFullMeasuredSpan() {
+        double promptDistance = walkingDistanceWithDeliveryDelay(0);
+        assertEquals(113.12, promptDistance, 2);
+        assertEquals(promptDistance, walkingDistanceWithDeliveryDelay(2_500), 0.001);
+    }
+
+    private static double walkingDistanceWithDeliveryDelay(long delayMs) {
+        NavigationSession session = start(false);
+        for (long time = 1_000; time <= 22_000; time += 3_000) {
+            acceptFix(session, time, time + delayMs, 3_000, (time - 1_000) * .0014, 0, 6, 1.4f, .15f);
+        }
+        var before = session.components.tripStatsTracker.snapshot();
+        for (long time = 32_100; time <= 102_800; time += 10_100) {
+            acceptFix(session, time, time + delayMs, 10_000, (time - 1_000) * .0014, 0, 6, 1.4f, .15f);
+        }
+        var after = session.components.tripStatsTracker.snapshot();
+        assertEquals(80_800, after.movingDurationMs - before.movingDurationMs);
+        assertEquals(80_800, after.movingAverageDurationMs() - before.movingAverageDurationMs());
+        return after.travelledDistanceMeters - before.travelledDistanceMeters;
+    }
+
+    @Test
+    public void recentSpeedlessFixesCorroborateAnIncreaseInWalkingPace() {
+        NavigationSession session = start(false);
+        for (long time = 1_000; time <= 175_000; time += 3_000) {
+            acceptFix(session, time, 3_000, (time - 1_000) * .0007, 0, 3, Float.NaN);
+        }
+        var before = session.components.tripStatsTracker.snapshot();
+        for (int i = 1; i <= 12; i++) {
+            acceptFix(session, 175_000 + i * 10_100L, 10_000, 121.8 + i * 14.14, 0, 3, Float.NaN);
+        }
+        var after = session.components.tripStatsTracker.snapshot();
+        assertEquals(169.68, after.travelledDistanceMeters - before.travelledDistanceMeters, 1);
+    }
+
     private static void assertWalkingAverageUsesBothSidesOfScatter(boolean promptFollowUp) {
         NavigationSession session = start(false);
         for (long time = 1_000; time <= 22_000; time += 3_000) {

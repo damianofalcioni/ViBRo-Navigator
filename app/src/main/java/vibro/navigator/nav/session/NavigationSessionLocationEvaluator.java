@@ -67,6 +67,7 @@ final class NavigationSessionLocationEvaluator {
     void resumeAfterStationarySleep(long nowMs) {
         resetDepartureMonitoring();
         stationarySleepEndedAtMs = nowMs;
+        tripStatsTracker.recordStationarySleepEnd(nowMs);
     }
 
     void resetDepartureMonitoring() {

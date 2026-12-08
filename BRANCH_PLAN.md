@@ -273,3 +273,22 @@ Reviewed `3a2d7770` against `main` at `ba790496` and the preceding implementatio
 The speedless sparse distance ceiling uses the previous fix's position-derived speed, averaged from the oldest coherent reference up to 150 seconds back. Sustained progress at the new pace can therefore be rejected for several fixes while the old pace remains in the reference. Retain the single-correction safeguard and allow several consistent recent positions to corroborate a pace increase.
 
 Run `& .codex-temp/trip-stats-additional-review/run-latest-review.ps1 -Replay TripWalkingPaceFollowup` for the pace checks. `TripOrdinaryProviderFollowup` also matched main's distance and settled time for one-second routed and Straight Line walking and GPS–fused–GPS handoffs with and without a short signal gap. Moving-average coverage excluded handoff time with no distance connector as designed. Lint, the test suites, and device checks were skipped.
+
+## Settle trip motion on the measurement timeline
+
+The user approved replacing independent moving-time accumulation with tracked time minus stationary time. Store paused time separately and derive unclassified time from the remainder of elapsed time. Start live credit at the monotonic measurement boundary and cap it at the existing observation deadline. Pause settles and clears the current observation, including confirmed hardware sleep cancelled by the pause. Resume establishes a new boundary for connectors. Receipt-time delivery gates and route guidance continue to operate independently.
+
+Pending walking intervals keep their supported prefix available to the live snapshot while waiting for the next fix. The accumulator settles the selected measured interval or supported fallback once. When speedless walking exceeds the old pace estimate, independent, similarly paced forward legs can corroborate both distances. The position-only check retains the absolute walking limit and the accuracy and direction safeguards. Moving-average coverage still requires distance and corresponding moving time. The three open findings above have focused regression coverage, along with pause, sleep cancellation, and delayed receipt of fresh fixes.
+
+The original walking replay now reports 505.0 seconds and 706.2 m with prompt delivery and with 0.5 or 2.5 seconds of delay. The live timer is continuous on ordinary late moving callbacks in both navigation modes. The speedless pace change credits both legs after the first follow-up and finishes at 169.2 m. The queued-fix replay credits the full 374.6 m, matching prompt delivery. Stop-and-go replays give the same settled totals at all tested callback delays. Immediate reroute, braking rejoin, conservative stop-and-go time, the speedless correction guard, beeline arrivals, and consecutive sessions retained their expected behavior. See `.codex-temp/trip-stats-additional-review/timeline-replays.log`.
+
+The full Gradle run passed 2,570 Google Play and 2,430 F-Droid unit tests, both lint tasks, and PMD. Its log is `.codex-temp/trip-stats-additional-review/timeline-final-validation.log`. After the final cached-fix guard was added, the direct JUnit replay passed 38 tests. The final Gradle run passed 116 focused tests per flavor, both Android lint tasks, and PMD. Its log is `.codex-temp/trip-stats-additional-review/timeline-final-verified.log`. `git diff --check` passed. No device appeared in `adb devices -l`.
+
+```powershell
+.\gradlew.bat testGplayDebugUnitTest testFdroidDebugUnitTest lintGplayDebug lintFdroidDebug complexityCheck --offline --continue --max-workers 4 --console=plain
+```
+
+```powershell
+$filters = @('--tests', '*NavigationTrip*', '--tests', '*NavigationSparseTravelRegressionTest', '--tests', '*NavigationSparseTripStatsIntegrationTest', '--tests', '*NavigationMovingEvidenceIntegrationTest', '--tests', '*NavigationStationarySleepTripStatsTest', '--tests', '*NavigationServiceLocationPauseTest', '--tests', '*NavigationProviderRecoveryGuidanceTest', '--tests', '*NavigationArrivalLifecycleTest', '--tests', '*OffTrackPositionVerificationTest')
+.\gradlew.bat testGplayDebugUnitTest @filters testFdroidDebugUnitTest @filters lintGplayDebug lintFdroidDebug complexityCheck --offline --continue --max-workers 4 --console=plain
+```

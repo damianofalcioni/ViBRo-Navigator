@@ -53,28 +53,11 @@ public final class NavigationSession {
     }
 
     public boolean pause() {
-        if (!started || paused) {
-            return false;
-        }
-        paused = true;
-        components.tripStatsTracker.breakLocationContinuity();
-        components.headingResolver.clearRouteDisagreement();
-        components.routeState.clearMotionEvidence(true);
-        components.straightLineState.clearMotionEvidence();
-        return true;
+        return NavigationSessionPause.pause(this, components.tripStatsTracker.trackingBoundaryMs());
     }
 
     public boolean resume() {
-        if (!started || !paused) {
-            return false;
-        }
-        paused = false;
-        components.headingResolver.clearRouteDisagreement();
-        // A route result may have seeded evidence while location evaluation was paused.
-        components.routeState.clearMotionEvidence(false);
-        components.straightLineState.clearMotionEvidence();
-        components.locationEvaluator.resetDepartureMonitoring();
-        return true;
+        return NavigationSessionPause.resume(this, components.tripStatsTracker.trackingBoundaryMs());
     }
 
     public boolean isPaused() {

@@ -122,6 +122,19 @@ public class NavigationTripMotionExpiryTest {
     }
 
     @Test
+    public void liveMovingTimeDoesNotDropWhenTheNextMovingFixArrivesLate() {
+        tracker.start(1_000);
+        accept(1_000, 1_000, 0, false);
+        accept(4_000, 4_000, 3, false);
+        long before = tracker.snapshot().movingDurationMs(9_500);
+
+        accept(7_000, 9_500, 6, false);
+        var after = tracker.snapshot();
+        assertEquals(6_000, after.movingDurationMs);
+        assertEquals(before, after.movingDurationMs(9_500));
+    }
+
+    @Test
     public void reacquisitionPreservesMovingTimeWithoutExpandingMovingAverageCoverage() {
         tracker.start(1_000);
         accept(1_000, 1_000, 0, false);
@@ -153,9 +166,10 @@ public class NavigationTripMotionExpiryTest {
     public void observationAgeReducesTheRemainingLiveStationaryWindow() {
         tracker.start(1_000);
         accept(1_000, 5_000, 0, true);
-        assertEquals(6_000, tracker.snapshot().stationaryDurationMs(31_000));
+        assertEquals(4_000, tracker.snapshot().stationaryDurationMs(5_000));
+        assertEquals(10_000, tracker.snapshot().stationaryDurationMs(31_000));
         accept(31_000, 31_000, 0, true);
-        assertEquals(6_000, tracker.snapshot().stationaryDurationMs);
+        assertEquals(10_000, tracker.snapshot().stationaryDurationMs);
     }
 
     @Test
@@ -186,7 +200,7 @@ public class NavigationTripMotionExpiryTest {
 
         tracker.start(1_000);
         accept(1_000, 7_000, 0, false);
-        assertUnconfirmedGap(fix(GPS_PROVIDER, 67_000, 60), 67_000, false, true, 4_000);
+        assertUnconfirmedGap(fix(GPS_PROVIDER, 67_000, 60), 67_000, false, true, 10_000);
     }
 
     @Test
@@ -205,11 +219,22 @@ public class NavigationTripMotionExpiryTest {
     }
 
     @Test
-    public void breakingLocationContinuityDisallowsTheNextScheduledConnection() {
+    public void pauseSeparatesTrackedTimeFromPausedAndUnclassifiedTime() {
         tracker.start(1_000);
         accept(1_000, 1_000, 0, false);
-        tracker.breakLocationContinuity();
-        assertUnconfirmedGap(fix(GPS_PROVIDER, 61_000, 60), 61_000, false, true, 10_000);
+        tracker.pause(4_000);
+        var duringPause = tracker.snapshot();
+        assertEquals(3_000, duringPause.movingDurationMs(15_000));
+        assertEquals(11_000, duringPause.pausedDurationMs(15_000));
+        assertEquals(0, duringPause.unclassifiedDurationMs(15_000));
+
+        tracker.resume(20_000);
+        accept(19_000, 21_000, 12, false);
+        assertEquals(3_000, tracker.snapshot().movingDurationMs(22_000));
+        assertUnconfirmedGap(fix(GPS_PROVIDER, 61_000, 60), 61_000, false, true, 3_000);
+        var resumed = tracker.snapshot();
+        assertEquals(16_000, resumed.pausedDurationMs(61_000));
+        assertEquals(41_000, resumed.unclassifiedDurationMs(61_000));
     }
 
     private void assertUnconfirmedGap(NavigationLocation location, long received, boolean newSegment,

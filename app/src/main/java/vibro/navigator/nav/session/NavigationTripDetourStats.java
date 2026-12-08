@@ -91,7 +91,8 @@ final class NavigationTripDetourStats {
     }
 
     private boolean confirmsReturn(NavigationLocation location, long nowMs, boolean moving) {
-        if (!NavigationMotionState.isFresh(location.getElapsedRealtimeMs(), nowMs) || !canConnectMovement(nowMs)) {
+        long measuredMs = location.getElapsedRealtimeMs();
+        if (!NavigationMotionState.isFresh(measuredMs, nowMs) || !canConnectMovement(measuredMs)) {
             return false;
         }
         NavigationLocation previous = provisional.lastFix();
@@ -120,15 +121,15 @@ final class NavigationTripDetourStats {
             evidence.breakMovement();
             return false;
         }
-        boolean contiguous = canConnectMovement(nowMs);
+        boolean contiguous = canConnectMovement(location.getElapsedRealtimeMs());
         if (!contiguous) {
             evidence.breakMovement();
         }
         return evidence.record(contiguous ? provisional.lastFix() : null, location, false);
     }
 
-    private boolean canConnectMovement(long nowMs) {
-        return provisional.motion().isMoving() && nowMs <= provisional.expiresAtMs();
+    private boolean canConnectMovement(long measuredMs) {
+        return provisional.motion().isMoving() && measuredMs <= provisional.expiresAtMs();
     }
 
     private static boolean fitsPositionChange(@Nullable NavigationLocation previous, NavigationLocation location) {

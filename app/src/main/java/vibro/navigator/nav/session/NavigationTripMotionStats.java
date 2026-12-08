@@ -11,23 +11,34 @@ import vibro.navigator.nav.location.NavigationMotionState;
 final class NavigationTripMotionStats {
     private final NavigationTripMotionTotals totals = new NavigationTripMotionTotals();
     private final NavigationTripSparseTravel sparseTravel = new NavigationTripSparseTravel(totals);
-    private final FixTime fixTime = new FixTime();
+    private FixTime fixTime = FixTime.NONE;
     private NavigationLocation lastLocation;
     private float lastPositionSpeedMps = Float.NaN;
     private NavigationMotionState motion = NavigationMotionState.UNKNOWN;
+    private long continuityStartsAtMs = -1L;
 
     void reset(long startMs) {
-        lastLocation = null;
-        fixTime.reset();
-        lastPositionSpeedMps = Float.NaN;
-        motion = NavigationMotionState.UNKNOWN;
+        clearFix();
+        continuityStartsAtMs = -1L;
         totals.reset(startMs);
         sparseTravel.reset();
     }
 
-    void breakLocationContinuity() {
-        sparseTravel.finish();
+    private void clearFix() {
         lastLocation = null;
+        fixTime = FixTime.NONE;
+        lastPositionSpeedMps = Float.NaN;
+        motion = NavigationMotionState.UNKNOWN;
+    }
+
+    void pause(long nowMs) {
+        settleUnconnected(nowMs);
+        clearFix();
+    }
+
+    void resume(long pausedAtMs, long nowMs) {
+        continuityStartsAtMs = nowMs;
+        totals.creditPause(pausedAtMs, nowMs);
     }
 
     void creditDetour(NavigationTripMotionStats detour) {
@@ -36,104 +47,85 @@ final class NavigationTripMotionStats {
 
     void record(NavigationLocation location, long nowMs, boolean stopped, boolean newSegment,
             long sleepEndedMs, boolean known, long expectedUpdateIntervalMs, float positionSpeedMps) {
-        boolean slept = creditHardwareSleep(Math.min(sleepEndedMs, nowMs));
-        long measurementMs = location.getElapsedRealtimeMs() >= 0 ? location.getElapsedRealtimeMs() : nowMs;
-        boolean fresh = NavigationMotionState.isFresh(measurementMs, nowMs);
-        boolean freshKnown = known && fresh;
-        long nextMeasurementMs = fixTime.nextMeasurementMs(measurementMs, fresh);
-        if (freshKnown && !newSegment) {
-            settleAcceptedInterval(location, nowMs, nextMeasurementMs, stopped, slept, expectedUpdateIntervalMs);
-        } else {
-            sparseTravel.finish();
-            settlePrefix(nowMs, nextMeasurementMs);
-        }
-        rememberFix(location, nowMs, measurementMs, stopped, freshKnown, positionSpeedMps);
+        long wakeMs = creditHardwareSleep(Math.min(sleepEndedMs, nowMs));
+        FixTime next = FixTime.from(location, nowMs);
+        NavigationMotionState nextMotion = next.motion(known && next.measurementMs >= continuityStartsAtMs, stopped);
+        settleInterval(location, next, nextMotion, newSegment, wakeMs, expectedUpdateIntervalMs);
+        lastLocation = nextMotion.isKnown() ? new NavigationLocation(location) : null;
+        lastPositionSpeedMps = positionSpeedMps;
+        motion = nextMotion;
+        fixTime = next;
     }
 
-    private boolean creditHardwareSleep(long sleepEndMs) {
-        if (fixTime.receiptMs < 0 || sleepEndMs <= fixTime.receiptMs) {
-            return false;
+    long creditHardwareSleep(long sleepEndMs) {
+        if (fixTime.measurementMs < 0 || sleepEndMs <= fixTime.measurementMs) {
+            return -1L;
         }
         sparseTravel.finish();
-        totals.creditTime(true, fixTime.receiptMs, sleepEndMs);
-        return true;
+        totals.creditTime(true, fixTime.measurementMs, sleepEndMs);
+        return sleepEndMs;
     }
 
-    private void rememberFix(NavigationLocation location, long nowMs, long measurementMs, boolean stopped,
-            boolean freshKnown, float positionSpeedMps) {
-        lastLocation = freshKnown ? new NavigationLocation(location) : null;
-        fixTime.remember(measurementMs, nowMs);
-        lastPositionSpeedMps = positionSpeedMps;
-        motion = NavigationMotionState.UNKNOWN;
-        if (freshKnown) {
-            motion = stopped ? NavigationMotionState.STATIONARY : NavigationMotionState.MOVING;
-        }
-    }
-
-    private void settleAcceptedInterval(NavigationLocation location, long nowMs, long nextMeasurementMs, boolean stopped,
-            boolean slept, long expectedUpdateIntervalMs) {
-        if (slept) {
-            settleTimeAfterSleep(nowMs, nextMeasurementMs, stopped);
-            return;
-        }
-        if (confirmsScheduledGap(location, nowMs, stopped, expectedUpdateIntervalMs)) {
-            settleScheduledInterval(location, nowMs, nextMeasurementMs, stopped);
-            return;
-        }
-        if (lastLocation != null && nowMs <= fixTime.expiresAtMs) {
-            settleOrdinaryInterval(location, nowMs, nextMeasurementMs, stopped);
+    private void settleInterval(NavigationLocation location, FixTime next, NavigationMotionState nextMotion,
+            boolean newSegment, long wakeMs, long expectedUpdateIntervalMs) {
+        long endMs = next.intervalEndAfter(fixTime);
+        if (newSegment || !nextMotion.isKnown()) {
+            settleUnconnected(endMs);
+        } else if (wakeMs >= 0) {
+            settleAfterSleep(nextMotion, wakeMs, endMs);
+        } else if (lastLocation != null && next.closesOrdinaryInterval(fixTime)) {
+            settleOrdinaryInterval(location, endMs, nextMotion == NavigationMotionState.STATIONARY);
+        } else if (confirmsScheduledGap(location, next.receiptMs, nextMotion, expectedUpdateIntervalMs)) {
+            settleScheduledInterval(location, endMs, nextMotion == NavigationMotionState.STATIONARY);
         } else {
-            sparseTravel.finish();
-            settlePrefix(nowMs, nextMeasurementMs);
+            settleUnconnected(endMs);
         }
     }
 
-    private void settleOrdinaryInterval(NavigationLocation location, long nowMs, long nextMeasurementMs, boolean stopped) {
+    private void settleAfterSleep(NavigationMotionState nextMotion, long wakeMs, long endMs) {
+        if (motion.isKnown()) {
+            totals.creditTime(nextMotion == NavigationMotionState.STATIONARY, wakeMs, endMs);
+        }
+    }
+
+    private void settleOrdinaryInterval(NavigationLocation location, long endMs, boolean stopped) {
         if (!stopped && sparseTravel.completeWithOrdinaryFix(lastLocation, location)) {
             return;
         }
         sparseTravel.finish();
-        settleMeasuredInterval(location, nowMs, nextMeasurementMs, stopped);
-    }
-
-    // Sparse intervals need two agreeing fixes. Their cadence does not extend the live timer.
-    private boolean confirmsScheduledGap(NavigationLocation location, long nowMs, boolean stopped,
-            long expectedUpdateIntervalMs) {
-        return lastLocation != null && nowMs > fixTime.expiresAtMs && stopped == (motion == NavigationMotionState.STATIONARY)
-                && NavigationScheduledTripInterval.matchesCadence(
-                        lastLocation, location, nowMs - fixTime.receiptMs, expectedUpdateIntervalMs);
-    }
-
-    private void settleScheduledInterval(NavigationLocation location, long nowMs, long nextMeasurementMs, boolean stopped) {
-        if (stopped) {
-            sparseTravel.finish();
-            settleMeasuredInterval(location, nowMs, nextMeasurementMs, true);
-        } else {
-            sparseTravel.record(lastLocation, location, lastPositionSpeedMps, fixTime.prefixStartMs(nextMeasurementMs),
-                    fixTime.prefixEndMs(nowMs, nextMeasurementMs));
-        }
-    }
-
-    private void settleTimeAfterSleep(long nowMs, long nextMeasurementMs, boolean stopped) {
-        if (motion.isKnown()) {
-            totals.creditTime(stopped, fixTime.receiptMs, FixTime.observedEndMs(nowMs, nextMeasurementMs));
-        }
-    }
-
-    private void settleMeasuredInterval(NavigationLocation location, long nowMs, long nextMeasurementMs, boolean stopped) {
         double distance = stopped ? 0 : connectingDistanceMeters(location);
+        // A short transition has movement evidence when either endpoint is moving.
+        boolean stationary = stopped && motion == NavigationMotionState.STATIONARY;
         if (NavigationScheduledTripInterval.hasChronologicalMeasurements(lastLocation, location)) {
-            totals.creditMeasuredInterval(stopped, lastLocation.getElapsedRealtimeMs(), location.getElapsedRealtimeMs(), distance);
+            totals.creditMeasuredInterval(stationary, fixTime.measurementMs, endMs, distance);
         } else {
-            totals.creditTime(stopped, fixTime.prefixStartMs(nextMeasurementMs), FixTime.observedEndMs(nowMs, nextMeasurementMs));
+            totals.creditTime(stationary, fixTime.measurementMs, endMs);
             totals.creditDistance(distance);
         }
     }
 
-    private void settlePrefix(long nowMs, long nextMeasurementMs) {
+    // Sparse intervals need two agreeing fixes. Their cadence does not extend the live timer.
+    private boolean confirmsScheduledGap(NavigationLocation location, long nowMs, NavigationMotionState nextMotion,
+            long expectedUpdateIntervalMs) {
+        return lastLocation != null && motion == nextMotion
+                && NavigationScheduledTripInterval.matchesCadence(
+                        lastLocation, location, nowMs - fixTime.receiptMs, expectedUpdateIntervalMs);
+    }
+
+    private void settleScheduledInterval(NavigationLocation location, long endMs, boolean stopped) {
+        if (stopped) {
+            sparseTravel.finish();
+            totals.creditTime(true, fixTime.measurementMs, endMs);
+        } else {
+            sparseTravel.record(lastLocation, location, lastPositionSpeedMps, Math.min(endMs, fixTime.expiresAtMs));
+        }
+    }
+
+    private void settleUnconnected(long endMs) {
+        sparseTravel.finish();
         if (motion.isKnown()) {
-            totals.creditTime(motion == NavigationMotionState.STATIONARY, fixTime.prefixStartMs(nextMeasurementMs),
-                    fixTime.prefixEndMs(nowMs, nextMeasurementMs));
+            totals.creditTime(motion == NavigationMotionState.STATIONARY, fixTime.measurementMs,
+                    Math.min(endMs, fixTime.expiresAtMs));
         }
     }
 
@@ -148,41 +140,35 @@ final class NavigationTripMotionStats {
     NavigationTripMotionTotals totals() { return totals; }
     NavigationMotionState motion() { return motion; }
     long expiresAtMs() { return fixTime.expiresAtMs; }
+    long liveStartMs() { return Math.max(fixTime.measurementMs, totals.settledThroughMs()); }
+    long pendingMovingMs() { return sparseTravel.pendingMovingMs(); }
     @Nullable NavigationLocation lastFix() { return lastLocation; }
 
-    private static final class FixTime {
-        private long measurementMs = -1L;
-        private long receiptMs = -1L;
-        private long expiresAtMs = -1L;
+    private record FixTime(long measurementMs, long receiptMs, long expiresAtMs) {
+        private static final FixTime NONE = new FixTime(-1L, -1L, -1L);
 
-        void reset() {
-            measurementMs = -1L;
-            receiptMs = -1L;
-            expiresAtMs = -1L;
+        static FixTime from(NavigationLocation location, long nowMs) {
+            long measuredMs = location.getElapsedRealtimeMs();
+            if (measuredMs < 0) {
+                measuredMs = nowMs;
+            }
+            return new FixTime(measuredMs, nowMs, measuredMs + NavigationMotionState.MAX_EVIDENCE_AGE_MS);
         }
 
-        void remember(long measuredMs, long receivedMs) {
-            measurementMs = measuredMs;
-            receiptMs = receivedMs;
-            expiresAtMs = measuredMs + NavigationMotionState.MAX_EVIDENCE_AGE_MS;
+        NavigationMotionState motion(boolean known, boolean stopped) {
+            if (!known || !NavigationMotionState.isFresh(measurementMs, receiptMs)) {
+                return NavigationMotionState.UNKNOWN;
+            }
+            return stopped ? NavigationMotionState.STATIONARY : NavigationMotionState.MOVING;
         }
 
-        long nextMeasurementMs(long measuredMs, boolean fresh) {
-            return fresh && measuredMs > measurementMs ? measuredMs : -1L;
+        long intervalEndAfter(FixTime previous) {
+            return measurementMs > previous.measurementMs && NavigationMotionState.isFresh(measurementMs, receiptMs)
+                    ? measurementMs : receiptMs;
         }
 
-        long prefixStartMs(long nextMeasurementMs) {
-            // A new measurement within the evidence window closes a measured span even if
-            // the callbacks were late. Silence alone only supports the live receipt window.
-            return nextMeasurementMs >= 0 && nextMeasurementMs <= expiresAtMs ? measurementMs : receiptMs;
-        }
-
-        long prefixEndMs(long nowMs, long nextMeasurementMs) {
-            return Math.min(expiresAtMs, observedEndMs(nowMs, nextMeasurementMs));
-        }
-
-        static long observedEndMs(long nowMs, long nextMeasurementMs) {
-            return nextMeasurementMs >= 0 ? nextMeasurementMs : nowMs;
+        boolean closesOrdinaryInterval(FixTime previous) {
+            return measurementMs > previous.measurementMs && measurementMs <= previous.expiresAtMs;
         }
     }
 }

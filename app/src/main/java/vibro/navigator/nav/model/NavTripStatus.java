@@ -7,6 +7,8 @@ public final class NavTripStatus {
     private static final long NO_ACCEPTED_FIX = -1L;
     public static final int UNKNOWN_BATTERY_DROP_PERCENT = -1;
 
+    public record MotionTiming(long liveStartMs, long pendingMovingMs, long pausedMs, long pausedAtMs) { }
+
     public final boolean started;
     public final long startedAtElapsedMs;
     public final long lastAcceptedFixElapsedMs;
@@ -27,6 +29,7 @@ public final class NavTripStatus {
     public final int batteryDropPercent;
     @NonNull public final NavBatteryEstimate batteryEstimate;
     private final long timeExcludedFromMovingAverageMs;
+    private final MotionTiming motionTiming;
 
     public NavTripStatus(
             boolean started,
@@ -134,6 +137,36 @@ public final class NavTripStatus {
             double movingAverageDistanceMeters,
             long timeExcludedFromMovingAverageMs
     ) {
+        this(started, startedAtElapsedMs, lastAcceptedFixElapsedMs, travelledDistanceMeters,
+                movingDurationMs, stationaryDurationMs, maxSpeedMps, acceptedFixCount, activeMovingInterval,
+                activeStationaryInterval, motionEvidenceExpiresAtElapsedMs, screenOnDurationMs, screenOffDurationMs,
+                lastScreenTransitionElapsedMs, screenInteractive, batteryEstimate, batteryDropPercent,
+                movingAverageDistanceMeters, timeExcludedFromMovingAverageMs,
+                new MotionTiming(lastAcceptedFixElapsedMs, 0L, 0L, -1L));
+    }
+
+    public NavTripStatus(
+            boolean started,
+            long startedAtElapsedMs,
+            long lastAcceptedFixElapsedMs,
+            double travelledDistanceMeters,
+            long movingDurationMs,
+            long stationaryDurationMs,
+            float maxSpeedMps,
+            int acceptedFixCount,
+            boolean activeMovingInterval,
+            boolean activeStationaryInterval,
+            long motionEvidenceExpiresAtElapsedMs,
+            long screenOnDurationMs,
+            long screenOffDurationMs,
+            long lastScreenTransitionElapsedMs,
+            boolean screenInteractive,
+            @NonNull NavBatteryEstimate batteryEstimate,
+            int batteryDropPercent,
+            double movingAverageDistanceMeters,
+            long timeExcludedFromMovingAverageMs,
+            @NonNull MotionTiming motionTiming
+    ) {
         this.started = started;
         this.startedAtElapsedMs = startedAtElapsedMs;
         this.lastAcceptedFixElapsedMs = lastAcceptedFixElapsedMs;
@@ -141,6 +174,7 @@ public final class NavTripStatus {
         this.movingAverageDistanceMeters = Math.max(0.0, movingAverageDistanceMeters);
         this.movingDurationMs = Math.max(0L, movingDurationMs);
         this.timeExcludedFromMovingAverageMs = timeExcludedFromMovingAverageMs;
+        this.motionTiming = motionTiming;
         this.stationaryDurationMs = Math.max(0L, stationaryDurationMs);
         this.maxSpeedMps = maxSpeedMps;
         this.acceptedFixCount = Math.max(0, acceptedFixCount);
@@ -171,7 +205,8 @@ public final class NavTripStatus {
     }
 
     public long movingDurationMs(long nowElapsedMs) {
-        return movingDurationMs + (activeMovingInterval ? openAcceptedFixIntervalMs(nowElapsedMs) : 0L);
+        return movingDurationMs + motionTiming.pendingMovingMs()
+                + (activeMovingInterval ? openAcceptedFixIntervalMs(nowElapsedMs) : 0L);
     }
 
     public long movingAverageDurationMs() {
@@ -180,6 +215,16 @@ public final class NavTripStatus {
 
     public long stationaryDurationMs(long nowElapsedMs) {
         return stationaryDurationMs + (activeStationaryInterval ? openAcceptedFixIntervalMs(nowElapsedMs) : 0L);
+    }
+
+    public long pausedDurationMs(long nowElapsedMs) {
+        long pausedAtMs = motionTiming.pausedAtMs();
+        return motionTiming.pausedMs() + (pausedAtMs >= 0 ? Math.max(0, nowElapsedMs - pausedAtMs) : 0L);
+    }
+
+    public long unclassifiedDurationMs(long nowElapsedMs) {
+        return Math.max(0L, elapsedDurationMs(nowElapsedMs) - pausedDurationMs(nowElapsedMs)
+                - stationaryDurationMs(nowElapsedMs) - movingDurationMs(nowElapsedMs));
     }
 
     public long screenOnDurationMs(long nowElapsedMs) {
@@ -191,10 +236,10 @@ public final class NavTripStatus {
     }
 
     private long openAcceptedFixIntervalMs(long nowElapsedMs) {
-        if (!started || lastAcceptedFixElapsedMs == NO_ACCEPTED_FIX) {
+        if (!started || motionTiming.liveStartMs() == NO_ACCEPTED_FIX) {
             return 0L;
         }
-        return Math.max(0L, Math.min(nowElapsedMs, motionEvidenceExpiresAtElapsedMs) - lastAcceptedFixElapsedMs);
+        return Math.max(0L, Math.min(nowElapsedMs, motionEvidenceExpiresAtElapsedMs) - motionTiming.liveStartMs());
     }
 
     private long openScreenIntervalMs(long nowElapsedMs) {

@@ -15,6 +15,7 @@ final class NavigationTripStatsTracker {
     private boolean started;
     private long startedAtElapsedMs;
     private long lastAcceptedFixElapsedMs = NO_ACCEPTED_FIX;
+    private long pausedAtMs = -1L;
     private long lastScreenTransitionElapsedMs = NO_SCREEN_TRANSITION;
     private final NavigationTripMotionStats motionStats = new NavigationTripMotionStats();
     private final NavigationTripDetourStats detourStats = new NavigationTripDetourStats(motionStats);
@@ -34,6 +35,7 @@ final class NavigationTripStatsTracker {
         started = false;
         startedAtElapsedMs = 0L;
         lastAcceptedFixElapsedMs = NO_ACCEPTED_FIX;
+        pausedAtMs = -1L;
         lastScreenTransitionElapsedMs = NO_SCREEN_TRANSITION;
         motionStats.reset(startMs);
         detourStats.reset();
@@ -94,7 +96,7 @@ final class NavigationTripStatsTracker {
     void recordAcceptedLocation(NavigationLocation location, long nowElapsedMs, float displaySpeedMps,
             boolean likelyStationary, boolean startNewSegment, long stationarySleepEndedAtMs, boolean motionKnown,
             long expectedUpdateIntervalMs, PositionVerification verification, float positionSpeedMps) {
-        if (!started) {
+        if (!started || pausedAtMs >= 0) {
             return;
         }
         var fixUse = detourStats.record(location, nowElapsedMs, likelyStationary,
@@ -111,9 +113,25 @@ final class NavigationTripStatsTracker {
         lastAcceptedFixElapsedMs = nowElapsedMs;
     }
 
-    void breakLocationContinuity() {
-        motionStats.breakLocationContinuity();
+    void pause(long nowMs) {
+        pausedAtMs = Math.max(trackingBoundaryMs(), nowMs);
+        motionStats.pause(pausedAtMs);
         detourStats.reset();
+    }
+
+    void resume(long nowMs) {
+        motionStats.resume(pausedAtMs, Math.max(pausedAtMs, nowMs));
+        pausedAtMs = -1L;
+    }
+
+    long trackingBoundaryMs() {
+        return Math.max(startedAtElapsedMs, Math.max(lastAcceptedFixElapsedMs, pausedAtMs));
+    }
+
+    void recordStationarySleepEnd(long nowMs) {
+        if (started && pausedAtMs < 0) {
+            motionStats.creditHardwareSleep(nowMs);
+        }
     }
 
     void recordScreenInteractive(boolean interactive, long nowElapsedMs) {
@@ -157,7 +175,9 @@ final class NavigationTripStatsTracker {
                 batteryStats.estimate(),
                 batteryStats.batteryDropPercent(),
                 totals.movingAverageDistanceMeters(),
-                totals.timeExcludedFromMovingAverageMs()
+                totals.timeExcludedFromMovingAverageMs(),
+                new NavTripStatus.MotionTiming(motionStats.liveStartMs(), motionStats.pendingMovingMs(),
+                        totals.pausedMs(), pausedAtMs)
         );
     }
 

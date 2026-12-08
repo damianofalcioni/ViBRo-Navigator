@@ -39,6 +39,12 @@ final class NavigationScheduledTripInterval {
         return (double) previous.getProviderAccuracy() + current.getProviderAccuracy();
     }
 
+    static boolean supportsSpeedlessWalkingLeg(NavigationLocation previous, NavigationLocation current, double distance) {
+        return !previous.hasSpeed() && !current.hasSpeed()
+                && distance > positionUncertainty(previous, current)
+                && distance <= MAX_WALKING_SPEED_MPS * intervalSeconds(previous, current);
+    }
+
     private static boolean fitsSparseSpeed(NavigationLocation previous, NavigationLocation current,
             double distance, float priorPositionSpeedMps) {
         double endpointDistance = maximumEndpointTravelMeters(previous, current);

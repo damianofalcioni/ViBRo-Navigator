@@ -115,7 +115,7 @@ public class NavigationTripContinuityIntegrationTest {
 
         var after = session.components.tripStatsTracker.snapshot();
         assertEquals(15_000, after.movingDurationMs - before.movingDurationMs);
-        assertEquals(300, after.travelledDistanceMeters - before.travelledDistanceMeters, 1);
+        assertEquals(375, after.travelledDistanceMeters - before.travelledDistanceMeters, 1);
     }
 
     @Test

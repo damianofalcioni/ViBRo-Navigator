@@ -48,6 +48,18 @@ public class NavigationStationarySleepTripStatsTest {
     }
 
     @Test
+    public void sleepCancellationSettlesBeforePauseWithoutWaitingForANewFix() {
+        Fixture fixture = new Fixture();
+        fixture.sleep.beginSleep(22_000);
+        fixture.wake(52_000);
+        assertTrue(NavigationSessionPause.pause(fixture.session, 52_000));
+        var paused = fixture.session.components.tripStatsTracker.snapshot();
+        assertEquals(48_000, paused.stationaryDurationMs(60_000));
+        assertEquals(8_000, paused.pausedDurationMs(60_000));
+        assertEquals(0, paused.movingDurationMs(60_000));
+    }
+
+    @Test
     public void newSessionDiscardsAnUnconsumedSleepBoundary() {
         Fixture fixture = new Fixture();
         fixture.sleep.beginSleep(22_000);
