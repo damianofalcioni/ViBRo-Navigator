@@ -378,3 +378,11 @@ foreach ($pattern in @('*NavigationTrip*','*NavigationSparseTravelRegressionTest
 }
 .\gradlew.bat testGplayDebugUnitTest @filters testFdroidDebugUnitTest @filters lintGplayDebug lintFdroidDebug complexityCheck --offline --continue --max-workers 4 --console=plain
 ```
+
+## Routine-use review of quick rejoins after a scheduled GPS update
+
+Compared `f012dad0` with `main` at `ba790496`. One additional regression is open. At the requested 12-second cadence, a driver travelling about 47 km/h received a fix 36 m off the mapped route and then followed a steady merge toward it. All fixes had 4 m reported position accuracy and reliable native speed and course. Both revisions requested one-second follow-ups. When the fifth follow-up returned inside the route corridor, main had credited 64.9 m and five seconds of moving time since the off-route fix. The branch credited zero distance and zero moving time for that segment. No route recalculation was requested. At the requested 20-second cadence, the same merge received three-second follow-ups and the branch recovered all 77.9 m and six seconds observed through the return fix, matching main.
+
+The trip verifier can discard the dense follow-ups when they get back inside the corridor before the six-second movement window settles. Its turn check requires two legs of at least two seconds and uses adjacent fixes, so it cannot corroborate the one-second legs. A follow-up should preserve corroborated post-gap travel at the rapid cadence while continuing to reject an isolated GPS correction and avoiding a connector across the unverified scheduled gap. This case starts with a scheduled update arriving as requested. The earlier recovery fix covers an interruption to a fixed one-second stream.
+
+Run `& .codex-temp/trip-stats-additional-review/run-current-review.ps1 -Replay TripScheduledRejoinReview`. The output is in `.codex-temp/trip-stats-additional-review/scheduled-rejoin-review.log`. `TripPositionCorrectionsReview` also retained the existing walking scatter and forward overshoot fixes. Lint, the test suites, and device checks were skipped.
