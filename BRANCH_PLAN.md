@@ -232,3 +232,11 @@ Compared `28b18423` against `main` at `ba790496`. The Straight Line session requ
 A cutoff applied independently to each sparse displacement drops the negative position errors that take progress below the summed accuracy radii. The corresponding durations are removed from the moving average, while intervals with positive errors remain and skew even the average for its stated coverage. This differs from a genuine speed change with legitimately partial coverage, and from a single speedless position jump. Evaluate progress across consecutive consistent observations or account for positional uncertainty across the whole covered period.
 
 Run `& .codex-temp/trip-stats-additional-review/run-review.ps1 -Replay TripGpsScatterReview`. The app code was unchanged. Lint, test suites and device checks were skipped.
+
+## Routine-use recheck of route guidance and consecutive sessions
+
+Compared `f1c12b4f` with `main` at `ba790496` through the location session entry point. After a scheduled 60-second gap the two versions gave identical location interval, turn event and reroute decisions for an off-route reading that corrected and for a genuine departure that triggered a reroute.
+
+Stopped the first trip while it had partial moving-average coverage and provisional detour travel, then started a Straight Line trip in the same session object. The initial dialog snapshot cleared motion, distance, fix count, max speed and screen counters. The branch also cleared moving-average exclusions. After ten one-second fixes, both versions reported seven seconds moving and 14.0 m on the new trip.
+
+No additional meaningful regressions were confirmed. Run `& .codex-temp/trip-stats-additional-review/run-review.ps1 -Replay TripRestartGuidanceReview`. The app code was unchanged. Lint, test suites and device checks were skipped.
