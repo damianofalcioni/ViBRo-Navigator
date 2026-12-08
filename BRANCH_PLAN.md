@@ -334,3 +334,9 @@ foreach ($pattern in @('*NavigationTrip*','*NavigationSparseTravelRegressionTest
 }
 .\gradlew.bat testGplayDebugUnitTest @filters testFdroidDebugUnitTest @filters lintGplayDebug lintFdroidDebug complexityCheck --offline --continue --max-workers 4 --console=plain
 ```
+
+## Routine-use review after the timing and correction fixes
+
+Compared `f783ed4d` with `main` at `ba790496`. One additional regression is open. A steady 1.4 m/s Straight Line walk received fresh fixes every 10.1 seconds against a 10-second request. Every third fix landed 12 m sideways with reported accuracy of 12 m. The other fixes stayed on the walking line with 4 m accuracy. Over 48 intervals the branch recorded 744.8 m of 678.7 m travelled and displayed a moving average of 6 km/h. The accurate control recorded 678.0 m and displayed 5 km/h. Main omitted the distance across gaps over 10 seconds. The paired walking check rejects the zigzag as incoherent, then the fallback counts its individually plausible legs. A follow-up should retain corroborated forward progress without adding the sideways error and its correction to the trip path. Run `& .codex-temp/trip-stats-additional-review/run-current-review.ps1 -Replay TripPositionCorrectionsReview` and compare the `walk 100ms extra everyThird=true` rows at 0 m and 12 m.
+
+`TripRoutineFlowReview`, `TripWaypointReview`, `TripBeelineArrivalReview`, and `TripRestartGuidanceReview` retained the expected one-second stop and sleep accounting, route and provider handoffs, turn and arrival events, and the trip reset. The provider-recovery replay omitted the five-second explicit pause as designed. App code was unchanged. Lint, the test suites, and device checks were skipped.
