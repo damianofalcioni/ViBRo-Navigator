@@ -34,8 +34,8 @@ final class NavigationTripDetourStats {
             case NONE -> finish(FixUse.CONNECT);
             case STARTED -> startVerification(location, nowMs, stationary, motionKnown);
             case PENDING -> recordPending(location, nowMs, stationary, motionKnown);
-            case CONFIRMED_OFF_ROUTE, RETURNED_TO_ROUTE -> closeVerification(location, nowMs, stationary,
-                    motionKnown, verification == PositionVerification.RETURNED_TO_ROUTE);
+            case CONFIRMED_OFF_ROUTE -> confirmOffRoute(location, nowMs, stationary, motionKnown);
+            case RETURNED_TO_ROUTE -> returnToRoute(location, nowMs, stationary, motionKnown);
         };
     }
 
@@ -57,23 +57,37 @@ final class NavigationTripDetourStats {
         if (!corroborates) {
             return FixUse.UNVERIFIED;
         }
-        // Once corroborated, credit the buffer once and let the main trip keep the live anchor.
-        trip.creditDetour(provisional);
-        provisional = null;
-        corroboratedTravel = true;
-        return FixUse.ANCHOR;
+        return commitDetour();
     }
 
-    private FixUse closeVerification(NavigationLocation location, long nowMs, boolean stationary,
-            boolean motionKnown, boolean returning) {
+    private FixUse confirmOffRoute(NavigationLocation location, long nowMs, boolean stationary, boolean motionKnown) {
+        if (corroboratedTravel) {
+            return corroboratedFixUse(location);
+        }
+        if (provisional != null) {
+            buffer(location, nowMs, stationary, motionKnown);
+        }
+        return commitDetour();
+    }
+
+    private FixUse returnToRoute(NavigationLocation location, long nowMs, boolean stationary, boolean motionKnown) {
         if (corroboratedTravel) {
             return finish(corroboratedFixUse(location));
         }
-        if (provisional != null && (!returning || confirmsReturn(location, nowMs, motionKnown && !stationary))) {
+        if (provisional != null && confirmsReturn(location, nowMs, motionKnown && !stationary)) {
             buffer(location, nowMs, stationary, motionKnown);
-            trip.creditDetour(provisional);
+            commitDetour();
         }
         return finish(FixUse.ANCHOR);
+    }
+
+    private FixUse commitDetour() {
+        if (provisional != null) {
+            trip.creditDetour(provisional);
+        }
+        provisional = null;
+        corroboratedTravel = true;
+        return FixUse.ANCHOR;
     }
 
     private boolean confirmsReturn(NavigationLocation location, long nowMs, boolean moving) {
@@ -81,8 +95,8 @@ final class NavigationTripDetourStats {
             return false;
         }
         NavigationLocation previous = provisional.lastFix();
-        // A stop or missing speed metadata can still corroborate the earlier leg by position.
-        return evidence.confirmsReturnWithoutReliableSpeed(previous, location)
+        // Position can corroborate an earlier leg even if the return slows down or stops.
+        return evidence.confirmsReturnByPosition(previous, location)
                 || (moving && evidence.record(previous, location, true));
     }
 
@@ -98,7 +112,7 @@ final class NavigationTripDetourStats {
     private void buffer(NavigationLocation location, long nowMs, boolean stationary, boolean motionKnown) {
         // Provisional intervals cannot claim hardware sleep or bridge a sparse gap.
         boolean newSegment = !fitsPositionChange(provisional.lastFix(), location);
-        provisional.record(location, nowMs, stationary, newSegment, -1L, motionKnown, 0L);
+        provisional.record(location, nowMs, stationary, newSegment, -1L, motionKnown, 0L, Float.NaN);
     }
 
     private boolean recordMovement(NavigationLocation location, long nowMs, boolean moving) {

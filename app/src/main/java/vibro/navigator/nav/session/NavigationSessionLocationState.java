@@ -143,7 +143,7 @@ public final class NavigationSessionLocationState {
         NavigationLocationDebugLogger.accepted(locationUpdateCount, selected, filtered,
                 motionModel.isLikelyStationary(), motionModel.speedMps(filtered), motionModel.needsDepartureChecks());
         debugLogger.motion(motionModel.motionState(), motionModel.motionReason(), nowMs);
-        return Update.accepted(filtered, verifyRoutePosition, startsNewSegment, recoveryTurnTiming);
+        return Update.accepted(filtered, verifyRoutePosition, startsNewSegment, recoveryTurnTiming, motionModel);
     }
 
     private void resetMotionFilter() {
@@ -242,17 +242,19 @@ public final class NavigationSessionLocationState {
         private final boolean verifyRoutePosition;
         private final boolean startsNewSegment;
         private final boolean recoveryTurnTiming;
+        private final float corroboratedPositionSpeedMps;
         @Nullable
         private final NavigationLocation filteredLocation;
 
         private Update(boolean dropped, boolean acceptedDuplicate, boolean verifyRoutePosition, boolean startsNewSegment,
-                boolean recoveryTurnTiming, @Nullable NavigationLocation filteredLocation) {
+                boolean recoveryTurnTiming, @Nullable NavigationLocation filteredLocation, float corroboratedPositionSpeedMps) {
             this.dropped = dropped;
             this.acceptedDuplicate = acceptedDuplicate;
             this.verifyRoutePosition = verifyRoutePosition;
             this.startsNewSegment = startsNewSegment;
             this.recoveryTurnTiming = recoveryTurnTiming;
             this.filteredLocation = filteredLocation;
+            this.corroboratedPositionSpeedMps = corroboratedPositionSpeedMps;
         }
 
         @NonNull
@@ -262,14 +264,19 @@ public final class NavigationSessionLocationState {
 
         @NonNull
         private static Update dropped(boolean acceptedDuplicate) {
-            return new Update(true, acceptedDuplicate, false, false, false, null);
+            return new Update(true, acceptedDuplicate, false, false, false, null, Float.NaN);
         }
 
         @NonNull
         private static Update accepted(NavigationLocation filteredLocation, boolean verifyRoutePosition,
-                boolean startsNewSegment, boolean recoveryTurnTiming) {
-            return new Update(false, false, verifyRoutePosition, startsNewSegment, recoveryTurnTiming, filteredLocation);
+                boolean startsNewSegment, boolean recoveryTurnTiming, NavigationLocationMotionModel motionModel) {
+            float positionSpeedMps = filteredLocation.hasSpeed() ? Float.NaN
+                    : motionModel.corroboratedPositionSpeedMps(filteredLocation);
+            return new Update(false, false, verifyRoutePosition, startsNewSegment, recoveryTurnTiming, filteredLocation,
+                    positionSpeedMps);
         }
+
+        float corroboratedPositionSpeedMps() { return corroboratedPositionSpeedMps; }
 
         boolean startsNewSegment() {
             return startsNewSegment;

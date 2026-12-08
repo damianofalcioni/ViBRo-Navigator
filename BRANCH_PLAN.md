@@ -240,3 +240,19 @@ Compared `f1c12b4f` with `main` at `ba790496` through the location session entry
 Stopped the first trip while it had partial moving-average coverage and provisional detour travel, then started a Straight Line trip in the same session object. The initial dialog snapshot cleared motion, distance, fix count, max speed and screen counters. The branch also cleared moving-average exclusions. After ten one-second fixes, both versions reported seven seconds moving and 14.0 m on the new trip.
 
 No additional meaningful regressions were confirmed. Run `& .codex-temp/trip-stats-additional-review/run-review.ps1 -Replay TripRestartGuidanceReview`. The app code was unchanged. Lint, test suites and device checks were skipped.
+
+## Fix all seven open trip-statistics regressions
+
+The user asked to fix all seven follow-up findings on this branch. Retain the scheduler and guidance behavior, the existing sparse stop and position-jump safeguards, and previously verified trip accounting. The work covers confirmed reroute and braking-rejoin continuity, conservative sparse stop and speedless position handling, measured timing through delayed callbacks, paired moving-average coverage, and aggregation of noisy slow progress. Implemented in the session and trip-accounting paths. The original full Gradle run used an earlier implementation and was stopped after reporting maintainability findings that prompted further refactoring. Its log is `.codex-temp/trip-stats-additional-review/fix-seven-validation.log`.
+
+The final standalone replays recovered 24.0 m and two seconds through the immediate reroute and 55.0 m and six seconds through the braking rejoin. The cycling stop kept 47.4 m of supported distance and ten seconds of moving time. Both speedless position shifts and their corrections added zero distance, while the accurate control retained 28.5 m. The stop-and-go runs produced identical motion totals with immediate and delayed delivery. Reacquisition left the moving average at 5 km/h over 45 seconds. All three 7 m accuracy walking replays displayed 5 km/h and credited 674.9 to 699.3 m of the 707 m walked. Queued and ordinary delayed fixes, waypoint and beeline arrival, guidance verification, and new-trip resets passed their replay controls. The replay log is `.codex-temp/trip-stats-additional-review/fix-seven-final-replays.log`.
+
+The final Gradle run passed all 112 focused tests per flavor, Android lint for Google Play and F-Droid, and the repository PMD complexity check. The log is `.codex-temp/trip-stats-additional-review/fix-seven-verified.log`. The usual Gradle 10 compatibility notice appeared. `git diff --check` passed. No device was attached for an on-device check.
+
+```powershell
+$filters = @()
+foreach ($pattern in @('*NavigationSparseTravelRegressionTest','*NavigationSparseTripStatsIntegrationTest','*NavigationMovingEvidenceIntegrationTest','*NavigationTrip*','*NavigationStationarySleepTripStatsTest','*NavigationServiceLocationPauseTest','*NavigationReacquisitionRouteTest','*OffTrackPositionVerificationTest','*NavigationLocationMotionModelTest','*NavigationRouteDeviation*Test')) {
+    $filters += @('--tests', $pattern)
+}
+.\gradlew.bat testGplayDebugUnitTest @filters testFdroidDebugUnitTest @filters lintGplayDebug lintFdroidDebug complexityCheck --offline --continue --max-workers 4 --console=plain
+```

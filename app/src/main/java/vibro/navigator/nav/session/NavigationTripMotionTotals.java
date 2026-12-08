@@ -4,42 +4,51 @@ package vibro.navigator.nav.session;
 final class NavigationTripMotionTotals {
     private long settledThroughMs;
     private double distanceMeters;
-    private double distanceExcludedFromMovingAverageMeters;
+    private double movingAverageDistanceMeters;
     private long movingMs;
-    private long timeExcludedFromMovingAverageMs;
+    private long movingAverageMs;
     private long stationaryMs;
 
     void reset(long startMs) {
         settledThroughMs = startMs;
         distanceMeters = 0;
-        distanceExcludedFromMovingAverageMeters = 0;
+        movingAverageDistanceMeters = 0;
         movingMs = 0;
-        timeExcludedFromMovingAverageMs = 0;
+        movingAverageMs = 0;
         stationaryMs = 0;
     }
 
     void addDetour(NavigationTripMotionTotals detour) {
         settledThroughMs = Math.max(settledThroughMs, detour.settledThroughMs);
         distanceMeters += detour.distanceMeters;
-        distanceExcludedFromMovingAverageMeters += detour.distanceExcludedFromMovingAverageMeters;
+        movingAverageDistanceMeters += detour.movingAverageDistanceMeters;
         movingMs += detour.movingMs;
-        timeExcludedFromMovingAverageMs += detour.timeExcludedFromMovingAverageMs;
+        movingAverageMs += detour.movingAverageMs;
         stationaryMs += detour.stationaryMs;
     }
 
     void creditMeasuredInterval(boolean stopped, long startMs, long endMs, double distance) {
-        // Clip both time and distance if part of the measured span was already settled.
         long creditedMs = creditTime(stopped, startMs, endMs);
-        distanceMeters += distance * creditedMs / (endMs - startMs);
+        if (!stopped && distance > 0) {
+            creditMeasuredTravel(distance, creditedMs, endMs - startMs);
+        }
+    }
+
+    void creditCorroboratedTravel(long startMs, long endMs, double distance, long creditedPrefixMs) {
+        long coveredMs = creditTime(false, startMs, endMs) + creditedPrefixMs;
+        creditMeasuredTravel(distance, coveredMs, endMs - startMs);
+    }
+
+    private void creditMeasuredTravel(double distance, long coveredMs, long measuredMs) {
+        // Clip distance when part of the observation lies outside the credited trip time.
+        double creditedDistance = distance * coveredMs / measuredMs;
+        distanceMeters += creditedDistance;
+        movingAverageDistanceMeters += creditedDistance;
+        movingAverageMs += coveredMs;
     }
 
     void creditDistance(double distance) {
         distanceMeters += distance;
-    }
-
-    void excludeFromMovingAverage(double distance, long movingPrefixMs) {
-        distanceExcludedFromMovingAverageMeters += distance;
-        timeExcludedFromMovingAverageMs += movingPrefixMs;
     }
 
     long creditTime(boolean stopped, long startMs, long endMs) {
@@ -54,8 +63,8 @@ final class NavigationTripMotionTotals {
     }
 
     double distanceMeters() { return distanceMeters; }
-    double movingAverageDistanceMeters() { return distanceMeters - distanceExcludedFromMovingAverageMeters; }
+    double movingAverageDistanceMeters() { return movingAverageDistanceMeters; }
     long movingMs() { return movingMs; }
     long stationaryMs() { return stationaryMs; }
-    long timeExcludedFromMovingAverageMs() { return timeExcludedFromMovingAverageMs; }
+    long timeExcludedFromMovingAverageMs() { return movingMs - movingAverageMs; }
 }

@@ -2,7 +2,15 @@ package vibro.navigator.nav.session;
 
 import org.junit.Test;
 
+import java.util.List;
+
+import vibro.navigator.geo.LatLon;
+import vibro.navigator.nav.format.TestNavigationTextResources;
+import vibro.navigator.nav.route.GeoJsonRoute;
+
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertTrue;
 import static vibro.navigator.nav.session.NavigationSparseTripStatsIntegrationTest.acceptDrivingFix;
 import static vibro.navigator.nav.session.NavigationSparseTripStatsIntegrationTest.acceptFix;
 import static vibro.navigator.nav.session.NavigationSparseTripStatsIntegrationTest.startDriving;
@@ -35,6 +43,42 @@ public class NavigationTripContinuityIntegrationTest {
         var rejoined = session.components.tripStatsTracker.snapshot();
         assertEquals(6_000, rejoined.movingDurationMs - held.movingDurationMs);
         assertEquals(36, rejoined.travelledDistanceMeters - held.travelledDistanceMeters, 1);
+    }
+
+    @Test
+    public void brakingAtARejoinPreservesConfirmedDetourTravel() {
+        NavigationSession session = startDriving(true);
+        acceptFix(session, 70_000, 60_000, 1_725, 35, 4, 12);
+        var held = session.components.tripStatsTracker.snapshot();
+        double middleEast = 1_725 + Math.sqrt(36 * 36 - 6 * 6);
+        acceptFix(session, 73_000, 3_000, middleEast, 29, 4, 12);
+        acceptFix(session, 76_000, 3_000, middleEast, 10, 4, 5);
+
+        var rejoined = session.components.tripStatsTracker.snapshot();
+        assertEquals(6_000, rejoined.movingDurationMs - held.movingDurationMs);
+        assertEquals(55, rejoined.travelledDistanceMeters - held.travelledDistanceMeters, 1);
+    }
+
+    @Test
+    public void confirmedDepartureKeepsTripTravelThroughImmediateReroute() {
+        NavigationSession session = startDriving(true);
+        var held = acceptFix(session, 22_000, 12_000, 350, 84, 4, 12);
+        assertEquals(1_000, held.getSuggestedUpdateIntervalMs());
+        var before = session.components.tripStatsTracker.snapshot();
+        var confirmation = acceptFix(session, 23_000, 1_000, 350, 96, 4, 12);
+        assertTrue(confirmation.shouldRecalculateRoute());
+
+        var request = session.prepareRouteRequest(true, 23_000, null, confirmation.getRecalculationReason());
+        assertNotNull(request);
+        var route = new GeoJsonRoute(List.of(request.start, new LatLon(0.01, 350 / 111_320.0),
+                new LatLon(0, 0.1)), List.of(), 900, 12_000);
+        NavigationSessionResourceAdapter.applyRouteResult(session, TestNavigationTextResources.metric(),
+                request, route, 23_000, 23_000);
+        acceptFix(session, 24_000, 1_000, 350, 108, 4, 12);
+
+        var after = session.components.tripStatsTracker.snapshot();
+        assertEquals(2_000, after.movingDurationMs - before.movingDurationMs);
+        assertEquals(24, after.travelledDistanceMeters - before.travelledDistanceMeters, 1);
     }
 
     @Test

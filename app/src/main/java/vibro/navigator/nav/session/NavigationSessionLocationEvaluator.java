@@ -257,7 +257,8 @@ final class NavigationSessionLocationEvaluator {
                 stationarySleepEndedAtMs,
                 locationState.isMotionKnown(nowMs),
                 expectedUpdateIntervalMs,
-                evaluation != null ? evaluation.tripPositionVerification() : NONE
+                evaluation != null ? evaluation.tripPositionVerification() : NONE,
+                update.corroboratedPositionSpeedMps()
         );
         stationarySleepEndedAtMs = -1L;
     }

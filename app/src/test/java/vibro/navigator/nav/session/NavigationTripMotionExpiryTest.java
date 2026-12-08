@@ -108,6 +108,33 @@ public class NavigationTripMotionExpiryTest {
     }
 
     @Test
+    public void callbackDelayDoesNotShortenMotionBeforeAnUnknownFix() {
+        for (boolean stationary : new boolean[] {false, true}) {
+            tracker.start(1_000);
+            accept(4_000, 6_500, 0, stationary);
+            tracker.recordAcceptedLocation(fix(GPS_PROVIDER, 7_000, 1), 9_500, 0, false, false, -1, false);
+
+            var status = tracker.snapshot();
+            assertEquals(stationary ? 3_000 : 0, status.stationaryDurationMs);
+            assertEquals(stationary ? 0 : 3_000, status.movingDurationMs);
+            assertEquals(0, status.movingAverageDurationMs());
+        }
+    }
+
+    @Test
+    public void reacquisitionPreservesMovingTimeWithoutExpandingMovingAverageCoverage() {
+        tracker.start(1_000);
+        accept(1_000, 1_000, 0, false);
+        accept(4_000, 4_000, 3, false);
+        var before = tracker.snapshot();
+        tracker.recordAcceptedLocation(fix(GPS_PROVIDER, 25_000, 24), 25_000, 1, false, true, -1, false);
+        var after = tracker.snapshot();
+        assertEquals(10_000, after.movingDurationMs - before.movingDurationMs);
+        assertEquals(before.movingAverageDurationMs(), after.movingAverageDurationMs());
+        assertEquals(before.movingAverageDistanceMeters, after.movingAverageDistanceMeters, 0);
+    }
+
+    @Test
     public void silentIntervalExpiresInLiveAndClosedMovingTotalsWithoutAnUnknownCallback() {
         tracker.start(1_000);
         accept(1_000, 1_000, 0, false);

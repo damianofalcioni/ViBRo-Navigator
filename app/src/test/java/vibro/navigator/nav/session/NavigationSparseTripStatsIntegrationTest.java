@@ -58,7 +58,9 @@ public class NavigationSparseTripStatsIntegrationTest {
         location.setLongitude(eastMeters / 111_320.0);
         location.setLatitude(northMeters / 111_320.0);
         location.setAccuracy(accuracyMeters);
-        location.setSpeed(speed);
+        if (Float.isFinite(speed)) {
+            location.setSpeed(speed);
+        }
         if (Float.isFinite(speedAccuracy)) {
             location.setSpeedAccuracyMetersPerSecond(speedAccuracy);
         }
@@ -202,13 +204,13 @@ public class NavigationSparseTripStatsIntegrationTest {
     }
 
     @Test
-    public void movingAverageShowsCoverageWhenSlowProgressFallsWithinGpsUncertainty() {
+    public void movingAverageShowsCoverageWhenSparseSpeedIsUnconfirmed() {
         NavigationSession session = start(false);
         for (long time : new long[] {1_000, 4_000, 7_000, 10_000}) {
             acceptFix(session, time, 3_000, (time - 1_000) * 0.002, 0, 4, 2);
         }
         for (int i = 1; i <= 4; i++) {
-            acceptFix(session, 10_000 + i * 10_200L, 10_000, 18 + i * 8.16, 0, 6, 0.8f);
+            acceptFix(session, 10_000 + i * 10_200L, 10_000, 18 + i * 8.16, 0, 6, 0.8f, Float.NaN);
         }
         var after = session.components.tripStatsTracker.snapshot();
         assertEquals(46_000, after.movingDurationMs);

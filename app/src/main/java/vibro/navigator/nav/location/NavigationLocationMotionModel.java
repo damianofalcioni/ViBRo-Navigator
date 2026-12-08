@@ -129,6 +129,15 @@ public final class NavigationLocationMotionModel {
         );
     }
 
+    public float corroboratedPositionSpeedMps(@NonNull NavigationLocation location) {
+        NavigationLocation reference = movementEvidence.reference();
+        if (reference == null) {
+            return Float.NaN;
+        }
+        long spanMs = location.getElapsedRealtimeOrTimeMs() - reference.getElapsedRealtimeOrTimeMs();
+        return (float) (reference.distanceTo(location) * 1_000.0 / spanMs);
+    }
+
     private float reportedOrFallbackSpeedMps(@NonNull NavigationLocation location) {
         if (location.hasSpeed()) {
             float reportedSpeedMps = location.getSpeed();

@@ -11,6 +11,7 @@ final class NavigationScheduledTripInterval {
     private static final double MIN_ENDPOINT_SPEED_FRACTION = 0.8;
     private static final double MAX_ENDPOINT_SPEED_FACTOR = 1.5;
     private static final double MAX_CORROBORATING_RETURN_SPEED_FACTOR = 1.2;
+    static final double MAX_WALKING_SPEED_MPS = 3.0;
 
     private NavigationScheduledTripInterval() { }
 
@@ -29,8 +30,25 @@ final class NavigationScheduledTripInterval {
     }
 
     static double supportedDistance(NavigationLocation previous, NavigationLocation current,
-            double distance, double positionUncertainty) {
-        return distance > positionUncertainty && fitsEndpointSpeeds(previous, current, distance) ? distance : 0;
+            double distance, float priorPositionSpeedMps) {
+        return distance > positionUncertainty(previous, current)
+                && fitsSparseSpeed(previous, current, distance, priorPositionSpeedMps) ? distance : 0;
+    }
+
+    static double positionUncertainty(NavigationLocation previous, NavigationLocation current) {
+        return (double) previous.getProviderAccuracy() + current.getProviderAccuracy();
+    }
+
+    private static boolean fitsSparseSpeed(NavigationLocation previous, NavigationLocation current,
+            double distance, float priorPositionSpeedMps) {
+        double endpointDistance = maximumEndpointTravelMeters(previous, current);
+        if (endpointDistance > 0) {
+            return distance <= endpointDistance * MAX_ENDPOINT_SPEED_FACTOR;
+        }
+        double limitMps = Float.isFinite(priorPositionSpeedMps) && priorPositionSpeedMps > 0
+                ? Math.min(MAX_WALKING_SPEED_MPS, priorPositionSpeedMps * MAX_ENDPOINT_SPEED_FACTOR)
+                : MAX_WALKING_SPEED_MPS;
+        return distance <= limitMps * intervalSeconds(previous, current);
     }
 
     static boolean fitsEndpointSpeeds(NavigationLocation previous, NavigationLocation current, double distance) {
@@ -46,25 +64,32 @@ final class NavigationScheduledTripInterval {
                 && distance <= maximumEndpointTravelMeters(previous, current) * MAX_CORROBORATING_RETURN_SPEED_FACTOR;
     }
 
-    static boolean supportsDetourReturnWithoutReliableSpeed(NavigationLocation previous, NavigationLocation current) {
+    static boolean supportsDetourReturnByPosition(NavigationLocation previous, NavigationLocation current) {
         float approachSpeed = NavigationAcquisitionQuality.trustworthyNativeSpeedMps(previous);
-        return approachSpeed > 0 && NavigationAcquisitionQuality.trustworthyNativeSpeedMps(current) == 0
+        float returnSpeed = NavigationAcquisitionQuality.trustworthyNativeSpeedMps(current);
+        return approachSpeed > 0
                 && hasChronologicalMeasurements(previous, current)
-                && previous.distanceTo(current) <= approachSpeed * intervalSeconds(previous, current)
+                && previous.distanceTo(current) <= Math.max(approachSpeed, returnSpeed) * intervalSeconds(previous, current)
                         * MAX_CORROBORATING_RETURN_SPEED_FACTOR;
     }
 
     static boolean supportsContinuousMovement(NavigationLocation previous, NavigationLocation current,
-            double distanceWithUncertaintyMeters) {
+            double distanceMeters) {
+        return supportsContinuousMovement(distanceMeters, expectedTravelMeters(previous, current));
+    }
+
+    static boolean supportsContinuousMovement(double distanceMeters, double expectedTravelMeters) {
+        return expectedTravelMeters > 0 && distanceMeters >= expectedTravelMeters * MIN_ENDPOINT_SPEED_FRACTION;
+    }
+
+    static double expectedTravelMeters(NavigationLocation previous, NavigationLocation current) {
         float previousSpeed = NavigationAcquisitionQuality.trustworthyNativeSpeedMps(previous);
         float currentSpeed = NavigationAcquisitionQuality.trustworthyNativeSpeedMps(current);
         if (previousSpeed <= 0 || currentSpeed <= 0) {
-            return false;
+            return 0;
         }
         double meanEndpointSpeed = (previousSpeed + currentSpeed) / 2.0;
-        double minimumDistanceMeters = meanEndpointSpeed * intervalSeconds(previous, current)
-                * MIN_ENDPOINT_SPEED_FRACTION;
-        return distanceWithUncertaintyMeters >= minimumDistanceMeters;
+        return meanEndpointSpeed * intervalSeconds(previous, current);
     }
 
     private static double intervalSeconds(NavigationLocation previous, NavigationLocation current) {

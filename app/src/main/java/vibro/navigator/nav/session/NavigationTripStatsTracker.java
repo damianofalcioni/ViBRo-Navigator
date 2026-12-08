@@ -88,12 +88,12 @@ final class NavigationTripStatsTracker {
             boolean likelyStationary, boolean startNewSegment, long stationarySleepEndedAtMs, boolean motionKnown,
             long expectedUpdateIntervalMs) {
         recordAcceptedLocation(location, nowElapsedMs, displaySpeedMps, likelyStationary, startNewSegment,
-                stationarySleepEndedAtMs, motionKnown, expectedUpdateIntervalMs, PositionVerification.NONE);
+                stationarySleepEndedAtMs, motionKnown, expectedUpdateIntervalMs, PositionVerification.NONE, Float.NaN);
     }
 
     void recordAcceptedLocation(NavigationLocation location, long nowElapsedMs, float displaySpeedMps,
             boolean likelyStationary, boolean startNewSegment, long stationarySleepEndedAtMs, boolean motionKnown,
-            long expectedUpdateIntervalMs, PositionVerification verification) {
+            long expectedUpdateIntervalMs, PositionVerification verification, float positionSpeedMps) {
         if (!started) {
             return;
         }
@@ -102,7 +102,7 @@ final class NavigationTripStatsTracker {
         motionStats.record(location, nowElapsedMs, likelyStationary,
                 startNewSegment || fixUse == NavigationTripDetourStats.FixUse.ANCHOR,
                 stationarySleepEndedAtMs, motionKnown && fixUse != NavigationTripDetourStats.FixUse.UNVERIFIED,
-                verification == PositionVerification.NONE ? expectedUpdateIntervalMs : 0L);
+                verification == PositionVerification.NONE ? expectedUpdateIntervalMs : 0L, positionSpeedMps);
         if (location.getElapsedRealtimeMs() < 0
                 || NavigationMotionState.isFresh(location.getElapsedRealtimeMs(), nowElapsedMs)) {
             maxSpeedMps = maxSpeed(maxSpeedMps, displaySpeedMps);

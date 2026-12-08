@@ -196,6 +196,12 @@ public final class NavigationRouteEvaluation {
     }
 
     PositionVerification tripPositionVerification() {
+        // An independently confirmed departure can replace the active route before the
+        // trip-only verification window settles. Commit its short follow-up fixes first.
+        if (tripPositionVerification == PositionVerification.PENDING && shouldRecalculateRoute
+                && rerouteNotice != null && rerouteNotice.reason == RouteDeviationPolicy.Reason.OFF_TRACK) {
+            return PositionVerification.CONFIRMED_OFF_ROUTE;
+        }
         return tripPositionVerification;
     }
 
