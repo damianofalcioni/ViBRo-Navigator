@@ -256,3 +256,12 @@ foreach ($pattern in @('*NavigationSparseTravelRegressionTest','*NavigationSpars
 }
 .\gradlew.bat testGplayDebugUnitTest @filters testFdroidDebugUnitTest @filters lintGplayDebug lintFdroidDebug complexityCheck --offline --continue --max-workers 4 --console=plain
 ```
+
+## Routine-use review after the seven fixes
+
+Reviewed `a317efc4` against `main` at `ba790496` and the preceding branch revision `3520bdb0`. Two findings remain open.
+
+- Straight Line walking with scheduled sparse fixes loses settled time and distance when callbacks are delayed. The session requested 10-second updates for a steady 1.4 m/s walk with accurate coordinates, reported accuracy of 6 m, and speed accuracy of 0.15 m/s. Over 50 intervals measured 10.1 seconds apart, the latest branch recorded 505.0 seconds and 706.2 m with prompt delivery, 492.5 seconds and 688.7 m at 0.5 seconds of delivery delay, and 442.4 seconds and 619.4 m at 2.5 seconds of delay. The preceding branch revision recorded 505.0 seconds and 706.2 m in all three variants. Main's existing sparse distance cutoff omitted the connectors. The walking aggregation posts a receipt-based prefix before corroboration. When the measured pair is confirmed, the settled boundary prevents recovering the uncredited time between measurement and receipt and prorates away distance. Restore the full confirmed measured span while avoiding duplicate credit of the prefix.
+- The live moving timer can count backward on an ordinary late callback. Both routed and Straight Line sessions accepted fixes measured every three seconds during steady travel. When a callback arrived 2.5 seconds late, moving time fell from 26.0 seconds at the previous simulated tick to 24.0 seconds on callback, and dropped again on each subsequent late callback. Main's timer advanced through the same stream. The branch settles using measurement timestamps while its live snapshot starts counting at receipt. Align the live interval with the settled time boundary while preserving motion expiry.
+
+Run the standalone session replays with `& .codex-temp/trip-stats-additional-review/run-latest-review.ps1 -Replay TripWalkingCadenceFollowup` and `& .codex-temp/trip-stats-additional-review/run-latest-review.ps1 -Replay TripLiveTimerFollowup`. For these comparisons, `HEAD` is the reviewed app code. The off-route follow-up replay matched main's settled totals after verification for a U-turn, a pull-over, a curved rejoin, and a longer detour. The review skipped lint, the test suites, and device checks.
