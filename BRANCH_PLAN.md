@@ -356,3 +356,9 @@ Compared the app code at `406d2d6f` with `main` at `ba790496`. One further trip-
 The sparse movement check compares progress with 80% of the mean speed at the two fixes. The earlier stop-and-go controls used the same speed at the endpoints and at cruise. Faster travel between fixes can make the check pass through ordinary full stops. Distance remains supported in this replay. Continuous moving time needs separate evidence.
 
 Run `& .codex-temp/trip-stats-additional-review/run-current-review.ps1 -Replay TripVariableSpeedTrafficReview`. The output is in `.codex-temp/trip-stats-additional-review/variable-speed-traffic-review.log`. `TripInterruptionReview` matched the expected settled distance and times for ordinary stops with immediate and delayed callbacks at one- and three-second cadences. Its manual pause controls broke the distance connection and excluded the pause as designed. Lint, the test suites, and device checks were skipped.
+
+## Routine-use recheck of route transitions
+
+Compared `bd434b44` with `main` at `ba790496`. No additional meaningful regression was confirmed. Manual intermediate-target skips in routed and Straight Line navigation produced matching turn and arrival events at fixed and adaptive update rates. Fixed-rate trip totals matched. The routed adaptive replay recovered 100.7 m and six seconds across scheduled gaps. Automatic reroute and Round Trip replays matched turn and arrival events, accepted-fix count, and settled trip statistics at one- and three-second update rates. Native and appended destination beelines matched guidance and arrival timing at fixed and adaptive update rates.
+
+Ran `TripTargetSkipReview`, `TripRouteHandoffReview`, and `TripBeelineArrivalReview` with `& .codex-temp/trip-stats-additional-review/run-current-review.ps1 -Replay <name>`. Output is in `.codex-temp/trip-stats-additional-review/transition-recheck-<name>.log`. Lint, the test suites, and device checks were skipped.
