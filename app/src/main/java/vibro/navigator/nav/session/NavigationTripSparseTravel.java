@@ -4,7 +4,7 @@ import androidx.annotation.Nullable;
 
 import vibro.navigator.nav.location.NavigationLocation;
 
-import static vibro.navigator.nav.session.NavigationScheduledTripInterval.supportsContinuousMovement;
+import static vibro.navigator.nav.session.NavigationScheduledTripInterval.supportsScheduledMovement;
 import static vibro.navigator.nav.session.NavigationTripSparsePositionCheck.MIN_WALKING_DIRECTNESS;
 import static vibro.navigator.nav.session.NavigationTripSparsePositionCheck.isPlausibleWalking;
 
@@ -37,9 +37,11 @@ final class NavigationTripSparseTravel {
         if (pending == null) {
             return 0L;
         }
-        long endMs = supportsContinuousMovement(pending.supportedDistance, pending.expectedTravel)
-                ? pending.end.getElapsedRealtimeMs() : pending.prefixEndMs;
-        return totals.unsettledDurationMs(pending.start.getElapsedRealtimeMs(), endMs);
+        long startMs = pending.start.getElapsedRealtimeMs();
+        long measuredEndMs = pending.end.getElapsedRealtimeMs();
+        long endMs = supportsScheduledMovement(pending.supportedDistance, pending.expectedTravel, measuredEndMs - startMs)
+                ? measuredEndMs : pending.prefixEndMs;
+        return totals.unsettledDurationMs(startMs, endMs);
     }
 
     boolean completeWithOrdinaryFix(NavigationLocation previous, NavigationLocation current) {
@@ -104,9 +106,8 @@ final class NavigationTripSparseTravel {
         }
         double net = pending.start.distanceTo(current);
         double combinedTravel = pending.expectedTravel + expectedTravel;
-        double uncertainty = NavigationScheduledTripInterval.positionUncertainty(pending.start, current);
-        if (!NavigationTripSparsePositionCheck.confirmsWalking(
-                net, combinedTravel, pending.distance + distance, uncertainty)) {
+        if (!positionCheck.confirmsWalking(pending.start, pending.end, current,
+                net, combinedTravel, pending.distance + distance)) {
             return false;
         }
         return settlePair(current, net);
@@ -140,8 +141,9 @@ final class NavigationTripSparseTravel {
     private void settle(NavigationLocation previous, NavigationLocation current, double distance, double expectedTravel,
             long prefixEndMs) {
         long startMs = previous.getElapsedRealtimeMs();
-        if (supportsContinuousMovement(distance, expectedTravel)) {
-            totals.creditMeasuredInterval(false, startMs, current.getElapsedRealtimeMs(), distance);
+        long endMs = current.getElapsedRealtimeMs();
+        if (supportsScheduledMovement(distance, expectedTravel, endMs - startMs)) {
+            totals.creditMeasuredInterval(false, startMs, endMs, distance);
         } else {
             totals.creditTime(false, startMs, prefixEndMs);
             totals.creditDistance(distance);

@@ -12,6 +12,7 @@ final class NavigationTripSparsePositionCheck {
     static final double MIN_WALKING_DIRECTNESS = 0.9;
     private static final double MAX_EXPECTED_PROGRESS_FACTOR = 1.2;
     private static final double COURSE_TOLERANCE_DEGREES = 45;
+    private static final double WALKING_COURSE_TOLERANCE_DEGREES = 25;
     private final NavigationGpsBearingTrustPolicy bearingTrust = new NavigationGpsBearingTrustPolicy();
 
     boolean suspectsForwardOvershoot(NavigationLocation start, NavigationLocation end, double distance,
@@ -41,11 +42,25 @@ final class NavigationTripSparsePositionCheck {
                 * NavigationScheduledTripInterval.positionUncertainty(start, end);
     }
 
-    static boolean confirmsWalking(double net, double expectedTravel, double path, double uncertainty) {
-        return net > uncertainty
-                && net >= MIN_WALKING_DIRECTNESS * path
+    boolean confirmsWalking(NavigationLocation start, NavigationLocation middle, NavigationLocation end,
+            double net, double expectedTravel, double path) {
+        return net > NavigationScheduledTripInterval.positionUncertainty(start, end)
                 && net <= MAX_EXPECTED_PROGRESS_FACTOR * expectedTravel
-                && NavigationScheduledTripInterval.supportsContinuousMovement(net, expectedTravel);
+                && NavigationScheduledTripInterval.supportsContinuousMovement(net, expectedTravel)
+                && (net >= MIN_WALKING_DIRECTNESS * path || confirmsLateralScatter(start, middle, end));
+    }
+
+    private boolean confirmsLateralScatter(NavigationLocation start, NavigationLocation middle, NavigationLocation end) {
+        double course = start.bearingTo(end);
+        double firstLegAngle = GeoMath.angularDiffDegrees(course, start.bearingTo(middle));
+        double sidewaysMeters = start.distanceTo(middle) * Math.sin(Math.toRadians(firstLegAngle));
+        return middle.getProviderAccuracy() > Math.max(start.getProviderAccuracy(), end.getProviderAccuracy())
+                && sidewaysMeters <= middle.getProviderAccuracy()
+                && firstLegAngle < 90
+                && GeoMath.angularDiffDegrees(course, middle.bearingTo(end)) < 90
+                && agreesWithCourse(start, course, WALKING_COURSE_TOLERANCE_DEGREES)
+                && agreesWithCourse(middle, course, WALKING_COURSE_TOLERANCE_DEGREES)
+                && agreesWithCourse(end, course, WALKING_COURSE_TOLERANCE_DEGREES);
     }
 
     static boolean isPlausibleWalking(NavigationLocation previous, NavigationLocation current,
@@ -63,8 +78,12 @@ final class NavigationTripSparsePositionCheck {
     }
 
     private boolean agreesWithCourse(NavigationLocation location, double bearing) {
+        return agreesWithCourse(location, bearing, COURSE_TOLERANCE_DEGREES);
+    }
+
+    private boolean agreesWithCourse(NavigationLocation location, double bearing, double toleranceDegrees) {
         Double course = bearingTrust.trustedBearingDegrees(location,
                 NavigationAcquisitionQuality.trustworthyNativeSpeedMps(location));
-        return course != null && GeoMath.angularDiffDegrees(course, bearing) <= COURSE_TOLERANCE_DEGREES;
+        return course != null && GeoMath.angularDiffDegrees(course, bearing) <= toleranceDegrees;
     }
 }

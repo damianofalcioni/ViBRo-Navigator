@@ -119,6 +119,11 @@ final class NavigationTripStatsTracker {
         detourStats.reset();
     }
 
+    boolean hasScheduledGap(NavigationLocation location, long nowMs, long expectedUpdateIntervalMs,
+            NavigationMotionState nextMotion) {
+        return motionStats.hasScheduledGap(location, nowMs, expectedUpdateIntervalMs, nextMotion);
+    }
+
     void resume(long nowMs) {
         motionStats.resume(pausedAtMs, Math.max(pausedAtMs, nowMs));
         pausedAtMs = -1L;

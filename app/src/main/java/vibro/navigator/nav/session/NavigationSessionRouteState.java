@@ -155,7 +155,7 @@ public final class NavigationSessionRouteState {
             boolean verifyReacquiredPosition
     ) {
         return evaluateLocation(filtered, speedMps, likelyStationary, confirmedMoving, accuracyMeters,
-                actualBearingDegrees, nowMs, fastChecksUntilMs, verifyReacquiredPosition, false);
+                actualBearingDegrees, nowMs, fastChecksUntilMs, verifyReacquiredPosition, false, false);
     }
 
     @NonNull
@@ -169,7 +169,8 @@ public final class NavigationSessionRouteState {
             long nowMs,
             long fastChecksUntilMs,
             boolean verifyReacquiredPosition,
-            boolean recoveryTurnTiming
+            boolean recoveryTurnTiming,
+            boolean scheduledTripGap
     ) {
         boolean wasBeeline = isBeelineGuidanceActive();
         NavigationRouteEvaluation evaluation = components.routeEvaluator.evaluateLocation(
@@ -183,7 +184,8 @@ public final class NavigationSessionRouteState {
                 fastChecksUntilMs,
                 verifyReacquiredPosition,
                 recoveryTurnTiming,
-                singleInstructionMode
+                singleInstructionMode,
+                scheduledTripGap
         );
         components.headingHandoff.onLocationEvaluated(wasBeeline, filtered,
                 likelyStationary, evaluation, nowMs);

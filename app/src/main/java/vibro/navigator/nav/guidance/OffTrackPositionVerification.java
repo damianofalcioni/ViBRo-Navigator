@@ -2,7 +2,6 @@ package vibro.navigator.nav.guidance;
 
 import vibro.navigator.nav.guidance.NavigationRouteDeviationHandler.PositionVerification;
 import vibro.navigator.nav.location.NavigationLocation;
-import vibro.navigator.nav.location.NavigationMotionState;
 
 /** Verify surprising off-route reacquisition before it can advance guidance or travel history. */
 final class OffTrackPositionVerification {
@@ -31,14 +30,17 @@ final class OffTrackPositionVerification {
     }
 
     PositionVerification evaluate(NavigationLocation location, double distance, double accuracy, long nowMs) {
+        return evaluate(location, distance, accuracy, nowMs, false);
+    }
+
+    PositionVerification evaluate(NavigationLocation location, double distance, double accuracy, long nowMs,
+            boolean scheduledTripGap) {
         long time = observationTimeMs(location, nowMs);
         if (time <= lastMeasurementMs) {
             return verifying ? PositionVerification.PENDING : PositionVerification.NONE;
         }
         long gap = lastMeasurementMs < 0 ? 0 : time - lastMeasurementMs;
-        boolean sparse = tripAccounting
-                ? gap > NavigationMotionState.MAX_EVIDENCE_AGE_MS
-                : gap >= SPARSE_GAP_MS;
+        boolean sparse = tripAccounting ? scheduledTripGap : gap >= SPARSE_GAP_MS;
         long verificationTimeMs = tripAccounting ? time : nowMs;
         boolean outside = distance > RouteDeviationPolicy.resolveOffTrackThresholdMeters(accuracy);
         boolean startsNewWindow = updateVerification(gap, sparse, outside, distance, verificationTimeMs);

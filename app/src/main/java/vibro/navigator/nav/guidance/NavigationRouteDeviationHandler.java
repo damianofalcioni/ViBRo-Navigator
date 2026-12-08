@@ -29,8 +29,8 @@ public final class NavigationRouteDeviationHandler {
     }
 
     public PositionVerification verifyTripPosition(NavigationLocation location, double distance, double accuracy,
-            long nowMs, boolean routeBeelineActive) {
-        PositionVerification result = tripPositionVerification.evaluate(location, distance, accuracy, nowMs);
+            long nowMs, boolean routeBeelineActive, boolean scheduledTripGap) {
+        PositionVerification result = tripPositionVerification.evaluate(location, distance, accuracy, nowMs, scheduledTripGap);
         return routeBeelineActive ? PositionVerification.NONE : result;
     }
 

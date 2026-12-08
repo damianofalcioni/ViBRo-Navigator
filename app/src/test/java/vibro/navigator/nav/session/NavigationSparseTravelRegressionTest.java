@@ -2,9 +2,12 @@ package vibro.navigator.nav.session;
 
 import org.junit.Test;
 
+import vibro.navigator.nav.format.TestNavigationTextResources;
 import vibro.navigator.nav.location.NavigationLocation;
+import vibro.navigator.nav.location.NavigationLocationUpdateResult;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static vibro.navigator.nav.session.NavigationMovingEvidenceIntegrationTest.start;
 import static vibro.navigator.nav.session.NavigationSparseTripStatsIntegrationTest.acceptFix;
 
@@ -55,6 +58,91 @@ public class NavigationSparseTravelRegressionTest {
     @Test
     public void walkingAverageUsesBothSidesOfAlongTrackScatter() {
         assertWalkingAverageUsesBothSidesOfScatter(false);
+    }
+
+    @Test
+    public void smallSidewaysScatterDoesNotAddToSteadyWalkingDistance() {
+        NavigationSession session = start(false);
+        for (long time = 1_000; time <= 22_000; time += 3_000) {
+            acceptCourseFix(session, time, 3_000, (time - 1_000) * .0014, 0, 1.4f, 4, 90);
+        }
+        var before = session.components.tripStatsTracker.snapshot();
+        for (int i = 1; i <= 48; i++) {
+            long time = 22_000 + i * 10_100L;
+            boolean scattered = i % 3 == 1;
+            acceptCourseFix(session, time, 10_000, (time - 1_000) * .0014,
+                    scattered ? 12 : 0, 1.4f, scattered ? 12 : 4, 90);
+        }
+        var after = session.components.tripStatsTracker.snapshot();
+        assertEquals(678.72, after.travelledDistanceMeters - before.travelledDistanceMeters, 4);
+        assertEquals(484_800, after.movingAverageDurationMs() - before.movingAverageDurationMs());
+    }
+
+    @Test
+    public void higherCruisingSpeedDoesNotHideStopsBetweenMinuteFixes() {
+        NavigationSession session = start(true);
+        long time = 1_000;
+        long interval = 3_000;
+        double east = 0;
+        while (interval < 60_000 && time < 300_000) {
+            time += interval;
+            east += interval * .012;
+            interval = acceptCourseFix(session, time, interval, east, 0, 12, 4, 90)
+                    .getSuggestedUpdateIntervalMs();
+        }
+        assertEquals(60_000, interval);
+        var before = session.components.tripStatsTracker.snapshot();
+        // Endpoint speed is 12 m/s. Inside each interval the car reaches 18 m/s and stops for 15–20 s.
+        for (int distance : new int[] {588, 675, 636}) {
+            east += distance;
+            time += interval;
+            assertEquals(60_000, acceptCourseFix(session, time, interval, east, 0, 12, 4, 90)
+                    .getSuggestedUpdateIntervalMs());
+        }
+        var after = session.components.tripStatsTracker.snapshot();
+        assertEquals(1_899, after.travelledDistanceMeters - before.travelledDistanceMeters, 4);
+        assertEquals(30_000, after.movingDurationMs - before.movingDurationMs);
+        assertEquals(before.stationaryDurationMs, after.stationaryDurationMs);
+        assertEquals(before.movingAverageDurationMs(), after.movingAverageDurationMs());
+    }
+
+    @Test
+    public void unscheduledSignalGapDoesNotDiscardTheOrdinaryFixesAfterIt() {
+        NavigationSession session = start(true);
+        for (long time = 2_000; time <= 31_000; time += 1_000) {
+            acceptCourseFix(session, time, 1_000, (time - 1_000) * .012, 0, 12, 4, 90);
+        }
+        var beforeGap = session.components.tripStatsTracker.snapshot();
+        long afterGap = 43_000;
+        acceptCourseFix(session, afterGap, 1_000, 504, 31, 12.8f, 4, 111);
+        var resumed = session.components.tripStatsTracker.snapshot();
+        assertEquals(beforeGap.travelledDistanceMeters, resumed.travelledDistanceMeters, 0);
+
+        for (int i = 1; i <= 5; i++) {
+            var update = acceptCourseFix(session, afterGap + i * 1_000L, 1_000,
+                    504 + i * 12, 31 - i * 4.5, 12.8f, 4, 111);
+            assertFalse(update.shouldRecalculateRoute());
+        }
+        var rejoined = session.components.tripStatsTracker.snapshot();
+        assertEquals(5_000, rejoined.movingDurationMs - resumed.movingDurationMs);
+        assertEquals(64, rejoined.travelledDistanceMeters - resumed.travelledDistanceMeters, 1);
+    }
+
+    private static NavigationLocationUpdateResult acceptCourseFix(NavigationSession session, long time, long interval,
+            double east, double north, float speed, float accuracy, float course) {
+        var location = new NavigationLocation("gps");
+        location.setTime(time, time);
+        location.setLongitude(east / 111_320.0);
+        location.setLatitude(north / 111_320.0);
+        location.setAccuracy(accuracy);
+        location.setSpeed(speed);
+        location.setSpeedAccuracyMetersPerSecond(.2f);
+        location.setBearing(course);
+        location.setBearingAccuracyDegrees(3);
+        var update = NavigationSessionResourceAdapter.onRawLocationChanged(session, TestNavigationTextResources.metric(),
+                location, time, interval);
+        assertFalse(update.isDropped());
+        return update;
     }
 
     @Test

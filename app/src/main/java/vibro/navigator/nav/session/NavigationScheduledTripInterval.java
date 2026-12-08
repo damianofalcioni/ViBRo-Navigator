@@ -11,6 +11,7 @@ final class NavigationScheduledTripInterval {
     private static final double MIN_ENDPOINT_SPEED_FRACTION = 0.8;
     private static final double MAX_ENDPOINT_SPEED_FACTOR = 1.5;
     private static final double MAX_CORROBORATING_RETURN_SPEED_FACTOR = 1.2;
+    private static final long MAX_UNEXPLAINED_MOVEMENT_MS = 3_000L;
     static final double MAX_WALKING_SPEED_MPS = 3.0;
 
     private NavigationScheduledTripInterval() { }
@@ -86,6 +87,13 @@ final class NavigationScheduledTripInterval {
 
     static boolean supportsContinuousMovement(double distanceMeters, double expectedTravelMeters) {
         return expectedTravelMeters > 0 && distanceMeters >= expectedTravelMeters * MIN_ENDPOINT_SPEED_FRACTION;
+    }
+
+    static boolean supportsScheduledMovement(double distanceMeters, double expectedTravelMeters, long elapsedMs) {
+        // A percentage alone accepts increasingly long progress shortfalls at sparse cadences.
+        return supportsContinuousMovement(distanceMeters, expectedTravelMeters)
+                && (expectedTravelMeters - distanceMeters) * elapsedMs
+                        <= expectedTravelMeters * MAX_UNEXPLAINED_MOVEMENT_MS;
     }
 
     static double expectedTravelMeters(NavigationLocation previous, NavigationLocation current) {

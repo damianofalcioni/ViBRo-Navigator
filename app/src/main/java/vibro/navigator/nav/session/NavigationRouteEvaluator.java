@@ -82,7 +82,8 @@ final class NavigationRouteEvaluator {
             long fastChecksUntilMs,
             boolean verifyReacquiredPosition,
             boolean recoveryTurnTiming,
-            boolean singleInstructionMode
+            boolean singleInstructionMode,
+            boolean scheduledTripGap
     ) {
 
         progressTracker.beginLocation(filtered, confirmedMoving);
@@ -110,7 +111,7 @@ final class NavigationRouteEvaluator {
                 filtered, match.distanceToTrackMeters, accuracyMeters, nowMs);
         boolean beelineActive = directGuidanceEvaluator.isRouteBeelineActive();
         var tripVerification = deviationHandler.verifyTripPosition(
-                filtered, match.distanceToTrackMeters, accuracyMeters, nowMs, beelineActive);
+                filtered, match.distanceToTrackMeters, accuracyMeters, nowMs, beelineActive, scheduledTripGap);
         if (verification.holdsGuidance(beelineActive)) {
             deviationHandler.clearDeviationEvidence();
             progressTracker.reset();

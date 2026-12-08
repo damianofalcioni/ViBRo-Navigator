@@ -13,6 +13,7 @@ import vibro.navigator.nav.format.AndroidNavigationTextResources;
 import vibro.navigator.nav.format.NavigationTextResources;
 import vibro.navigator.nav.location.NavigationLocationController;
 import vibro.navigator.nav.location.NavigationLocationUpdateResult;
+import vibro.navigator.nav.location.NavigationMotionState;
 import vibro.navigator.nav.model.NavigationRequest;
 import vibro.navigator.nav.routing.NavigationRouteRequestManager;
 
@@ -203,17 +204,21 @@ final class NavigationSessionLocationEvaluator {
         }
 
         long fastChecksUntilMs = warmupController.fastChecksUntilMsForEvaluation(nowMs, expectedUpdateIntervalMs);
+        var motion = locationState.motionState(nowMs);
+        boolean scheduledTripGap = !update.startsNewSegment() && stationarySleepEndedAtMs < 0
+                && tripStatsTracker.hasScheduledGap(filtered, nowMs, expectedUpdateIntervalMs, motion);
         NavigationRouteEvaluation evaluation = routeState.evaluateLocation(
                 filtered,
                 locationState.speedMps(filtered),
-                locationState.isLikelyStationary(nowMs),
-                locationState.motionState(nowMs).isMoving(),
+                motion == NavigationMotionState.STATIONARY,
+                motion.isMoving(),
                 locationState.accuracyMeters(filtered),
                 locationState.trustedActualBearingDegreesForReroute(filtered),
                 nowMs,
                 fastChecksUntilMs,
                 update.shouldVerifyRoutePosition(),
-                update.shouldUseRecoveryTurnTiming()
+                update.shouldUseRecoveryTurnTiming(),
+                scheduledTripGap
         );
         recordTripLocation(update, nowMs, expectedUpdateIntervalMs, evaluation);
         routeState.recordRecalculationFixPath(

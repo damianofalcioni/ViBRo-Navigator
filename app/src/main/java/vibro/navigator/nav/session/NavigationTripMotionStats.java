@@ -75,7 +75,7 @@ final class NavigationTripMotionStats {
             settleAfterSleep(nextMotion, wakeMs, endMs);
         } else if (lastLocation != null && next.closesOrdinaryInterval(fixTime)) {
             settleOrdinaryInterval(location, endMs, nextMotion == NavigationMotionState.STATIONARY);
-        } else if (confirmsScheduledGap(location, next.receiptMs, nextMotion, expectedUpdateIntervalMs)) {
+        } else if (hasScheduledGap(location, next.receiptMs, expectedUpdateIntervalMs, nextMotion)) {
             settleScheduledInterval(location, endMs, nextMotion == NavigationMotionState.STATIONARY);
         } else {
             settleUnconnected(endMs);
@@ -105,9 +105,9 @@ final class NavigationTripMotionStats {
     }
 
     // Sparse intervals need two agreeing fixes. Their cadence does not extend the live timer.
-    private boolean confirmsScheduledGap(NavigationLocation location, long nowMs, NavigationMotionState nextMotion,
-            long expectedUpdateIntervalMs) {
-        return lastLocation != null && motion == nextMotion
+    boolean hasScheduledGap(NavigationLocation location, long nowMs, long expectedUpdateIntervalMs,
+            NavigationMotionState nextMotion) {
+        return lastLocation != null && motion == nextMotion && location.getElapsedRealtimeMs() > fixTime.expiresAtMs
                 && NavigationScheduledTripInterval.matchesCadence(
                         lastLocation, location, nowMs - fixTime.receiptMs, expectedUpdateIntervalMs);
     }
