@@ -27,12 +27,13 @@ public final class NavigationTripStatsFormatter {
             @NonNull NavTripStatus status,
             long nowElapsedMs
     ) {
+        // Show settled motion so a delayed observation cannot retract time already displayed.
         return resources.getString(
                 R.string.format_nav_trip_stats_details,
                 formatElapsed(resources, status, nowElapsedMs),
                 formatDistance(resources, status),
-                formatDurationField(resources, status, status.movingDurationMs(nowElapsedMs)),
-                formatDurationField(resources, status, status.stationaryDurationMs(nowElapsedMs)),
+                formatDurationField(resources, status, status.movingDurationMs),
+                formatDurationField(resources, status, status.stationaryDurationMs),
                 formatOverallAverageSpeed(resources, status, nowElapsedMs),
                 formatMovingAverageSpeed(resources, status),
                 formatSpeedField(resources, status, status.maxSpeedMps),

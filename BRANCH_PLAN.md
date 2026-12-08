@@ -316,3 +316,21 @@ Run `& .codex-temp/trip-stats-additional-review/run-current-review.ps1 -Replay T
 Compared `6fc94096` with `main` at `ba790496`. No additional meaningful regression was confirmed. Routed and Straight Line sessions matched for stationary sleep and departure with immediate or delayed callbacks, and GPS–fused–GPS handoffs retained the same distance and settled time with and without a short signal interruption. The current branch recovered the expected distance on delayed on-route fixes and kept the moving average paired with measured distance through a crosswalk stop. Automatic reroute and Round Trip replays matched turn and arrival events, accepted-fix count, and settled trip statistics at one- and three-second fix cadences. A consecutive trip cleared its previous counters, and the reroute and correction controls agreed with main on guidance.
 
 Ran `TripLifecycleReview`, `TripOrdinaryProviderFollowup`, `TripRouteHandoffReview`, and `TripRestartGuidanceReview` with `& .codex-temp/trip-stats-additional-review/run-current-review.ps1 -Replay <name>`. Output is in `.codex-temp/trip-stats-additional-review/recovery-arrival-review.log`. App code was unchanged. Lint, the test suites, and device checks were skipped.
+
+## Fix the three regressions from the final reviews
+
+The user asked to fix all three open findings on `codex/trip-stats-gps-cadence`. Trip-only position verification now measures gaps and corroboration on the fix timeline. The Trip Stats dialog shows settled moving and stationary times so an observation cannot retract time shown during a previous refresh. Elapsed and screen times still advance between fixes. For a plausible forward overshoot, hold the sparse interval for an ordinary follow-up. A more accurate fix that appears to reverse position despite consistent forward course can replace the two distances with their corroborated net progress. A genuine change of course keeps both eligible legs. The existing walking corroboration, normal sparse settlement, and guidance timing still apply.
+
+The three focused checks reproduced the issues before the fix. See `.codex-temp/trip-stats-additional-review/fix-three-reproduction.log`. The full Gradle run passed all 2,573 Google Play and 2,433 F-Droid tests and both lint tasks. PMD flagged class complexity, so the position checks were split and interval settlement was simplified. The revised source passed a standalone PMD check and 69 focused JVM tests. The final Gradle run passed 120 focused tests per flavor, both Android lint tasks, and PMD. Its log is `.codex-temp/trip-stats-additional-review/fix-three-final-verified.log`. `git diff --check` passed. No device appeared in `adb devices -l`.
+
+Compared the pre-fix branch with the working version using `& .codex-temp/trip-stats-additional-review/run-three-fix-replays.ps1`. The delayed detour matched prompt delivery at 65.6 m and nine settled seconds through the rejoin. The formatted moving and stationary counters never decreased through stop-and-go at one- and three-second fix cadences. The cycling replay with a 24 m overshoot credited 59.9 m through the correction and 83.9 m through another two fixes, compared with 60.0 m and 84.0 m travelled. Walking scatter, stationary sleep, delayed on-route fixes, and a consecutive trip retained their expected results. See `.codex-temp/trip-stats-additional-review/fix-three-replays.log`.
+
+```powershell
+.\gradlew.bat testGplayDebugUnitTest testFdroidDebugUnitTest lintGplayDebug lintFdroidDebug complexityCheck --offline --continue --max-workers 4 --console=plain
+
+$filters = @()
+foreach ($pattern in @('*NavigationTrip*','*NavigationSparseTravelRegressionTest','*NavigationSparseTripStatsIntegrationTest','*NavigationMovingEvidenceIntegrationTest','*NavigationStationarySleepTripStatsTest','*NavigationServiceLocationPauseTest','*NavigationProviderRecoveryGuidanceTest','*NavigationArrivalLifecycleTest','*OffTrackPositionVerificationTest')) {
+    $filters += @('--tests', $pattern)
+}
+.\gradlew.bat testGplayDebugUnitTest @filters testFdroidDebugUnitTest @filters lintGplayDebug lintFdroidDebug complexityCheck --offline --continue --max-workers 4 --console=plain
+```

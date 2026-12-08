@@ -2,11 +2,56 @@ package vibro.navigator.nav.session;
 
 import org.junit.Test;
 
+import vibro.navigator.nav.location.NavigationLocation;
+
 import static org.junit.Assert.assertEquals;
 import static vibro.navigator.nav.session.NavigationMovingEvidenceIntegrationTest.start;
 import static vibro.navigator.nav.session.NavigationSparseTripStatsIntegrationTest.acceptFix;
 
 public class NavigationSparseTravelRegressionTest {
+    @Test
+    public void ordinaryFollowUpCanCorrectASparseForwardOvershoot() {
+        var stats = new NavigationTripStatsTracker();
+        stats.start(1_000);
+        cyclingFix(stats, 1_000, 0, 4, 90, 3_000);
+        cyclingFix(stats, 13_000, 72, 24, 90, 12_000);
+        cyclingFix(stats, 16_000, 60, 4, 90, 3_000);
+
+        var corrected = stats.snapshot();
+        assertEquals(60, corrected.travelledDistanceMeters, 0.2);
+        assertEquals(15_000, corrected.movingDurationMs);
+        assertEquals(15_000, corrected.movingAverageDurationMs());
+        assertEquals(corrected.travelledDistanceMeters, corrected.movingAverageDistanceMeters, 0);
+
+        cyclingFix(stats, 19_000, 72, 4, 90, 3_000);
+        assertEquals(72, stats.snapshot().travelledDistanceMeters, 0.2);
+    }
+
+    @Test
+    public void aGenuineTurnKeepsBothLegsWhenTheCourseReverses() {
+        var stats = new NavigationTripStatsTracker();
+        stats.start(1_000);
+        cyclingFix(stats, 1_000, 0, 4, 90, 3_000);
+        cyclingFix(stats, 13_000, 72, 24, 90, 12_000);
+        cyclingFix(stats, 16_000, 60, 4, 270, 3_000);
+
+        assertEquals(84, stats.snapshot().travelledDistanceMeters, 0.2);
+        assertEquals(15_000, stats.snapshot().movingDurationMs);
+    }
+
+    private static void cyclingFix(NavigationTripStatsTracker stats, long time, double east,
+            float accuracy, float course, long interval) {
+        var location = new NavigationLocation("gps");
+        location.setTime(time, time);
+        location.setLongitude(east / 111_320.0);
+        location.setAccuracy(accuracy);
+        location.setSpeed(4);
+        location.setSpeedAccuracyMetersPerSecond(0.2f);
+        location.setBearing(course);
+        location.setBearingAccuracyDegrees(3);
+        stats.recordAcceptedLocation(location, time, 4, false, false, -1, true, interval);
+    }
+
     @Test
     public void walkingAverageUsesBothSidesOfAlongTrackScatter() {
         assertWalkingAverageUsesBothSidesOfScatter(false);

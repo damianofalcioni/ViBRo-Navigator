@@ -48,18 +48,23 @@ public class NavigationTripStatsFormatterTest {
     }
 
     @Test
-    public void formatDetails_updatesOpenStationaryIntervalFromCurrentTime() {
+    public void formatDetails_displaysOnlySettledMotionWhileElapsedTimeAdvances() {
+        assertSettledMotion(true);
+        assertSettledMotion(false);
+    }
+
+    private static void assertSettledMotion(boolean stationary) {
         NavTripStatus status = new NavTripStatus(
                 true,
                 0L,
                 90_000L,
                 0.0,
-                0L,
-                90_000L,
+                30_000L,
+                60_000L,
                 0f,
                 2,
-                false,
-                true
+                !stationary,
+                stationary
         );
 
         String details = NavigationTripStatsFormatter.formatDetails(
@@ -69,7 +74,8 @@ public class NavigationTripStatsFormatterTest {
         );
 
         assertTrue(details.contains("Elapsed: 2 min 00 s"));
-        assertTrue(details.contains("Stationary time: 1 min 40 s"));
+        assertTrue(details.contains("Moving time: 30 s"));
+        assertTrue(details.contains("Stationary time: 1 min 00 s"));
     }
 
     @Test

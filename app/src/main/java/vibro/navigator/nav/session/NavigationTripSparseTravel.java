@@ -5,18 +5,18 @@ import androidx.annotation.Nullable;
 import vibro.navigator.nav.location.NavigationLocation;
 
 import static vibro.navigator.nav.session.NavigationScheduledTripInterval.supportsContinuousMovement;
+import static vibro.navigator.nav.session.NavigationTripSparsePositionCheck.MIN_WALKING_DIRECTNESS;
+import static vibro.navigator.nav.session.NavigationTripSparsePositionCheck.isPlausibleWalking;
 
-/** Settles scheduled movement and pairs short, noisy walking intervals before measuring their progress. */
+/** Settles scheduled movement and holds uncertain distance for a follow-up measurement. */
 final class NavigationTripSparseTravel {
-    private static final long WALKING_MAX_INTERVAL_MS = 15_000L;
-    private static final double WALKING_UNCERTAINTY_FACTOR = 1.2;
-    private static final double MIN_WALKING_LEG_FRACTION = 0.5;
-    private static final double MIN_WALKING_DIRECTNESS = 0.9;
-    private static final double MAX_WALKING_PROGRESS_FRACTION = 1.2;
     private static final double MAX_POSITION_PACE_RATIO = 1.5;
 
+    private enum FollowUp { WALKING_SCATTER, FASTER_WALK, FORWARD_OVERSHOOT }
+
     private final NavigationTripMotionTotals totals;
-    @Nullable private WalkingInterval pending;
+    private final NavigationTripSparsePositionCheck positionCheck = new NavigationTripSparsePositionCheck();
+    @Nullable private PendingInterval pending;
 
     NavigationTripSparseTravel(NavigationTripMotionTotals totals) {
         this.totals = totals;
@@ -46,6 +46,10 @@ final class NavigationTripSparseTravel {
         if (pending == null || !NavigationScheduledTripInterval.hasChronologicalMeasurements(previous, current)) {
             return false;
         }
+        if (pending.followUp == FollowUp.FORWARD_OVERSHOOT) {
+            return positionCheck.confirmsCorrection(pending.start, pending.end, current, pending.expectedTravel)
+                    && settlePair(current, pending.start.distanceTo(current));
+        }
         double distance = previous.distanceTo(current);
         if (confirmFasterPositionPace(previous, current, distance)) {
             return false; // The ordinary interval is still settled by its caller.
@@ -70,35 +74,52 @@ final class NavigationTripSparseTravel {
         finish();
         double supportedDistance = NavigationScheduledTripInterval.supportedDistance(
                 previous, current, distance, priorPositionSpeedMps);
-        boolean nearUncertainty = plausibleWalking && expectedTravel <= WALKING_UNCERTAINTY_FACTOR
-                * NavigationScheduledTripInterval.positionUncertainty(previous, current);
-        boolean needsPositionCorroboration = supportedDistance == 0
-                && NavigationScheduledTripInterval.supportsSpeedlessWalkingLeg(previous, current, distance);
-        if (nearUncertainty || needsPositionCorroboration) {
-            pending = new WalkingInterval(previous, new NavigationLocation(current), distance, supportedDistance,
-                    expectedTravel, prefixEndMs, needsPositionCorroboration);
+        FollowUp followUp = followUpFor(previous, current, distance, supportedDistance, expectedTravel, plausibleWalking);
+        if (followUp != null) {
+            pending = new PendingInterval(previous, new NavigationLocation(current), distance, supportedDistance,
+                    expectedTravel, prefixEndMs, followUp);
             return;
         }
         settle(previous, current, supportedDistance, expectedTravel, prefixEndMs);
     }
 
+    @Nullable
+    private FollowUp followUpFor(NavigationLocation previous, NavigationLocation current, double distance,
+            double supportedDistance, double expectedTravel, boolean plausibleWalking) {
+        if (plausibleWalking && NavigationTripSparsePositionCheck.shouldPairWalkingInterval(
+                previous, current, expectedTravel)) {
+            return FollowUp.WALKING_SCATTER;
+        }
+        if (supportedDistance > 0 && positionCheck.suspectsForwardOvershoot(previous, current, distance, expectedTravel)) {
+            return FollowUp.FORWARD_OVERSHOOT;
+        }
+        return supportedDistance == 0
+                && NavigationScheduledTripInterval.supportsSpeedlessWalkingLeg(previous, current, distance)
+                ? FollowUp.FASTER_WALK : null;
+    }
+
     private boolean joinPending(NavigationLocation current, double expectedTravel, double distance) {
-        if (pending == null || pending.needsPositionCorroboration) {
+        if (pending == null || pending.followUp != FollowUp.WALKING_SCATTER) {
             return false;
         }
         double net = pending.start.distanceTo(current);
         double combinedTravel = pending.expectedTravel + expectedTravel;
         double uncertainty = NavigationScheduledTripInterval.positionUncertainty(pending.start, current);
-        if (!confirmsWalking(net, combinedTravel, pending.distance + distance, uncertainty)) {
+        if (!NavigationTripSparsePositionCheck.confirmsWalking(
+                net, combinedTravel, pending.distance + distance, uncertainty)) {
             return false;
         }
+        return settlePair(current, net);
+    }
+
+    private boolean settlePair(NavigationLocation current, double net) {
         totals.creditMeasuredInterval(false, pending.start.getElapsedRealtimeMs(), current.getElapsedRealtimeMs(), net);
         pending = null;
         return true;
     }
 
     private boolean confirmFasterPositionPace(NavigationLocation previous, NavigationLocation current, double distance) {
-        if (pending == null || !pending.needsPositionCorroboration
+        if (pending == null || pending.followUp != FollowUp.FASTER_WALK
                 || !NavigationScheduledTripInterval.supportsSpeedlessWalkingLeg(previous, current, distance)) {
             return false;
         }
@@ -116,22 +137,6 @@ final class NavigationTripSparseTravel {
         return true;
     }
 
-    private static boolean confirmsWalking(double net, double expectedTravel, double path, double uncertainty) {
-        return net > uncertainty
-                && net >= MIN_WALKING_DIRECTNESS * path
-                && net <= MAX_WALKING_PROGRESS_FRACTION * expectedTravel
-                && supportsContinuousMovement(net, expectedTravel);
-    }
-
-    private static boolean isPlausibleWalking(NavigationLocation previous, NavigationLocation current,
-            double expectedTravel, double distance) {
-        return expectedTravel > 0
-                && Math.max(previous.getSpeed(), current.getSpeed()) <= NavigationScheduledTripInterval.MAX_WALKING_SPEED_MPS
-                && current.getElapsedRealtimeMs() - previous.getElapsedRealtimeMs() <= WALKING_MAX_INTERVAL_MS
-                && distance >= expectedTravel * MIN_WALKING_LEG_FRACTION
-                && NavigationScheduledTripInterval.fitsEndpointSpeeds(previous, current, distance);
-    }
-
     private void settle(NavigationLocation previous, NavigationLocation current, double distance, double expectedTravel,
             long prefixEndMs) {
         long startMs = previous.getElapsedRealtimeMs();
@@ -143,6 +148,6 @@ final class NavigationTripSparseTravel {
         }
     }
 
-    private record WalkingInterval(NavigationLocation start, NavigationLocation end, double distance,
-            double supportedDistance, double expectedTravel, long prefixEndMs, boolean needsPositionCorroboration) { }
+    private record PendingInterval(NavigationLocation start, NavigationLocation end, double distance,
+            double supportedDistance, double expectedTravel, long prefixEndMs, FollowUp followUp) { }
 }

@@ -31,21 +31,29 @@ final class OffTrackPositionVerification {
     }
 
     PositionVerification evaluate(NavigationLocation location, double distance, double accuracy, long nowMs) {
-        long time = location.getElapsedRealtimeOrTimeMs();
+        long time = observationTimeMs(location, nowMs);
         if (time <= lastMeasurementMs) {
             return verifying ? PositionVerification.PENDING : PositionVerification.NONE;
         }
         long gap = lastMeasurementMs < 0 ? 0 : time - lastMeasurementMs;
         boolean sparse = tripAccounting
-                ? lastMeasurementMs >= 0 && nowMs - lastMeasurementMs > NavigationMotionState.MAX_EVIDENCE_AGE_MS
+                ? gap > NavigationMotionState.MAX_EVIDENCE_AGE_MS
                 : gap >= SPARSE_GAP_MS;
+        long verificationTimeMs = tripAccounting ? time : nowMs;
         boolean outside = distance > RouteDeviationPolicy.resolveOffTrackThresholdMeters(accuracy);
-        boolean startsNewWindow = updateVerification(gap, sparse, outside, distance, nowMs);
+        boolean startsNewWindow = updateVerification(gap, sparse, outside, distance, verificationTimeMs);
         lastMeasurementMs = time;
-        return verificationResult(outside, startsNewWindow, nowMs);
+        return verificationResult(outside, startsNewWindow, verificationTimeMs);
     }
 
-    private PositionVerification verificationResult(boolean outside, boolean startsNewWindow, long nowMs) {
+    private long observationTimeMs(NavigationLocation location, long nowMs) {
+        if (tripAccounting && location.getElapsedRealtimeMs() < 0) {
+            return nowMs;
+        }
+        return location.getElapsedRealtimeOrTimeMs();
+    }
+
+    private PositionVerification verificationResult(boolean outside, boolean startsNewWindow, long verificationTimeMs) {
         if (!verifying) {
             return PositionVerification.NONE;
         }
@@ -54,19 +62,20 @@ final class OffTrackPositionVerification {
             verifying = false;
             return PositionVerification.RETURNED_TO_ROUTE;
         }
-        if (stableSamples >= 3 && nowMs - stableSinceMs >= MIN_STABLE_SPAN_MS) {
+        if (stableSamples >= 3 && verificationTimeMs - stableSinceMs >= MIN_STABLE_SPAN_MS) {
             verifying = false;
             return PositionVerification.CONFIRMED_OFF_ROUTE;
         }
         return startsNewWindow ? PositionVerification.STARTED : PositionVerification.PENDING;
     }
 
-    private boolean updateVerification(long gap, boolean sparse, boolean outside, double distance, long nowMs) {
+    private boolean updateVerification(long gap, boolean sparse, boolean outside, double distance,
+            long verificationTimeMs) {
         boolean returning = verifying && distance + 3 < verificationDistance;
         boolean startsNewWindow = (sparse && outside) || (verifying && gap > MAX_VERIFICATION_GAP_MS);
         if (startsNewWindow || returning) {
             verifying = true;
-            stableSinceMs = nowMs;
+            stableSinceMs = verificationTimeMs;
             stableSamples = 0;
             verificationDistance = distance;
         }

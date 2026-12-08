@@ -43,6 +43,27 @@ public class OffTrackPositionVerificationTest {
         assertEquals(NONE, guard.evaluate(fix(1_000), 0, 5, 1_000));
     }
 
+    @Test
+    public void tripVerificationUsesMeasuredGapsAndMeasuredCorroboration() {
+        OffTrackPositionVerification guard = new OffTrackPositionVerification(true);
+        assertEquals(NONE, guard.evaluate(fix(1_000), 0, 4, 1_000));
+        assertEquals(NONE, guard.evaluate(fix(9_000), 16, 4, 11_500));
+        assertEquals(NONE, guard.evaluate(fix(10_000), 9, 4, 12_500));
+        assertEquals(STARTED, guard.evaluate(fix(22_000), 30, 4, 22_000));
+        assertEquals(PENDING, guard.evaluate(fix(23_000), 31, 4, 25_500));
+        assertEquals(PENDING, guard.evaluate(fix(24_000), 32, 4, 26_500));
+        assertEquals(CONFIRMED_OFF_ROUTE, guard.evaluate(fix(26_000), 33, 4, 27_000));
+    }
+
+    @Test
+    public void tripVerificationUsesReceiptAsTheFallbackForMissingMonotonicTime() {
+        OffTrackPositionVerification guard = new OffTrackPositionVerification(true);
+        NavigationLocation wallClockFix = new NavigationLocation("fused");
+        wallClockFix.setTime(1_800_000_000_000L);
+        assertEquals(NONE, guard.evaluate(wallClockFix, 0, 4, 1_000));
+        assertEquals(STARTED, guard.evaluate(fix(13_000), 30, 4, 15_000));
+    }
+
     private static NavigationLocation fix(long time) {
         NavigationLocation location = new NavigationLocation("fused");
         location.setTime(time, time);
