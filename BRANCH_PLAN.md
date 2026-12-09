@@ -420,3 +420,11 @@ foreach ($pattern in @('*NavigationTrip*','*NavigationSparseTravelRegressionTest
 }
 .\gradlew.bat testGplayDebugUnitTest @filters testFdroidDebugUnitTest @filters lintGplayDebug lintFdroidDebug complexityCheck --offline --continue --max-workers 4 --console=plain
 ```
+
+## Routine-use review of short and turning rejoins
+
+Compared `eeb6516b` with `main` at `ba790496`. One trip-statistics regression remains. In a routed replay at 43 km/h with 4 m GPS accuracy, a scheduled 12-second update landed off route and triggered one-second follow-ups. A four-second turning rejoin recorded 48.1 m and four moving seconds on main. The branch discarded the entire segment. A three-second straight rejoin also lost 36.0 m and three moving seconds. The five-second straight control retained 59.9 m and five moving seconds on both revisions. The replays requested the same guidance intervals and never requested rerouting.
+
+`NavigationTripDetourStats.returnToRoute` drops the buffered intervals when corroboration fails. Grouped rapid fixes require at least four seconds and consistent course across every connector. The separate turn check looks at adjacent fixes and requires each leg to span at least two seconds. Preserve corroborated travel through a genuine turn while retaining protection against a GPS correction.
+
+Run `& .codex-temp/trip-stats-additional-review/final-head-review/run-turning-rejoin-review.ps1` and compare the `12000 28 turns=false`, `12000 42 turns=true`, and `12000 42 turns=false` rows. The log is `.codex-temp/trip-stats-additional-review/final-head-review/turning-rejoin-review.log`. Code inspection covered the remaining trip timing, dialog, pause, recovery and guidance changes, with no other significant regression confirmed. Lint, the test suites, and device checks were skipped.
