@@ -11,16 +11,19 @@ public final class RoundaboutTraversal {
 
     public static boolean containsShortTraversal(List<VoiceHint> hints, PolylineIndex index, double alongTrack) {
         for (VoiceHint hint : hints) {
-            if (hint.roundaboutExitTrackIndex == VoiceHint.UNKNOWN_ROUNDABOUT_EXIT) {
-                continue;
-            }
-            double entry = index.distanceAtPointIndex(hint.indexInTrack);
-            double exit = index.distanceAtPointIndex(hint.roundaboutExitTrackIndex);
-            if (alongTrack >= entry && alongTrack < exit && !isLong(exit - entry)) {
+            if (isShortTraversal(hint, index)
+                    && alongTrack >= index.distanceAtPointIndex(hint.indexInTrack)
+                    && alongTrack < index.distanceAtPointIndex(hint.roundaboutExitTrackIndex)) {
                 return true;
             }
         }
         return false;
+    }
+
+    public static boolean isShortTraversal(VoiceHint hint, PolylineIndex index) {
+        return hint.roundaboutExitTrackIndex != VoiceHint.UNKNOWN_ROUNDABOUT_EXIT
+                && !isLong(index.distanceAtPointIndex(hint.roundaboutExitTrackIndex)
+                        - index.distanceAtPointIndex(hint.indexInTrack));
     }
 
     public static boolean isLong(double traversalMeters) {

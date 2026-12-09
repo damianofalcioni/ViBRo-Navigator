@@ -307,8 +307,7 @@ public final class NavigationSessionRouteDisplayState {
                 && RoundaboutTraversal.containsShortTraversal(route.voiceHints, polylineIndex, match.alongTrackMeters);
         return compassMemory.resolveOrientationCue(
                 snapshot.orientationCue,
-                turnState.maneuverCueHint(showNextManeuverCue && !followShortRoundabout,
-                        polylineIndex, match.alongTrackMeters),
+                turnState.maneuverCueHint(showNextManeuverCue, polylineIndex, match.alongTrackMeters),
                 polylineIndex,
                 match,
                 snapshot.headingDegrees,

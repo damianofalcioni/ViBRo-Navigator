@@ -141,9 +141,9 @@ public final class NavigationUpdateScheduler {
     }
 
     long resolveRouteInterval(long suggestedIntervalMs, boolean passedInstruction, long nowMs,
-            boolean insideShortRoundabout) {
+            boolean pollShortRoundabout) {
         long intervalMs = postManeuverIntervalRamp.apply(suggestedIntervalMs, passedInstruction, nowMs);
-        if (insideShortRoundabout) {
+        if (pollShortRoundabout) {
             intervalReason = "short_roundabout";
             return Math.min(intervalMs, NavigationLocationController.STARTUP_UPDATE_INTERVAL_MS);
         }

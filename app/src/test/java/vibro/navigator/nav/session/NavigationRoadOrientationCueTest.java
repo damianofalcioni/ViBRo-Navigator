@@ -102,6 +102,22 @@ public class NavigationRoadOrientationCueTest extends NavigationSessionRouteStat
     }
 
     @Test
+    public void shortRoundaboutStartsFastPollingBeforeAThreeSecondFixCanSkipIt() {
+        NavigationSessionRouteState state = roundaboutState(60, 13, true);
+        NavigationLocation fartherAway = location(0, 0.00045, 2_000L);
+        assertTrue(evaluate(state, fartherAway).getSuggestedUpdateIntervalMs() > 1_000L);
+
+        NavigationLocation approaching = location(0, 0.00082, 8_000L);
+        assertEquals(1_000L, evaluate(state, approaching).getSuggestedUpdateIntervalMs());
+        NavigationLocation justBeforeEntry = location(0, 0.000985, 11_000L);
+        assertEquals(1_000L, evaluate(state, justBeforeEntry).getSuggestedUpdateIntervalMs());
+
+        NavigationLocation inside = location(-0.00004, 0.001, 12_000L);
+        assertEquals(1_000L, evaluate(state, inside).getSuggestedUpdateIntervalMs());
+        assertCueBearing(128.7f, state, inside, false);
+    }
+
+    @Test
     public void roundaboutCueYieldsToAnnouncedRoadTurnBeforeTheExit() {
         GeoJsonRoute source = roundaboutRoute(160, 13, true);
         var track = new ArrayList<>(source.track);
@@ -124,6 +140,26 @@ public class NavigationRoadOrientationCueTest extends NavigationSessionRouteStat
     }
 
     @Test
+    public void roundTripPreviewsAnUpcomingRoadTurnInsideAShortRoundaboutInSingleInstructionMode() {
+        GeoJsonRoute source = roundaboutRoute(160, 13, true);
+        var track = new ArrayList<>(source.track);
+        track.set(4, new LatLon(0.00010, 0.00116));
+        track.add(new LatLon(0.00010, 0.0002));
+        GeoJsonRoute route = new GeoJsonRoute(track,
+                Arrays.asList(source.voiceHints.get(0), new VoiceHint(4, 2, 0, 100, -90)), 54, 270);
+        NavigationSessionRouteState state = routeState(route);
+        state.setSingleInstructionMode(true);
+        evaluate(state, location(0, 0.00082, 2_000L));
+
+        NavigationLocation inside = location(-0.00016, 0.00110, 8_000L);
+        NavigationRouteEvaluation evaluation = evaluate(state, inside);
+        assertTrue(evaluation.turnEvents.stream().anyMatch(event ->
+                event.type == NavigationTurnEvent.Type.IMMINENT && event.hint.indexInTrack == 4
+                        && event.timeSeconds > 5.0 && event.timeSeconds <= 10.0));
+        assertCueBearing(270f, state, inside, true);
+    }
+
+    @Test
     public void fixDriftInsideTheRoundaboutKeepsTheStationaryOrientationCue() {
         NavigationSessionRouteState state = roundaboutState(80, 13, true);
         evaluate(state, location(0, 0.00082, 2_000L));
@@ -138,7 +174,7 @@ public class NavigationRoadOrientationCueTest extends NavigationSessionRouteStat
     public void longerRoundaboutPreviewsTheGeometryOfTheVerifiedExit() {
         NavigationSessionRouteState state = roundaboutState(800, 14, true);
         NavigationLocation approaching = location(0, 0.00082, 2_000L);
-        evaluate(state, approaching);
+        assertTrue(evaluate(state, approaching).getSuggestedUpdateIntervalMs() > 1_000L);
         assertCueBearing(0f, state, approaching, false);
 
         NavigationLocation inside = location(-0.00015, 0.001, 4_000L);

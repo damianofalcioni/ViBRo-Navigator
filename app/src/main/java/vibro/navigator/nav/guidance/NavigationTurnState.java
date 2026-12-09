@@ -6,7 +6,6 @@ import androidx.annotation.Nullable;
 import vibro.navigator.geo.LatLon;
 import vibro.navigator.nav.route.GeoJsonRoute;
 import vibro.navigator.nav.route.PolylineIndex;
-import vibro.navigator.nav.route.RoundaboutTraversal;
 import vibro.navigator.nav.route.VoiceHint;
 import vibro.navigator.nav.location.NavigationLocation;
 
@@ -161,12 +160,13 @@ public final class NavigationTurnState {
             maneuverCueState.clearIfPassed(polylineIndex, alongTrackMeters);
             clearIntermediateDestinationReachedIfPassed(polylineIndex, alongTrackMeters);
         }
+        VoiceHint nextHint = guidanceHints.nextHint();
         long naturalUpdateIntervalMs = updateScheduler.suggestUpdateInterval(
                 nowMs,
                 fastChecksUntilMs,
                 route,
                 polylineIndex,
-                guidanceHints.nextHint(),
+                nextHint,
                 guidanceHints.nextAlongTrackMeters(),
                 alongTrackMeters,
                 currentSegmentIndex,
@@ -185,7 +185,8 @@ public final class NavigationTurnState {
                 naturalUpdateIntervalMs,
                 restartIntervalRamp,
                 nowMs,
-                RoundaboutTraversal.containsShortTraversal(route.voiceHints, polylineIndex, alongTrackMeters)
+                NavigationRoundaboutAcquisition.shouldPollFast(route, polylineIndex, nextHint,
+                        alongTrackMeters, currentSegmentIndex, speedMps, accelerationMps2)
         );
         diagnostics.record(progress.decision, suggestedUpdateIntervalMs, updateScheduler.intervalReason(),
                 canAnnounce, progress.signals.size(), nowMs);
