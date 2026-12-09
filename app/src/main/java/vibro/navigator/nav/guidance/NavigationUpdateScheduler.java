@@ -142,10 +142,11 @@ public final class NavigationUpdateScheduler {
 
     long resolveRouteInterval(long suggestedIntervalMs, boolean passedInstruction, long nowMs,
             boolean pollShortRoundabout) {
-        long intervalMs = postManeuverIntervalRamp.apply(suggestedIntervalMs, passedInstruction, nowMs);
+        long intervalMs = postManeuverIntervalRamp.resolve(
+                suggestedIntervalMs, passedInstruction, nowMs, pollShortRoundabout);
         if (pollShortRoundabout) {
             intervalReason = "short_roundabout";
-            return Math.min(intervalMs, NavigationLocationController.STARTUP_UPDATE_INTERVAL_MS);
+            return intervalMs;
         }
         if (intervalMs < suggestedIntervalMs) {
             intervalReason = "post_maneuver_ramp";
@@ -262,21 +263,33 @@ public final class NavigationUpdateScheduler {
 
     private static final class PostManeuverIntervalRamp {
         private boolean active;
+        private boolean pollingShortRoundabout;
         private long currentMaximumIntervalMs = MIN_UPDATE_INTERVAL_MS;
         private long currentBucketStartedAtMs;
 
         void reset() {
             active = false;
+            pollingShortRoundabout = false;
             currentMaximumIntervalMs = MIN_UPDATE_INTERVAL_MS;
             currentBucketStartedAtMs = 0L;
         }
 
-        long apply(long suggestedIntervalMs, boolean passedInstruction, long nowMs) {
+        long resolve(long suggestedIntervalMs, boolean passedInstruction, long nowMs, boolean pollShortRoundabout) {
+            if (pollShortRoundabout) {
+                pollingShortRoundabout = true;
+                return Math.min(suggestedIntervalMs, NavigationLocationController.STARTUP_UPDATE_INTERVAL_MS);
+            }
+            boolean restartRamp = passedInstruction || pollingShortRoundabout;
+            pollingShortRoundabout = false;
+            return apply(suggestedIntervalMs, restartRamp, nowMs);
+        }
+
+        private long apply(long suggestedIntervalMs, boolean restartRamp, long nowMs) {
             if (suggestedIntervalMs <= 0L) {
                 reset();
                 return suggestedIntervalMs;
             }
-            if (passedInstruction) {
+            if (restartRamp) {
                 return restart(suggestedIntervalMs, nowMs);
             }
             if (!active) {

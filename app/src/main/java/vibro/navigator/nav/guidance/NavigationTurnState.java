@@ -185,7 +185,7 @@ public final class NavigationTurnState {
                 naturalUpdateIntervalMs,
                 restartIntervalRamp,
                 nowMs,
-                NavigationRoundaboutAcquisition.shouldPollFast(route, polylineIndex, nextHint,
+                NavigationRoundaboutAcquisition.shouldPollFast(route, polylineIndex,
                         alongTrackMeters, currentSegmentIndex, speedMps, accelerationMps2)
         );
         diagnostics.record(progress.decision, suggestedUpdateIntervalMs, updateScheduler.intervalReason(),

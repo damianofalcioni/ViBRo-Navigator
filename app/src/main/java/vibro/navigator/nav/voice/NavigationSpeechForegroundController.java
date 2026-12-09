@@ -54,6 +54,12 @@ public final class NavigationSpeechForegroundController implements NavigationFor
     }
 
     @Override
+    public void sendPreparatoryTurnNotification(@NonNull VoiceHint hint, double distanceMeters, double timeSeconds) {
+        delegate.sendPreparatoryTurnNotification(hint, distanceMeters, timeSeconds);
+        speaker.speakPreparatoryTurn(hint, timeSeconds);
+    }
+
+    @Override
     public void sendStationaryOrientationNotification(
             @NonNull StationaryOrientationAdvisor.Decision decision
     ) {

@@ -44,7 +44,8 @@ final class NavigationTurnSignalEvents {
                 events.add(NavigationTurnEvent.initial(signal.hint, signal.distanceMeters, signal.timeSeconds));
                 break;
             case IMMINENT:
-                events.add(NavigationTurnEvent.imminent(signal.hint, signal.distanceMeters, signal.timeSeconds));
+                events.add(NavigationTurnEvent.imminent(
+                        signal.hint, signal.distanceMeters, signal.timeSeconds, signal.preparatory));
                 break;
         }
     }

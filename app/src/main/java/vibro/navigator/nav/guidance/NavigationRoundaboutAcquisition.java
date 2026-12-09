@@ -1,7 +1,5 @@
 package vibro.navigator.nav.guidance;
 
-import androidx.annotation.Nullable;
-
 import vibro.navigator.nav.route.GeoJsonRoute;
 import vibro.navigator.nav.route.PolylineIndex;
 import vibro.navigator.nav.route.RoundaboutTraversal;
@@ -9,21 +7,22 @@ import vibro.navigator.nav.route.VoiceHint;
 
 final class NavigationRoundaboutAcquisition {
     private static final double APPROACH_WINDOW_SECONDS = 8.0;
+    private static final double EXIT_CONFIRMATION_METERS = 8.0;
 
     private NavigationRoundaboutAcquisition() {
     }
 
-    static boolean shouldPollFast(GeoJsonRoute route, PolylineIndex index, @Nullable VoiceHint next,
+    static boolean shouldPollFast(GeoJsonRoute route, PolylineIndex index,
             double alongTrackMeters, int currentSegmentIndex, float speedMps, float accelerationMps2) {
-        if (RoundaboutTraversal.containsShortTraversal(route.voiceHints, index, alongTrackMeters)) {
-            return true;
-        }
-        if (next == null || !RoundaboutTraversal.isShortTraversal(next, index)) {
+        // A wrong exit can keep matching the end of the circle until the off-route checks have enough evidence.
+        VoiceHint roundabout = RoundaboutTraversal.shortTraversalAtOrAhead(
+                route.voiceHints, index, alongTrackMeters - EXIT_CONFIRMATION_METERS);
+        if (roundabout == null) {
             return false;
         }
-        double entryMeters = index.distanceAtPointIndex(next.indexInTrack);
+        double entryMeters = index.distanceAtPointIndex(roundabout.indexInTrack);
         if (alongTrackMeters >= entryMeters) {
-            return false;
+            return true;
         }
         Double secondsToEntry = RouteTimeEstimator.estimateSecondsToAlongTrack(route, index, alongTrackMeters,
                 currentSegmentIndex, entryMeters, RouteMotionEstimate.withAcceleration(speedMps, accelerationMps2));

@@ -119,9 +119,12 @@ public class NavigationBeelineOrientationCueTest {
         PolylineIndex index = new PolylineIndex(Arrays.asList(ORIGIN, new LatLon(0, 0.001)));
         VoiceHint maneuver = new VoiceHint(0, 5, 0, 0.0, 90);
         PolylineIndex.Match match = index.match(ORIGIN, -1);
-        assertNotNull(memory.resolveOrientationCue(null, maneuver, index, match, 0.0, true, false));
+        var text = TestNavigationTextResources.metric();
+        var before = NavigationDisplaySnapshot.builder(text).heading(0.0, null).build();
+        assertNotNull(memory.resolveOrientationCue(before, maneuver, index, match, Collections.emptyList()));
         assertEquals(0f, memory.resolveDirectGuidanceCue(fix(ORIGIN, 1_000L), STOP).targetHeadingDegrees, 0.01f);
-        assertEquals(270f, memory.resolveOrientationCue(null, maneuver, index, match, 180.0, true, false)
+        var after = NavigationDisplaySnapshot.builder(text).heading(180.0, null).build();
+        assertEquals(270f, memory.resolveOrientationCue(after, maneuver, index, match, Collections.emptyList())
                 .targetHeadingDegrees, 0.01f);
     }
 

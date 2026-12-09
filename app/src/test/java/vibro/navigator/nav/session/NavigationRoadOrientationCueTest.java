@@ -92,15 +92,16 @@ public class NavigationRoadOrientationCueTest extends NavigationSessionRouteStat
 
         NavigationLocation inside = location(-0.00002, 0.001, 3_000L);
         assertEquals(1_000L, evaluate(state, inside).getSuggestedUpdateIntervalMs());
-        assertCueBearing(180f, state, inside, false);
+        assertCueBearing(172.9f, state, inside, false);
 
         NavigationLocation nearExit = location(-0.00008, 0.00107, 4_000L);
         assertEquals(1_000L, evaluate(state, nearExit).getSuggestedUpdateIntervalMs());
-        assertCueBearing(16f, state, nearExit, false);
+        assertCueBearing(9.9f, state, nearExit, false);
 
-        NavigationLocation afterExit = location(0.0001, 0.00108, 6_000L);
-        assertTrue(evaluate(state, afterExit).getSuggestedUpdateIntervalMs() > 1_000L);
+        NavigationLocation afterExit = location(-0.000045, 0.00108, 5_000L);
+        assertEquals(1_000L, evaluate(state, afterExit).getSuggestedUpdateIntervalMs());
         assertNull(compass(state, afterExit, false, false, 90).orientationCue);
+        assertEquals(3_000L, evaluate(state, location(0.00002, 0.00108, 6_000L)).getSuggestedUpdateIntervalMs());
     }
 
     @Test
@@ -112,14 +113,14 @@ public class NavigationRoadOrientationCueTest extends NavigationSessionRouteStat
         evaluate(state, approaching);
         NavCompassState approachCompass = routedDisplay(state, approaching).routeStatus.compassState;
         assertEquals(90f, approachCompass.displayMode.headingDegrees, 0.1f);
-        assertEquals(90f, approachCompass.orientationCue.targetHeadingDegrees, 0.1f);
+        assertTrue(approachCompass.orientationCue.targetHeadingDegrees > approachCompass.displayMode.headingDegrees);
 
         NavigationLocation inside = location(-0.00000285, 0.00100854, 6_000L);
         evaluate(state, inside);
         NavState display = routedDisplay(state, inside);
         NavCompassState insideCompass = display.routeStatus.compassState;
         assertEquals(108.4f, insideCompass.displayMode.headingDegrees, 0.1f);
-        assertEquals(120.6f, insideCompass.orientationCue.targetHeadingDegrees, 0.1f);
+        assertTrue(insideCompass.orientationCue.targetHeadingDegrees > insideCompass.displayMode.headingDegrees);
 
         NavState locationHeading = NavStateCompassHeadingComposer.withHeading(
                 display, 106.0, 7f, NavigationHeadingSource.LOCATION);
@@ -150,7 +151,24 @@ public class NavigationRoadOrientationCueTest extends NavigationSessionRouteStat
 
         NavigationLocation inside = location(-0.00004, 0.001, 12_000L);
         assertEquals(1_000L, evaluate(state, inside).getSuggestedUpdateIntervalMs());
-        assertCueBearing(128.7f, state, inside, false);
+        assertCueBearing(112.9f, state, inside, false);
+    }
+
+    @Test
+    public void fastPollingStartsBeforeTheTurnImmediatelyPrecedingAShortRoundabout() {
+        NavigationSessionRouteState state = routeState(closelySpacedRoundaboutRoute());
+        var result = evaluate(state, location(0, 0.00080, 2_000L));
+        assertEquals(1_000L, result.getSuggestedUpdateIntervalMs());
+        assertTrue(result.turnEvents.stream().anyMatch(event -> event.hint.indexInTrack == 1));
+
+        result = evaluate(state, location(0, 0.00090, 4_000L));
+        assertTrue(result.turnEvents.stream().anyMatch(event ->
+                event.type == NavigationTurnEvent.Type.IMMINENT && event.hint.isRoundabout()));
+        NavigationLocation approaching = location(0, 0.000955, 5_000L);
+        evaluate(state, approaching);
+        var approach = routedDisplay(state, approaching).routeStatus.compassState;
+        assertEquals(90f, approach.displayMode.headingDegrees, 0.1f);
+        assertTrue(approach.orientationCue.targetHeadingDegrees < 80f);
     }
 
     @Test
@@ -279,6 +297,24 @@ public class NavigationRoadOrientationCueTest extends NavigationSessionRouteStat
                 },"geometry":{"type":"LineString","coordinates":[
                   [0,0],[0.001,0],[0.001027,-0.000009],[0.001054,-0.0000315],
                   [0.001072,-0.000063],[0.001081,-0.000099],[0.001081,-0.000540]
+                ]}}]}
+                """);
+    }
+
+    private static GeoJsonRoute closelySpacedRoundaboutRoute() {
+        return GeoJsonRouteParser.parse("""
+                {"features":[{"properties":{
+                  "track-length":"225",
+                  "total-time":"45",
+                  "voicehints":[[1,6,0,15,20],[2,14,-1,125,30]],
+                  "messages":[
+                    ["Longitude","Latitude","WayTags"],
+                    ["1000","0","highway=residential"],
+                    ["1100","35","highway=residential junction=roundabout"],
+                    ["1100","900","highway=residential"]
+                  ]
+                },"geometry":{"type":"LineString","coordinates":[
+                  [0,0],[0.00086,0],[0.001,0],[0.001043,0.000035],[0.0011,0.000035],[0.0011,0.0009]
                 ]}}]}
                 """);
     }

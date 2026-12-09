@@ -18,27 +18,36 @@ public final class NavigationTurnEvent {
     public final VoiceHint hint;
     public final double distanceMeters;
     public final double timeSeconds;
+    final boolean preparatory;
 
-    private NavigationTurnEvent(@NonNull Type type, @NonNull VoiceHint hint, double distanceMeters, double timeSeconds) {
+    private NavigationTurnEvent(@NonNull Type type, @NonNull VoiceHint hint, double distanceMeters, double timeSeconds,
+            boolean preparatory) {
         this.type = type;
         this.hint = hint;
         this.distanceMeters = distanceMeters;
         this.timeSeconds = timeSeconds;
+        this.preparatory = preparatory;
     }
 
     @NonNull
     public static NavigationTurnEvent passed(@NonNull VoiceHint hint) {
-        return new NavigationTurnEvent(Type.PASSED, hint, 0.0, 0.0);
+        return new NavigationTurnEvent(Type.PASSED, hint, 0.0, 0.0, false);
     }
 
     @NonNull
     public static NavigationTurnEvent imminent(@NonNull VoiceHint hint, double distanceMeters, double timeSeconds) {
-        return new NavigationTurnEvent(Type.IMMINENT, hint, distanceMeters, timeSeconds);
+        return imminent(hint, distanceMeters, timeSeconds, false);
+    }
+
+    @NonNull
+    static NavigationTurnEvent imminent(@NonNull VoiceHint hint, double distanceMeters, double timeSeconds,
+            boolean preparatory) {
+        return new NavigationTurnEvent(Type.IMMINENT, hint, distanceMeters, timeSeconds, preparatory);
     }
 
     @NonNull
     public static NavigationTurnEvent initial(@NonNull VoiceHint hint, double distanceMeters, double timeSeconds) {
-        return new NavigationTurnEvent(Type.INITIAL, hint, distanceMeters, timeSeconds);
+        return new NavigationTurnEvent(Type.INITIAL, hint, distanceMeters, timeSeconds, false);
     }
 
     @NonNull

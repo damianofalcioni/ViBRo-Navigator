@@ -88,19 +88,17 @@ final class CompassDisplayMemory {
 
     @Nullable
     CompassOrientationCue resolveOrientationCue(
-            @Nullable CompassOrientationCue stationaryOrientationCue,
+            @NonNull NavigationDisplaySnapshot snapshot,
             @Nullable VoiceHint maneuver,
             @NonNull PolylineIndex polylineIndex,
             @NonNull PolylineIndex.Match match,
-            @Nullable Double headingDegrees,
-            boolean moving,
-            boolean followShortRoundabout
+            @NonNull List<VoiceHint> routeHints
     ) {
         if (maneuver == null || maneuver.isRoundabout()) {
             clearTurnManeuverCue();
             CompassOrientationCue roundabout = RoundaboutOrientationCue.resolve(
-                    maneuver, polylineIndex, match, moving, followShortRoundabout);
-            return roundabout != null ? roundabout : stationaryOrientationCue;
+                    maneuver, polylineIndex, match, routeHints, snapshot.motionState.isMoving(), snapshot.speedMps);
+            return roundabout != null ? roundabout : snapshot.orientationCue;
         }
         if (maneuver == activeTurnManeuver) {
             return activeTurnManeuverCue;
@@ -109,7 +107,7 @@ final class CompassDisplayMemory {
         activeTurnManeuverCue = resolveTurnManeuverCue(
                 maneuver,
                 polylineIndex,
-                headingDegrees
+                snapshot.headingDegrees
         );
         return activeTurnManeuverCue;
     }

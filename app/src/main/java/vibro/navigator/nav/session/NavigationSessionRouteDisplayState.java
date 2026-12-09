@@ -20,7 +20,6 @@ import vibro.navigator.nav.format.NavigationTextResources;
 import vibro.navigator.nav.route.GeoJsonRoute;
 import vibro.navigator.nav.route.NavigationRouteGeometryState;
 import vibro.navigator.nav.route.PolylineIndex;
-import vibro.navigator.nav.route.RoundaboutTraversal;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -303,17 +302,12 @@ public final class NavigationSessionRouteDisplayState {
             compassMemory.clearTurnManeuverCue();
             return null;
         }
-        boolean moving = snapshot.motionState.isMoving();
-        boolean followShortRoundabout = moving
-                && RoundaboutTraversal.containsShortTraversal(route.voiceHints, polylineIndex, match.alongTrackMeters);
         return compassMemory.resolveOrientationCue(
-                snapshot.orientationCue,
+                snapshot,
                 turnState.maneuverCueHint(showNextManeuverCue, polylineIndex, match.alongTrackMeters),
                 polylineIndex,
                 match,
-                snapshot.headingDegrees,
-                moving,
-                followShortRoundabout
+                route.voiceHints
         );
     }
 

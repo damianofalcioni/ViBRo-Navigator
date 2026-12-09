@@ -20,6 +20,10 @@ public interface NavigationForegroundController {
 
     void sendImminentTurnNotification(@NonNull VoiceHint hint, double distanceMeters, double timeSeconds);
 
+    default void sendPreparatoryTurnNotification(@NonNull VoiceHint hint, double distanceMeters, double timeSeconds) {
+        sendImminentTurnNotification(hint, distanceMeters, timeSeconds);
+    }
+
     void sendStationaryOrientationNotification(@NonNull StationaryOrientationAdvisor.Decision decision);
 
     void sendOffRouteNotification(@NonNull NavigationRerouteNotice rerouteNotice);

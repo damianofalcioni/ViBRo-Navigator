@@ -273,6 +273,17 @@ public class NavigationUpdateSchedulerTest {
         assertEquals(8000L, scheduler.resolveRouteInterval(20_000L, false, 9_000L, false));
     }
 
+    @Test
+    public void shortRoundaboutOverrideRestartsTheRampAtExit() {
+        assertEquals(1_000L, scheduler.resolveRouteInterval(20_000L, true, 1_000L, true));
+        assertEquals(1_000L, scheduler.resolveRouteInterval(20_000L, false, 4_000L, true));
+        assertEquals(1_000L, scheduler.resolveRouteInterval(20_000L, false, 8_000L, true));
+        assertEquals(3_000L, scheduler.resolveRouteInterval(20_000L, false, 9_000L, false));
+        assertEquals(3_000L, scheduler.resolveRouteInterval(20_000L, false, 10_000L, false));
+        assertEquals(3_000L, scheduler.resolveRouteInterval(20_000L, false, 11_999L, false));
+        assertEquals(5_000L, scheduler.resolveRouteInterval(20_000L, false, 12_000L, false));
+    }
+
     private static GeoJsonRoute route(List<LatLon> track, List<VoiceHint> voiceHints) {
         return new GeoJsonRoute(track, voiceHints, 120.0, 111.0);
     }

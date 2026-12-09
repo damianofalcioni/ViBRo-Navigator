@@ -52,27 +52,35 @@ public final class TurnEventPlanner {
         final VoiceHint hint;
         final double distanceMeters;
         final double timeSeconds;
+        final boolean preparatory;
 
-        private TurnSignal(@NonNull Type type, @NonNull VoiceHint hint, double distanceMeters, double timeSeconds) {
+        private TurnSignal(@NonNull Type type, @NonNull VoiceHint hint, double distanceMeters, double timeSeconds,
+                boolean preparatory) {
             this.type = type;
             this.hint = hint;
             this.distanceMeters = distanceMeters;
             this.timeSeconds = timeSeconds;
+            this.preparatory = preparatory;
         }
 
         @NonNull
         public static TurnSignal passed(@NonNull VoiceHint hint) {
-            return new TurnSignal(Type.PASSED, hint, 0.0, 0.0);
+            return new TurnSignal(Type.PASSED, hint, 0.0, 0.0, false);
         }
 
         @NonNull
         public static TurnSignal imminent(@NonNull VoiceHint hint, double distanceMeters, double timeSeconds) {
-            return new TurnSignal(Type.IMMINENT, hint, distanceMeters, timeSeconds);
+            return new TurnSignal(Type.IMMINENT, hint, distanceMeters, timeSeconds, false);
+        }
+
+        @NonNull
+        static TurnSignal preparatory(@NonNull VoiceHint hint, double distanceMeters, double timeSeconds) {
+            return new TurnSignal(Type.IMMINENT, hint, distanceMeters, timeSeconds, true);
         }
 
         @NonNull
         public static TurnSignal initial(@NonNull VoiceHint hint, double distanceMeters, double timeSeconds) {
-            return new TurnSignal(Type.INITIAL, hint, distanceMeters, timeSeconds);
+            return new TurnSignal(Type.INITIAL, hint, distanceMeters, timeSeconds, false);
         }
     }
 
@@ -400,7 +408,7 @@ public final class TurnEventPlanner {
                 cursor.notified5, cursor.notified20);
         if (!cursor.notified20 && notificationPlan.isPreparatoryAlertDue(timeToNextSeconds)) {
             updatedNotified20 = true;
-            signals.add(TurnSignal.imminent(next, distanceToNextMeters, timeToNextSeconds));
+            signals.add(TurnSignal.preparatory(next, distanceToNextMeters, timeToNextSeconds));
             reason = NavigationGuidanceDecision.Reason.PREPARATORY_ALERT;
         }
         return new Progress(

@@ -1,7 +1,6 @@
 package vibro.navigator.nav.voice;
 
 import android.content.Context;
-import android.os.Bundle;
 import android.speech.tts.TextToSpeech;
 import android.speech.tts.UtteranceProgressListener;
 
@@ -20,21 +19,20 @@ public final class NavigationManeuverSpeaker implements NavigationAlertSpeaker {
     @NonNull
     private final Context appContext;
     @NonNull
-    private final NavigationSpeechAudioFocus audioFocus;
+    private final NavigationSpeechPlayback playback;
     @NonNull
     private final NavigationManeuverVoiceApplier voiceApplier;
     @Nullable
     private TextToSpeech tts;
     @Nullable
-    private String pendingUtterance;
+    private Utterance pendingUtterance;
     private boolean initCallbackReceived;
     private boolean ready;
     private int initStatus = TextToSpeech.ERROR;
-    private int utteranceSequence;
 
     public NavigationManeuverSpeaker(@NonNull Context context) {
         appContext = context.getApplicationContext();
-        audioFocus = new NavigationSpeechAudioFocus(appContext);
+        playback = new NavigationSpeechPlayback(appContext);
         voiceApplier = new NavigationManeuverVoiceApplier(appContext);
         prepareEngineIfEnabled();
     }
@@ -42,6 +40,11 @@ public final class NavigationManeuverSpeaker implements NavigationAlertSpeaker {
     @Override
     public void speakTurn(@NonNull VoiceHint hint, double timeSeconds) {
         speakUtterance(NavigationManeuverSpeechFormatter.formatTurnSpeech(appContext, hint, timeSeconds));
+    }
+
+    @Override
+    public void speakPreparatoryTurn(@NonNull VoiceHint hint, double timeSeconds) {
+        speakUtterance(NavigationManeuverSpeechFormatter.formatTurnSpeech(appContext, hint, timeSeconds), true);
     }
 
     @Override
@@ -60,29 +63,33 @@ public final class NavigationManeuverSpeaker implements NavigationAlertSpeaker {
     }
 
     private void speakUtterance(@NonNull String utterance) {
+        speakUtterance(utterance, false);
+    }
+
+    private synchronized void speakUtterance(@NonNull String utterance, boolean preparatory) {
         if (!AppSettings.isManeuverSpeechEnabled(appContext)) {
             pendingUtterance = null;
             stop();
             releaseEngine();
             return;
         }
-        if (utterance.isEmpty()) {
+        if (utterance.isEmpty() || (preparatory && pendingUtterance != null && !pendingUtterance.preparatory())) {
             return;
         }
-        pendingUtterance = utterance;
+        pendingUtterance = new Utterance(utterance, preparatory);
         prepareEngineIfEnabled();
         speakPendingIfReady();
     }
 
-    public void stop() {
+    public synchronized void stop() {
         pendingUtterance = null;
+        playback.reset();
         if (tts != null) {
             tts.stop();
         }
-        audioFocus.abandonFocus();
     }
 
-    public void shutdown() {
+    public synchronized void shutdown() {
         stop();
         releaseEngine();
     }
@@ -103,7 +110,7 @@ public final class NavigationManeuverSpeaker implements NavigationAlertSpeaker {
         }
     }
 
-    private void onTextToSpeechInit(int status) {
+    private synchronized void onTextToSpeechInit(int status) {
         initStatus = status;
         initCallbackReceived = true;
         handleTextToSpeechInitIfReady();
@@ -130,30 +137,16 @@ public final class NavigationManeuverSpeaker implements NavigationAlertSpeaker {
         if (!voiceApplier.applyConfiguredVoice(tts, this::restartEngine, this::clearPendingUtterance)) {
             return;
         }
-        if (!audioFocus.requestTransientMayDuckFocus()) {
-            pendingUtterance = null;
-            AppLogger.w(TAG, "Audio focus unavailable for maneuver speech");
-            return;
-        }
-        String utterance = pendingUtterance;
+        Utterance utterance = pendingUtterance;
         pendingUtterance = null;
-        int result = tts.speak(
-                utterance,
-                TextToSpeech.QUEUE_FLUSH,
-                new Bundle(),
-                "maneuver-" + (++utteranceSequence)
-        );
-        if (result == TextToSpeech.ERROR) {
-            audioFocus.abandonFocus();
-            AppLogger.w(TAG, "TextToSpeech failed to speak maneuver utterance");
-        }
+        playback.speak(tts, utterance.text(), utterance.preparatory());
     }
 
     private void configureEngineAudio() {
         if (tts == null) {
             return;
         }
-        int attributesResult = tts.setAudioAttributes(audioFocus.audioAttributes());
+        int attributesResult = tts.setAudioAttributes(playback.audioAttributes());
         if (attributesResult == TextToSpeech.ERROR) {
             AppLogger.w(TAG, "TextToSpeech rejected navigation audio attributes");
         }
@@ -164,23 +157,23 @@ public final class NavigationManeuverSpeaker implements NavigationAlertSpeaker {
 
             @Override
             public void onDone(String utteranceId) {
-                audioFocus.abandonFocus();
+                playback.finish(utteranceId);
             }
 
             @Override
             @SuppressWarnings("deprecation")
             public void onError(String utteranceId) {
-                audioFocus.abandonFocus();
+                playback.finish(utteranceId);
             }
 
             @Override
             public void onError(String utteranceId, int errorCode) {
-                audioFocus.abandonFocus();
+                playback.finish(utteranceId);
             }
 
             @Override
             public void onStop(String utteranceId, boolean interrupted) {
-                audioFocus.abandonFocus();
+                playback.finish(utteranceId);
             }
         });
         if (listenerResult == TextToSpeech.ERROR) {
@@ -198,7 +191,7 @@ public final class NavigationManeuverSpeaker implements NavigationAlertSpeaker {
     }
 
     private void releaseEngine() {
-        audioFocus.abandonFocus();
+        playback.reset();
         if (tts != null) {
             tts.shutdown();
             tts = null;
@@ -208,4 +201,6 @@ public final class NavigationManeuverSpeaker implements NavigationAlertSpeaker {
         initStatus = TextToSpeech.ERROR;
         voiceApplier.reset();
     }
+
+    private record Utterance(String text, boolean preparatory) { }
 }

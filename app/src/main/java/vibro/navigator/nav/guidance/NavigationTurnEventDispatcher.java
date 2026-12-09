@@ -13,6 +13,10 @@ public final class NavigationTurnEventDispatcher {
 
     public interface TurnNotificationSink {
         void sendImminentTurnNotification(@NonNull VoiceHint hint, double distanceMeters, double timeSeconds);
+
+        default void sendPreparatoryTurnNotification(@NonNull VoiceHint hint, double distanceMeters, double timeSeconds) {
+            sendImminentTurnNotification(hint, distanceMeters, timeSeconds);
+        }
     }
 
     private static final String TAG = "NavTurnEvents";
@@ -32,21 +36,26 @@ public final class NavigationTurnEventDispatcher {
                 case INITIAL:
                     AppLogger.i(TAG, "Sent initial turn notification distanceMeters=" + event.distanceMeters
                             + " timeSeconds=" + event.timeSeconds);
-                    notifyImminent(event.hint, event.distanceMeters, event.timeSeconds);
+                    notifyTurn(event);
                     break;
                 case IMMINENT:
-                    notifyImminent(event.hint, event.distanceMeters, event.timeSeconds);
+                    notifyTurn(event);
                     break;
             }
         }
     }
 
-    private void notifyImminent(@NonNull VoiceHint hint, double distanceMeters, double timeSeconds) {
+    private void notifyTurn(@NonNull NavigationTurnEvent event) {
+        VoiceHint hint = event.hint;
         DirectionInfo directionInfo = VoiceHintMapper.toDirection(hint);
         AppLogger.i(TAG, "Imminent turn kind=" + directionInfo.kind
                 + " hintTrackIndex=" + hint.indexInTrack + " command=" + hint.command
-                + " distanceMeters=" + distanceMeters
-                + " timeSeconds=" + timeSeconds);
-        notificationSink.sendImminentTurnNotification(hint, distanceMeters, timeSeconds);
+                + " distanceMeters=" + event.distanceMeters
+                + " timeSeconds=" + event.timeSeconds);
+        if (event.preparatory) {
+            notificationSink.sendPreparatoryTurnNotification(hint, event.distanceMeters, event.timeSeconds);
+        } else {
+            notificationSink.sendImminentTurnNotification(hint, event.distanceMeters, event.timeSeconds);
+        }
     }
 }

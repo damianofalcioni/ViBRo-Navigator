@@ -60,6 +60,29 @@ public class NavigationSpeechForegroundControllerTest {
     }
 
     @Test
+    public void preparatoryTurnAlertUsesPreparatorySpeechAndStillPostsItsNotification() {
+        RecordingForegroundController foreground = new RecordingForegroundController();
+        RecordingAlertSpeaker speaker = new RecordingAlertSpeaker();
+        var controller = new NavigationSpeechForegroundController(foreground, speaker);
+        var dispatcher = new NavigationTurnEventDispatcher(new NavigationServiceTurnNotificationSink(controller));
+        var turn = new VoiceHint(1, 5, 0, 0.0, 90);
+        var route = new GeoJsonRoute(Arrays.asList(new LatLon(0, 0), new LatLon(0, 0.001)),
+                Collections.singletonList(turn), 22, 111);
+        var index = new PolylineIndex(route.track);
+        var state = new NavigationTurnState();
+        state.onRouteApplied(route, index, Collections.emptyList(), route.track.get(0), 5f, 4f);
+
+        dispatcher.dispatch(state.evaluate(route, index, index.totalLengthMeters() - 55,
+                0, 5f, 1_000L, 0L).turnEvents);
+        dispatcher.dispatch(state.evaluate(route, index, index.totalLengthMeters() - 15,
+                0, 5f, 9_000L, 0L).turnEvents);
+
+        assertEquals(2, foreground.turnNotifications);
+        assertEquals(1, speaker.preparatorySpeechCalls);
+        assertEquals(1, speaker.turnSpeechCalls);
+    }
+
+    @Test
     public void sendAlertNotificationsDelegatesAndSpeaksMatchingAlert() {
         RecordingForegroundController foregroundController = new RecordingForegroundController();
         RecordingAlertSpeaker speaker = new RecordingAlertSpeaker();
@@ -141,6 +164,7 @@ public class NavigationSpeechForegroundControllerTest {
 
     private static final class RecordingAlertSpeaker implements NavigationAlertSpeaker {
         int turnSpeechCalls;
+        int preparatorySpeechCalls;
         VoiceHint lastTurnHint;
         double lastTurnSpeechTimeSeconds;
         int stationaryOrientationSpeechCalls;
@@ -150,6 +174,13 @@ public class NavigationSpeechForegroundControllerTest {
         @Override
         public void speakTurn(@NonNull VoiceHint hint, double timeSeconds) {
             turnSpeechCalls++;
+            lastTurnHint = hint;
+            lastTurnSpeechTimeSeconds = timeSeconds;
+        }
+
+        @Override
+        public void speakPreparatoryTurn(@NonNull VoiceHint hint, double timeSeconds) {
+            preparatorySpeechCalls++;
             lastTurnHint = hint;
             lastTurnSpeechTimeSeconds = timeSeconds;
         }

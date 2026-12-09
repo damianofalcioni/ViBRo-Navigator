@@ -1,5 +1,7 @@
 package vibro.navigator.nav.route;
 
+import androidx.annotation.Nullable;
+
 import java.util.List;
 
 public final class RoundaboutTraversal {
@@ -9,15 +11,15 @@ public final class RoundaboutTraversal {
     private RoundaboutTraversal() {
     }
 
-    public static boolean containsShortTraversal(List<VoiceHint> hints, PolylineIndex index, double alongTrack) {
+    @Nullable
+    public static VoiceHint shortTraversalAtOrAhead(List<VoiceHint> hints, PolylineIndex index, double alongTrack) {
         for (VoiceHint hint : hints) {
             if (isShortTraversal(hint, index)
-                    && alongTrack >= index.distanceAtPointIndex(hint.indexInTrack)
                     && alongTrack < index.distanceAtPointIndex(hint.roundaboutExitTrackIndex)) {
-                return true;
+                return hint;
             }
         }
-        return false;
+        return null;
     }
 
     public static boolean isShortTraversal(VoiceHint hint, PolylineIndex index) {
