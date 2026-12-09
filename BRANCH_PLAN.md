@@ -460,3 +460,9 @@ foreach ($pattern in @('*NavigationTrip*','*NavigationSparseTravelRegressionTest
 }
 .\gradlew.bat testGplayDebugUnitTest @filters testFdroidDebugUnitTest @filters lintGplayDebug lintFdroidDebug complexityCheck --offline --continue --max-workers 4 --console=plain
 ```
+
+## Routine-use review after the short rejoin and sparse timing fixes
+
+Compared `cdf72779` with `main` at `ba790496`. No additional high-impact regression was confirmed. Standalone session replays produced matching guidance and arrival events for intermediate stops, manual target skips, automatic rerouting, Round Trip completion, and native and appended beelines. The branch recovered supported travel at adaptive cadence. Consecutive sessions reset their counters. One-second stationary sleep and wake matched main, and provider recovery preserved distance while excluding the paused time. Recorded GNSS and fused streams retained their accepted fix counts, motion classifications, and distances with original delivery timing and added delays of one and 2.5 seconds.
+
+Compared `TripEverydayReview`, `TripRoutineFlowReview`, `TripWaypointReview`, `TripRouteHandoffReview`, `TripBeelineArrivalReview`, `TripRestartGuidanceReview`, `TripTargetSkipReview`, `TripRecordedStreamsReview`, and a standalone fixed-cadence stop-and-go and recovery replay. The sources and output are under `.codex-temp/trip-stats-additional-review/`. The latest comparison logs are in its `current-head-regression-review` directory. Ran `git diff --check origin/main...HEAD`. The review skipped lint, the test suites, and device checks. App code was unchanged.
