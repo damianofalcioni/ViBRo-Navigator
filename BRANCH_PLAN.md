@@ -442,3 +442,21 @@ Run `& .codex-temp/trip-stats-additional-review/final-head-review/run-alternatin
 No additional significant regression was confirmed. Replayed the recorded GNSS departure, poor-signal approach, fused departure, and legacy provider handover traces through the trip session on `main` (`ba790496`) and the current app code (`eeb6516b`). Both revisions accepted the same fixes, made the same motion classifications, and recorded the same distances at original delivery timing and with 1 or 2.5 seconds of extra delay. The branch kept the poor-signal approach's moving time stable across those delivery delays. One-second walking replays with positions rounded to 1–3 m and with or without reported course produced matching distance, moving time, and moving averages.
 
 Run `& .codex-temp/trip-stats-additional-review/final-head-review/run-recorded-streams-review.ps1` after the turning-rejoin replay prepares the compiled revision directories. See `.codex-temp/trip-stats-additional-review/final-head-review/recorded-streams-review.log`. Lint, the existing test suites, and device checks were skipped.
+
+## Fix short rejoins and ambiguous sparse moving time
+
+The user asked to fix both open regressions. Rapid rejoins now corroborate short, independently timed legs using measured speed, trustworthy course, and position accuracy. The course check follows turns across one or more connectors. Ambiguous sparse moving intervals keep supported distance and the original motion prefix. The remaining time stays unclassified because the same fix sequence can reflect either GPS drift or a real change in pace. The specification records both policies.
+
+The focused checks reproduced the losses of three and four moving seconds and reproduced the traffic replay's 720-second moving total before the fix. All 80 focused JVM checks passed with the revised code, including a gradual turn across one-second fixes. Run `& .codex-temp/trip-stats-additional-review/run-trip-recovery-focused.ps1` before committing and `& .codex-temp/trip-stats-additional-review/final-head-review/run-fix-both-replays.ps1` against the compiled baseline. Logs are under `.codex-temp/trip-stats-additional-review/final-head-review/`. No device appeared in `adb devices -l`.
+
+The before-and-after replays recovered 36.0 m and three seconds for the short straight rejoin and 48.1 m and four seconds for a turning or gradual rejoin. The varied traffic-light replay retained 2,868.6 m and credited seven minutes of supported movement out of 12 minutes elapsed. The one-second replay recorded all 1 min 56 s of stationary time. The steady cycling control with accurate fixes retained all 12 moving minutes. Both drift profiles kept 2,876.8 m of distance and credited 7 min 50 s and 10 min 20 s of supported movement. The walking scatter and sparse forward position correction controls retained their measured totals.
+
+The initial broad Gradle run flagged reassigning a test parameter. It was stopped after the course and test revisions superseded its inputs. The final Gradle run passed 131 focused tests in each flavor, both Android lint tasks, and PMD. See `fix-both-verified.log` in the same directory. `git diff --check` passed.
+
+```powershell
+$filters = @()
+foreach ($pattern in @('*NavigationTrip*','*NavigationSparseTravelRegressionTest','*NavigationSparseTripStatsIntegrationTest','*NavigationMovingEvidenceIntegrationTest','*NavigationStationarySleepTripStatsTest','*NavigationServiceLocationPauseTest','*NavigationProviderRecoveryGuidanceTest','*NavigationArrivalLifecycleTest','*OffTrackPositionVerificationTest')) {
+    $filters += @('--tests', $pattern)
+}
+.\gradlew.bat testGplayDebugUnitTest @filters testFdroidDebugUnitTest @filters lintGplayDebug lintFdroidDebug complexityCheck --offline --continue --max-workers 4 --console=plain
+```

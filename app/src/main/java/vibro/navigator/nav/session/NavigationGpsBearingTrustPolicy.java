@@ -19,8 +19,13 @@ final class NavigationGpsBearingTrustPolicy {
     }
 
     boolean agreesWithNativeCourse(NavigationLocation location, double bearing, double toleranceDegrees) {
-        Double course = trustedBearingDegrees(location, NavigationAcquisitionQuality.trustworthyNativeSpeedMps(location));
+        Double course = trustedNativeCourseDegrees(location);
         return course != null && GeoMath.angularDiffDegrees(course, bearing) <= toleranceDegrees;
+    }
+
+    @Nullable
+    Double trustedNativeCourseDegrees(NavigationLocation location) {
+        return trustedBearingDegrees(location, NavigationAcquisitionQuality.trustworthyNativeSpeedMps(location));
     }
 
     @Nullable

@@ -33,14 +33,11 @@ final class NavigationTripMotionTotals {
         long creditedMs = creditTime(stopped, startMs, endMs);
         if (!stopped && distance > 0) {
             // Clip distance when part of the observation lies outside the credited trip time.
-            distanceMeters += distance * creditedMs / (endMs - startMs);
-            creditMovingAverage(distance, creditedMs, endMs - startMs);
+            double creditedDistance = distance * creditedMs / (endMs - startMs);
+            distanceMeters += creditedDistance;
+            movingAverageDistanceMeters += creditedDistance;
+            movingAverageMs += creditedMs;
         }
-    }
-
-    void creditMovingAverage(double distance, long coveredMs, long measuredMs) {
-        movingAverageDistanceMeters += distance * coveredMs / measuredMs;
-        movingAverageMs += coveredMs;
     }
 
     void creditDistance(double distance) {
