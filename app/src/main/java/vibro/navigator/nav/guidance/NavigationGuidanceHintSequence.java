@@ -93,18 +93,6 @@ final class NavigationGuidanceHintSequence {
     }
 
     @Nullable
-    Integer nextTurnManeuverDegrees() {
-        VoiceHint nextHint = nextTurnManeuverHint();
-        return nextHint == null ? null : nextHint.angleDegrees;
-    }
-
-    @Nullable
-    Integer nextTurnManeuverTrackIndex() {
-        VoiceHint nextHint = nextTurnManeuverHint();
-        return nextHint == null ? null : nextHint.indexInTrack;
-    }
-
-    @Nullable
     Double nextAlongTrackMeters() {
         if (nextIndex < 0 || nextIndex >= hintAlongTrackMeters.size()) {
             return null;
@@ -113,11 +101,12 @@ final class NavigationGuidanceHintSequence {
     }
 
     @Nullable
-    private VoiceHint nextTurnManeuverHint() {
+    VoiceHint nextTurnManeuverHint(@NonNull PolylineIndex index, double alongTrack) {
         VoiceHint nextHint = nextHint();
         return nextHint == null
                 || nextHint.command == RouteStartApproach.BEELINE_COMMAND
                 || NavigationTurnManeuverCueState.isSyntheticArrivalHint(nextHint)
+                || alongTrack >= index.distanceAtPointIndex(nextHint.indexInTrack)
                 ? null
                 : nextHint;
     }

@@ -6,6 +6,7 @@ import androidx.annotation.Nullable;
 import vibro.navigator.geo.LatLon;
 import vibro.navigator.nav.route.GeoJsonRoute;
 import vibro.navigator.nav.route.PolylineIndex;
+import vibro.navigator.nav.route.VoiceHint;
 import vibro.navigator.nav.location.NavigationLocation;
 
 import java.util.List;
@@ -60,23 +61,9 @@ public final class NavigationTurnState {
     }
 
     @Nullable
-    public Integer getActiveTurnManeuverDegrees() {
-        return maneuverCueState.activeTurnManeuverDegrees();
-    }
-
-    @Nullable
-    public Integer getActiveTurnManeuverTrackIndex() {
-        return maneuverCueState.activeTurnManeuverTrackIndex();
-    }
-
-    @Nullable
-    public Integer getNextTurnManeuverDegrees() {
-        return guidanceHints.nextTurnManeuverDegrees();
-    }
-
-    @Nullable
-    public Integer getNextTurnManeuverTrackIndex() {
-        return guidanceHints.nextTurnManeuverTrackIndex();
+    public VoiceHint maneuverCueHint(boolean showNextManeuverCue, @NonNull PolylineIndex index, double alongTrack) {
+        VoiceHint active = maneuverCueState.activeHint();
+        return active != null || !showNextManeuverCue ? active : guidanceHints.nextTurnManeuverHint(index, alongTrack);
     }
 
     @NonNull
@@ -148,7 +135,7 @@ public final class NavigationTurnState {
             long fastChecksUntilMs,
             boolean singleInstructionMode
     ) {
-        TurnEventPlanner.Progress progress = turnEventPlanner.advance(
+        var progress = turnEventPlanner.advance(
                 route,
                 polylineIndex,
                 guidanceHints.hints(),
@@ -326,7 +313,7 @@ public final class NavigationTurnState {
         if (initialTurnNotificationSent || hint == null || NavigationTurnManeuverCueState.isSyntheticArrivalHint(hint)) {
             return noTurnEvents();
         }
-        TurnEventPlanner.TurnSignal initialSignal = turnEventPlanner.buildInitialSignal(
+        var initialSignal = turnEventPlanner.buildInitialSignal(
                 route,
                 polylineIndex,
                 guidanceHints.hints(),

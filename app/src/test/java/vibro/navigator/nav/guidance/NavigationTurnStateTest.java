@@ -343,8 +343,9 @@ public class NavigationTurnStateTest {
 
         assertEquals(1, progress.turnEvents.size());
         assertEquals(NavigationTurnEvent.Type.IMMINENT, progress.turnEvents.get(0).type);
-        assertEquals(Integer.valueOf(90), state.getActiveTurnManeuverDegrees());
-        assertEquals(Integer.valueOf(1), state.getActiveTurnManeuverTrackIndex());
+        VoiceHint cueHint = state.maneuverCueHint(false, polylineIndex, polylineIndex.totalLengthMeters() - 6.0);
+        assertEquals(90, cueHint.angleDegrees);
+        assertEquals(1, cueHint.indexInTrack);
     }
 
     private static GeoJsonRoute routeWithDistantHint() {

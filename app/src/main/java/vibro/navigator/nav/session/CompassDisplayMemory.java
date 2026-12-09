@@ -16,9 +16,10 @@ import vibro.navigator.nav.model.NavState;
 import vibro.navigator.nav.policy.NavigationSpeedBucket;
 import vibro.navigator.nav.route.GeoJsonRoute;
 import vibro.navigator.nav.route.PolylineIndex;
+import vibro.navigator.nav.route.VoiceHint;
 
+import java.util.Collections;
 import java.util.List;
-import java.util.Objects;
 
 final class CompassDisplayMemory {
     private static final long NO_COMPASS_RADIUS_UPDATE_TIME_MS = -1L;
@@ -37,9 +38,8 @@ final class CompassDisplayMemory {
     @Nullable
     private CompassOrientationCue activeTurnManeuverCue;
     @Nullable
-    private Integer activeTurnManeuverDegrees;
-    @Nullable
-    private Integer activeTurnManeuverTrackIndex;
+    private VoiceHint activeTurnManeuver;
+    private List<VoiceHint> routeHints = Collections.emptyList();
     private float lastSmoothedAccuracyMeters = Float.NaN;
     private long lastRadiusUpdateTimeMs = NO_COMPASS_RADIUS_UPDATE_TIME_MS;
     @NonNull
@@ -51,6 +51,7 @@ final class CompassDisplayMemory {
         lastVisibleRadiusMeters = null;
         lastReliableMovingVisibleRadiusMeters = null;
         lastReliableMovingSpeedBucket = null;
+        routeHints = Collections.emptyList();
         clearTurnManeuverCue();
         lastSmoothedAccuracyMeters = Float.NaN;
         lastRadiusUpdateTimeMs = NO_COMPASS_RADIUS_UPDATE_TIME_MS;
@@ -68,6 +69,7 @@ final class CompassDisplayMemory {
                 intermediateStops
         );
         originalGeometry = routeGeometry;
+        routeHints = route.voiceHints;
         lastVisibleRadiusMeters = null;
         clearTurnManeuverCue();
         lastSmoothedAccuracyMeters = Float.NaN;
@@ -91,23 +93,26 @@ final class CompassDisplayMemory {
     @Nullable
     CompassOrientationCue resolveOrientationCue(
             @Nullable CompassOrientationCue stationaryOrientationCue,
-            @Nullable Integer turnManeuverDegrees,
-            @Nullable Integer turnManeuverTrackIndex,
+            @Nullable VoiceHint maneuver,
             @NonNull PolylineIndex polylineIndex,
+            @NonNull PolylineIndex.Match match,
             @Nullable Double headingDegrees
     ) {
-        if (turnManeuverDegrees == null) {
+        CompassOrientationCue roundabout = RoundaboutOrientationCue.resolve(routeHints, maneuver, polylineIndex, match);
+        if (roundabout != null) {
+            clearTurnManeuverCue();
+            return roundabout;
+        }
+        if (maneuver == null || maneuver.isRoundabout()) {
             clearTurnManeuverCue();
             return stationaryOrientationCue;
         }
-        if (isActiveTurnManeuverCue(turnManeuverDegrees, turnManeuverTrackIndex)) {
+        if (maneuver == activeTurnManeuver) {
             return activeTurnManeuverCue;
         }
-        activeTurnManeuverDegrees = turnManeuverDegrees;
-        activeTurnManeuverTrackIndex = turnManeuverTrackIndex;
+        activeTurnManeuver = maneuver;
         activeTurnManeuverCue = resolveTurnManeuverCue(
-                turnManeuverDegrees,
-                turnManeuverTrackIndex,
+                maneuver,
                 polylineIndex,
                 headingDegrees
         );
@@ -175,43 +180,32 @@ final class CompassDisplayMemory {
         return lastReliableMovingSpeedBucket;
     }
 
-    private boolean isActiveTurnManeuverCue(
-            @NonNull Integer turnManeuverDegrees,
-            @Nullable Integer turnManeuverTrackIndex
-    ) {
-        return activeTurnManeuverCue != null
-                && turnManeuverDegrees.equals(activeTurnManeuverDegrees)
-                && Objects.equals(turnManeuverTrackIndex, activeTurnManeuverTrackIndex);
-    }
-
     void clearTurnManeuverCue() {
         activeTurnManeuverCue = null;
-        activeTurnManeuverDegrees = null;
-        activeTurnManeuverTrackIndex = null;
+        activeTurnManeuver = null;
     }
 
     @NonNull
     private static CompassOrientationCue resolveTurnManeuverCue(
-            @NonNull Integer turnManeuverDegrees,
-            @Nullable Integer turnManeuverTrackIndex,
+            @NonNull VoiceHint maneuver,
             @NonNull PolylineIndex polylineIndex,
             @Nullable Double fallbackHeadingDegrees
     ) {
-        Double incomingBearingDegrees = resolveIncomingTurnBearingDegrees(turnManeuverTrackIndex, polylineIndex);
+        Double incomingBearingDegrees = resolveIncomingTurnBearingDegrees(maneuver.indexInTrack, polylineIndex);
         return CompassOrientationCue.fromRelativeTurn(
                 incomingBearingDegrees != null
                         ? incomingBearingDegrees.floatValue()
                         : normalizeHeading(fallbackHeadingDegrees),
-                turnManeuverDegrees
+                maneuver.angleDegrees
         );
     }
 
     @Nullable
     private static Double resolveIncomingTurnBearingDegrees(
-            @Nullable Integer turnManeuverTrackIndex,
+            int turnManeuverTrackIndex,
             @NonNull PolylineIndex polylineIndex
     ) {
-        if (turnManeuverTrackIndex == null || turnManeuverTrackIndex <= 0) {
+        if (turnManeuverTrackIndex <= 0) {
             return null;
         }
         double turnAlongTrackMeters = polylineIndex.distanceAtPointIndex(turnManeuverTrackIndex);

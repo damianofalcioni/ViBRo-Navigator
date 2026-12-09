@@ -280,14 +280,6 @@ public final class NavigationSessionRouteDisplayState {
         return lastTrackIndex;
     }
 
-    private static boolean isCueTrackStillAhead(
-            @NonNull PolylineIndex index,
-            double alongTrackMeters,
-            @Nullable Integer trackIndex
-    ) {
-        return trackIndex != null && alongTrackMeters < index.distanceAtPointIndex(trackIndex);
-    }
-
     @Nullable
     private CompassOrientationCue resolveOrientationCue(
             @NonNull NavigationDisplaySnapshot snapshot,
@@ -308,20 +300,11 @@ public final class NavigationSessionRouteDisplayState {
             compassMemory.clearTurnManeuverCue();
             return null;
         }
-        Integer turnManeuverDegrees = turnState.getActiveTurnManeuverDegrees();
-        Integer turnManeuverTrackIndex = turnState.getActiveTurnManeuverTrackIndex();
-        if (turnManeuverDegrees == null && showNextManeuverCue) {
-            Integer nextTrackIndex = turnState.getNextTurnManeuverTrackIndex();
-            if (isCueTrackStillAhead(polylineIndex, match.alongTrackMeters, nextTrackIndex)) {
-                turnManeuverDegrees = turnState.getNextTurnManeuverDegrees();
-                turnManeuverTrackIndex = nextTrackIndex;
-            }
-        }
         return compassMemory.resolveOrientationCue(
                 snapshot.orientationCue,
-                turnManeuverDegrees,
-                turnManeuverTrackIndex,
+                turnState.maneuverCueHint(showNextManeuverCue, polylineIndex, match.alongTrackMeters),
                 polylineIndex,
+                match,
                 snapshot.headingDegrees
         );
     }

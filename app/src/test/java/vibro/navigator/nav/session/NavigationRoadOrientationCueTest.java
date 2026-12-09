@@ -9,6 +9,7 @@ import static org.junit.Assert.assertTrue;
 
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.Locale;
 
 import org.junit.Test;
 
@@ -20,6 +21,7 @@ import vibro.navigator.nav.location.NavigationLocation;
 import vibro.navigator.nav.model.NavState;
 import vibro.navigator.nav.model.NavigationRequest;
 import vibro.navigator.nav.route.GeoJsonRoute;
+import vibro.navigator.nav.route.GeoJsonRouteParser;
 import vibro.navigator.nav.route.VoiceHint;
 
 public class NavigationRoadOrientationCueTest extends NavigationSessionRouteStateTestSupport {
@@ -75,6 +77,86 @@ public class NavigationRoadOrientationCueTest extends NavigationSessionRouteStat
         assertNotNull(compass(state, withinCorridor, false, false, 120).orientationCue);
         NavigationLocation outsideCorridor = location(0.00013, 0.00082, 3_000L, 50f);
         assertNull(compass(state, outsideCorridor, false, false, 120).orientationCue);
+    }
+
+    @Test
+    public void shortRoundaboutCueFollowsApproachAndStaysVisibleInsideUntilExit() {
+        NavigationSessionRouteState state = roundaboutState(80, 13, true);
+        NavigationLocation approaching = location(0, 0.00082, 2_000L);
+        assertFalse(evaluate(state, approaching).turnEvents.isEmpty());
+        assertCueBearing(90f, state, approaching, false);
+
+        NavigationLocation inside = location(-0.00002, 0.001, 3_000L);
+        evaluate(state, inside);
+        assertCueBearing(180f, state, inside, false);
+
+        NavigationLocation nearExit = location(-0.00008, 0.00107, 4_000L);
+        evaluate(state, nearExit);
+        assertCueBearing(16f, state, nearExit, false);
+
+        NavigationLocation afterExit = location(0.0001, 0.00108, 6_000L);
+        evaluate(state, afterExit);
+        assertNull(compass(state, afterExit, false, false, 90).orientationCue);
+    }
+
+    @Test
+    public void longerRoundaboutPreviewsTheGeometryOfTheVerifiedExit() {
+        NavigationSessionRouteState state = roundaboutState(800, 14, true);
+        NavigationLocation approaching = location(0, 0.00082, 2_000L);
+        evaluate(state, approaching);
+        assertCueBearing(0f, state, approaching, false);
+
+        NavigationLocation inside = location(-0.00015, 0.001, 4_000L);
+        evaluate(state, inside);
+        assertNull(compass(state, inside, false, false, 90).orientationCue);
+    }
+
+    @Test
+    public void roundTripPreviewFollowsTheApproachWhenTheRoundaboutExitIsUnknown() {
+        NavigationSessionRouteState state = roundaboutState(80, 14, false);
+        NavigationLocation approaching = location(0, 0.0005, 2_000L);
+        assertCueBearing(90f, state, approaching, true);
+
+        NavigationLocation inside = location(-0.00002, 0.001, 4_000L);
+        assertNull(compass(state, inside, false, true, 90).orientationCue);
+    }
+
+    private static void assertCueBearing(float expected, NavigationSessionRouteState state,
+            NavigationLocation location, boolean showNextManeuverCue) {
+        CompassOrientationCue cue = compass(state, location, false, showNextManeuverCue, 90).orientationCue;
+        assertNotNull(cue);
+        assertEquals(expected, cue.targetHeadingDegrees, 0.1f);
+    }
+
+    private static NavigationSessionRouteState roundaboutState(int offset, int command, boolean tagged) {
+        int exitLongitude = 1000 + offset;
+        double south = -offset / 1_000_000.0;
+        double east = exitLongitude / 1_000_000.0;
+        String roundaboutTag = tagged ? "highway=primary junction=roundabout" : "highway=primary";
+        String json = String.format(Locale.ROOT, """
+                {"features":[{"properties":{
+                  "track-length":"400",
+                  "total-time":"80",
+                  "voicehints":[[1,%d,2,100,-88]],
+                  "messages":[
+                    ["Longitude","Latitude","WayTags"],
+                    ["1000","0","highway=primary"],
+                    ["1000","%d","%s"],
+                    ["%d","%d","%s"],
+                    ["%d","2000","highway=primary"]
+                  ]
+                },"geometry":{"type":"LineString","coordinates":[
+                  [0,0],[0.001,0],[0.001,%f],[%f,%f],[%f,0.002]
+                ]}}]}
+                """, command, -offset, roundaboutTag, exitLongitude, -offset, roundaboutTag, exitLongitude,
+                south, east, south, east);
+        GeoJsonRoute route = GeoJsonRouteParser.parse(json);
+        NavigationSessionRouteState state = new NavigationSessionRouteState();
+        NavigationRequest request = new NavigationRequest(TREKKING_PROFILE, DESTINATION,
+                new LatLon(0.002, east), Collections.emptyList());
+        state.applyRouteResult(TestNavigationTextResources.metric(), snapshot(request), route,
+                location(0, 0, 1_000L), 5f, 500L);
+        return state;
     }
 
     private static NavigationSessionRouteState roadState() {

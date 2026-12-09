@@ -12,23 +12,15 @@ final class NavigationTurnManeuverCueState {
     private static final double TURN_CUE_NOTIFICATION_THRESHOLD_SECONDS = 5.0;
 
     @Nullable
-    private Integer activeTurnManeuverDegrees;
-    @Nullable
-    private Integer activeTurnManeuverTrackIndex;
+    private VoiceHint activeHint;
 
     void clear() {
-        activeTurnManeuverDegrees = null;
-        activeTurnManeuverTrackIndex = null;
+        activeHint = null;
     }
 
     @Nullable
-    Integer activeTurnManeuverDegrees() {
-        return activeTurnManeuverDegrees;
-    }
-
-    @Nullable
-    Integer activeTurnManeuverTrackIndex() {
-        return activeTurnManeuverTrackIndex;
+    VoiceHint activeHint() {
+        return activeHint;
     }
 
     void update(@NonNull List<TurnEventPlanner.TurnSignal> signals) {
@@ -38,10 +30,7 @@ final class NavigationTurnManeuverCueState {
     }
 
     void clearIfPassed(@NonNull PolylineIndex polylineIndex, double alongTrackMeters) {
-        if (activeTurnManeuverTrackIndex == null) {
-            return;
-        }
-        if (alongTrackMeters >= polylineIndex.distanceAtPointIndex(activeTurnManeuverTrackIndex)) {
+        if (activeHint != null && alongTrackMeters >= polylineIndex.distanceAtPointIndex(activeHint.indexInTrack)) {
             clear();
         }
     }
@@ -62,8 +51,7 @@ final class NavigationTurnManeuverCueState {
             return;
         }
         if (isClosestTurnNotification(signal)) {
-            activeTurnManeuverDegrees = signal.hint.angleDegrees;
-            activeTurnManeuverTrackIndex = signal.hint.indexInTrack;
+            activeHint = signal.hint;
         }
     }
 

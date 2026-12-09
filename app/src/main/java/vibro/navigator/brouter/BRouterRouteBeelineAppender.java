@@ -68,7 +68,7 @@ final class BRouterRouteBeelineAppender {
 
         RouteEdits(@NonNull GeoJsonRoute route) {
             track = new ArrayList<>(route.track);
-            voiceHints = copyVoiceHints(route);
+            voiceHints = new ArrayList<>(route.voiceHints);
         }
 
         int appendIntermediateBeeline(@NonNull LatLon destination, int firstCandidateSegmentIndex) {
@@ -152,16 +152,7 @@ final class BRouterRouteBeelineAppender {
 
         private void shiftHintsFrom(int index) {
             for (int i = 0; i < voiceHints.size(); i++) {
-                VoiceHint hint = voiceHints.get(i);
-                if (hint.indexInTrack >= index) {
-                    voiceHints.set(i, new VoiceHint(
-                            hint.indexInTrack + 1,
-                            hint.command,
-                            hint.exitNumber,
-                            hint.distanceToNextMeters,
-                            hint.angleDegrees
-                    ));
-                }
+                voiceHints.set(i, voiceHints.get(i).afterTrackPointInsertion(index));
             }
         }
 
@@ -241,24 +232,6 @@ final class BRouterRouteBeelineAppender {
             return hint.command == RouteStartApproach.BEELINE_COMMAND ? 0 : 1;
         }
 
-    }
-
-    @NonNull
-    private static List<VoiceHint> copyVoiceHints(@NonNull GeoJsonRoute route) {
-        if (route.voiceHints.isEmpty()) {
-            return new ArrayList<>();
-        }
-        List<VoiceHint> copy = new ArrayList<>(route.voiceHints.size());
-        for (VoiceHint hint : route.voiceHints) {
-            copy.add(new VoiceHint(
-                    hint.indexInTrack,
-                    hint.command,
-                    hint.exitNumber,
-                    hint.distanceToNextMeters,
-                    hint.angleDegrees
-            ));
-        }
-        return copy;
     }
 
     private static final class RouteMetadata {

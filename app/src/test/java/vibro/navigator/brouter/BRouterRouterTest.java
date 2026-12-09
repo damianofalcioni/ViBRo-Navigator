@@ -9,12 +9,43 @@ import java.util.Collections;
 
 import vibro.navigator.geo.LatLon;
 import vibro.navigator.nav.route.GeoJsonRoute;
+import vibro.navigator.nav.route.GeoJsonRouteParser;
 import vibro.navigator.nav.route.RouteStartApproach;
+import vibro.navigator.nav.route.VoiceHint;
 
 public class BRouterRouterTest {
     private static final String PROFILE_TREKKING = "trekking";
     private static final LatLon START = new LatLon(48.0, 16.0);
     private static final LatLon END = new LatLon(48.1, 16.1);
+
+    @Test
+    public void precedingBeelineShiftsRoundaboutBoundsAndAnIntersectingBeelineInvalidatesThem() {
+        GeoJsonRoute source = GeoJsonRouteParser.parse("""
+                {"features":[{"properties":{
+                  "voicehints":[[1,13,2,100,-88]],
+                  "messages":[
+                    ["Longitude","Latitude","WayTags"],
+                    ["1000","0","highway=primary"],
+                    ["1080","-80","highway=primary junction=roundabout"],
+                    ["1080","2000","highway=primary"]
+                  ]
+                },"geometry":{"type":"LineString","coordinates":[
+                  [0,0],[0.001,0],[0.001,-0.00008],[0.00108,-0.00008],[0.00108,0.002]
+                ]}}]}
+                """);
+        LatLon destination = source.track.get(source.track.size() - 1);
+        GeoJsonRoute stopBefore = BRouterRouteBeelineAppender.appendDestinationBeelines(
+                source, Collections.singletonList(new LatLon(0.0001, 0.0005)), destination);
+        VoiceHint shifted = stopBefore.voiceHints.get(2);
+        assertEquals(4, shifted.indexInTrack);
+        assertEquals(6, shifted.roundaboutExitTrackIndex);
+
+        GeoJsonRoute stopInside = BRouterRouteBeelineAppender.appendDestinationBeelines(
+                source, Collections.singletonList(new LatLon(-0.00006, 0.00099)), destination);
+        VoiceHint interrupted = stopInside.voiceHints.get(0);
+        assertEquals(1, interrupted.indexInTrack);
+        assertEquals(VoiceHint.UNKNOWN_ROUNDABOUT_EXIT, interrupted.roundaboutExitTrackIndex);
+    }
 
     @Test
     public void routeGeoJson_parsesRouteFeatureAfterLeadingNonRouteFeature() throws Exception {
