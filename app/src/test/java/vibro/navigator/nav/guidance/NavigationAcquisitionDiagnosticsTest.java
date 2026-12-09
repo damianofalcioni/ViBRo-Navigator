@@ -23,7 +23,7 @@ public class NavigationAcquisitionDiagnosticsTest {
         assertEquals("quality_margin", scheduler.intervalReason());
         assertEquals(3_000, interval(7_000, 5));
         assertEquals("quality_recovery", scheduler.intervalReason());
-        assertEquals(3_000, scheduler.applyPostManeuverIntervalRamp(60_000, true, 7_000));
+        assertEquals(3_000, scheduler.resolveRouteInterval(60_000, true, 7_000, false));
         assertEquals("post_maneuver_ramp", scheduler.intervalReason());
     }
 

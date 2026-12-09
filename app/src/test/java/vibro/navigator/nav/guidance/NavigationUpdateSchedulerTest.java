@@ -265,12 +265,12 @@ public class NavigationUpdateSchedulerTest {
     }
 
     @Test
-    public void applyPostManeuverIntervalRamp_holdsCurrentBucketUntilElapsed() {
-        assertEquals(3000L, scheduler.applyPostManeuverIntervalRamp(20_000L, true, 1_000L));
-        assertEquals(3000L, scheduler.applyPostManeuverIntervalRamp(20_000L, false, 3_999L));
-        assertEquals(5000L, scheduler.applyPostManeuverIntervalRamp(20_000L, false, 4_000L));
-        assertEquals(5000L, scheduler.applyPostManeuverIntervalRamp(20_000L, false, 8_999L));
-        assertEquals(8000L, scheduler.applyPostManeuverIntervalRamp(20_000L, false, 9_000L));
+    public void resolveRouteInterval_holdsCurrentBucketUntilElapsed() {
+        assertEquals(3000L, scheduler.resolveRouteInterval(20_000L, true, 1_000L, false));
+        assertEquals(3000L, scheduler.resolveRouteInterval(20_000L, false, 3_999L, false));
+        assertEquals(5000L, scheduler.resolveRouteInterval(20_000L, false, 4_000L, false));
+        assertEquals(5000L, scheduler.resolveRouteInterval(20_000L, false, 8_999L, false));
+        assertEquals(8000L, scheduler.resolveRouteInterval(20_000L, false, 9_000L, false));
     }
 
     private static GeoJsonRoute route(List<LatLon> track, List<VoiceHint> voiceHints) {

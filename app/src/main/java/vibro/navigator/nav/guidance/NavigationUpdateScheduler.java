@@ -7,6 +7,7 @@ import vibro.navigator.nav.route.GeoJsonRoute;
 import vibro.navigator.nav.route.PolylineIndex;
 import vibro.navigator.nav.route.VoiceHint;
 import vibro.navigator.nav.location.NavigationLocation;
+import vibro.navigator.nav.location.NavigationLocationController;
 
 public final class NavigationUpdateScheduler {
 
@@ -139,8 +140,13 @@ public final class NavigationUpdateScheduler {
         return Math.min(routeIntervalMs, recoveredCapMs);
     }
 
-    long applyPostManeuverIntervalRamp(long suggestedIntervalMs, boolean passedInstruction, long nowMs) {
+    long resolveRouteInterval(long suggestedIntervalMs, boolean passedInstruction, long nowMs,
+            boolean insideShortRoundabout) {
         long intervalMs = postManeuverIntervalRamp.apply(suggestedIntervalMs, passedInstruction, nowMs);
+        if (insideShortRoundabout) {
+            intervalReason = "short_roundabout";
+            return Math.min(intervalMs, NavigationLocationController.STARTUP_UPDATE_INTERVAL_MS);
+        }
         if (intervalMs < suggestedIntervalMs) {
             intervalReason = "post_maneuver_ramp";
         }

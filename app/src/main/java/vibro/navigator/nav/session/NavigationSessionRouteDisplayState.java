@@ -20,6 +20,7 @@ import vibro.navigator.nav.format.NavigationTextResources;
 import vibro.navigator.nav.route.GeoJsonRoute;
 import vibro.navigator.nav.route.NavigationRouteGeometryState;
 import vibro.navigator.nav.route.PolylineIndex;
+import vibro.navigator.nav.route.RoundaboutTraversal;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -117,6 +118,7 @@ public final class NavigationSessionRouteDisplayState {
         CompassOrientationCue orientationCue = resolveOrientationCue(
                 snapshot,
                 turnState,
+                route,
                 polylineIndex,
                 match,
                 showNextManeuverCue,
@@ -284,6 +286,7 @@ public final class NavigationSessionRouteDisplayState {
     private CompassOrientationCue resolveOrientationCue(
             @NonNull NavigationDisplaySnapshot snapshot,
             @NonNull NavigationTurnState turnState,
+            @NonNull GeoJsonRoute route,
             @NonNull PolylineIndex polylineIndex,
             @NonNull PolylineIndex.Match match,
             boolean showNextManeuverCue,
@@ -300,12 +303,16 @@ public final class NavigationSessionRouteDisplayState {
             compassMemory.clearTurnManeuverCue();
             return null;
         }
+        boolean followShortRoundabout = snapshot.motionState.isMoving()
+                && RoundaboutTraversal.containsShortTraversal(route.voiceHints, polylineIndex, match.alongTrackMeters);
         return compassMemory.resolveOrientationCue(
                 snapshot.orientationCue,
-                turnState.maneuverCueHint(showNextManeuverCue, polylineIndex, match.alongTrackMeters),
+                turnState.maneuverCueHint(showNextManeuverCue && !followShortRoundabout,
+                        polylineIndex, match.alongTrackMeters),
                 polylineIndex,
                 match,
-                snapshot.headingDegrees
+                snapshot.headingDegrees,
+                followShortRoundabout
         );
     }
 

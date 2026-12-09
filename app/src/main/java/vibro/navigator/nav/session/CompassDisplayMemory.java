@@ -18,7 +18,6 @@ import vibro.navigator.nav.route.GeoJsonRoute;
 import vibro.navigator.nav.route.PolylineIndex;
 import vibro.navigator.nav.route.VoiceHint;
 
-import java.util.Collections;
 import java.util.List;
 
 final class CompassDisplayMemory {
@@ -39,7 +38,6 @@ final class CompassDisplayMemory {
     private CompassOrientationCue activeTurnManeuverCue;
     @Nullable
     private VoiceHint activeTurnManeuver;
-    private List<VoiceHint> routeHints = Collections.emptyList();
     private float lastSmoothedAccuracyMeters = Float.NaN;
     private long lastRadiusUpdateTimeMs = NO_COMPASS_RADIUS_UPDATE_TIME_MS;
     @NonNull
@@ -51,7 +49,6 @@ final class CompassDisplayMemory {
         lastVisibleRadiusMeters = null;
         lastReliableMovingVisibleRadiusMeters = null;
         lastReliableMovingSpeedBucket = null;
-        routeHints = Collections.emptyList();
         clearTurnManeuverCue();
         lastSmoothedAccuracyMeters = Float.NaN;
         lastRadiusUpdateTimeMs = NO_COMPASS_RADIUS_UPDATE_TIME_MS;
@@ -69,7 +66,6 @@ final class CompassDisplayMemory {
                 intermediateStops
         );
         originalGeometry = routeGeometry;
-        routeHints = route.voiceHints;
         lastVisibleRadiusMeters = null;
         clearTurnManeuverCue();
         lastSmoothedAccuracyMeters = Float.NaN;
@@ -96,16 +92,14 @@ final class CompassDisplayMemory {
             @Nullable VoiceHint maneuver,
             @NonNull PolylineIndex polylineIndex,
             @NonNull PolylineIndex.Match match,
-            @Nullable Double headingDegrees
+            @Nullable Double headingDegrees,
+            boolean followShortRoundabout
     ) {
-        CompassOrientationCue roundabout = RoundaboutOrientationCue.resolve(routeHints, maneuver, polylineIndex, match);
-        if (roundabout != null) {
-            clearTurnManeuverCue();
-            return roundabout;
-        }
         if (maneuver == null || maneuver.isRoundabout()) {
             clearTurnManeuverCue();
-            return stationaryOrientationCue;
+            CompassOrientationCue roundabout = RoundaboutOrientationCue.resolve(
+                    maneuver, polylineIndex, match, followShortRoundabout);
+            return roundabout != null ? roundabout : stationaryOrientationCue;
         }
         if (maneuver == activeTurnManeuver) {
             return activeTurnManeuverCue;
