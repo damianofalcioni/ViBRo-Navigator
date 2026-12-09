@@ -303,7 +303,8 @@ public final class NavigationSessionRouteDisplayState {
             compassMemory.clearTurnManeuverCue();
             return null;
         }
-        boolean followShortRoundabout = snapshot.motionState.isMoving()
+        boolean moving = snapshot.motionState.isMoving();
+        boolean followShortRoundabout = moving
                 && RoundaboutTraversal.containsShortTraversal(route.voiceHints, polylineIndex, match.alongTrackMeters);
         return compassMemory.resolveOrientationCue(
                 snapshot.orientationCue,
@@ -311,6 +312,7 @@ public final class NavigationSessionRouteDisplayState {
                 polylineIndex,
                 match,
                 snapshot.headingDegrees,
+                moving,
                 followShortRoundabout
         );
     }

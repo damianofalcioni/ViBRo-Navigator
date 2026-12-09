@@ -22,6 +22,8 @@ import vibro.navigator.nav.guidance.NavigationTurnEvent;
 import vibro.navigator.nav.location.NavigationLocation;
 import vibro.navigator.nav.model.NavState;
 import vibro.navigator.nav.model.NavigationRequest;
+import vibro.navigator.nav.orientation.NavigationHeadingSource;
+import vibro.navigator.nav.presentation.NavStateCompassHeadingComposer;
 import vibro.navigator.nav.route.GeoJsonRoute;
 import vibro.navigator.nav.route.GeoJsonRouteParser;
 import vibro.navigator.nav.route.VoiceHint;
@@ -99,6 +101,40 @@ public class NavigationRoadOrientationCueTest extends NavigationSessionRouteStat
         NavigationLocation afterExit = location(0.0001, 0.00108, 6_000L);
         assertTrue(evaluate(state, afterExit).getSuggestedUpdateIntervalMs() > 1_000L);
         assertNull(compass(state, afterExit, false, false, 90).orientationCue);
+    }
+
+    @Test
+    public void shortRightExitUsesTheMatchedHeadingForTheVisibleTurnArc() {
+        NavigationSessionRouteState state = routeState(rightExitRoundaboutRoute());
+        evaluate(state, location(0, 0.00082, 2_000L));
+
+        NavigationLocation approaching = location(0, 0.000955, 5_000L);
+        evaluate(state, approaching);
+        NavCompassState approachCompass = routedDisplay(state, approaching).routeStatus.compassState;
+        assertEquals(90f, approachCompass.displayMode.headingDegrees, 0.1f);
+        assertEquals(90f, approachCompass.orientationCue.targetHeadingDegrees, 0.1f);
+
+        NavigationLocation inside = location(-0.00000285, 0.00100854, 6_000L);
+        evaluate(state, inside);
+        NavState display = routedDisplay(state, inside);
+        NavCompassState insideCompass = display.routeStatus.compassState;
+        assertEquals(108.4f, insideCompass.displayMode.headingDegrees, 0.1f);
+        assertEquals(120.6f, insideCompass.orientationCue.targetHeadingDegrees, 0.1f);
+
+        NavState locationHeading = NavStateCompassHeadingComposer.withHeading(
+                display, 106.0, 7f, NavigationHeadingSource.LOCATION);
+        assertEquals(106f, locationHeading.routeStatus.compassState.displayMode.headingDegrees, 0.1f);
+        NavState routeHeading = NavStateCompassHeadingComposer.withHeading(
+                locationHeading, state.currentDisplayBearingDegrees(inside), 0f, NavigationHeadingSource.ROUTE);
+        assertEquals(insideCompass.displayMode.headingDegrees,
+                routeHeading.routeStatus.compassState.displayMode.headingDegrees, 0.1f);
+
+        NavigationLocation afterExit = location(-0.0002, 0.001081, 9_000L);
+        evaluate(state, afterExit);
+        NavCompassState exitCompass = routedDisplay(state, afterExit).routeStatus.compassState;
+        assertNull(exitCompass.orientationCue);
+        assertEquals(state.currentDisplayBearingDegrees(afterExit).floatValue(),
+                exitCompass.displayMode.headingDegrees, 0.1f);
     }
 
     @Test
@@ -228,6 +264,25 @@ public class NavigationRoadOrientationCueTest extends NavigationSessionRouteStat
         return GeoJsonRouteParser.parse(json);
     }
 
+    private static GeoJsonRoute rightExitRoundaboutRoute() {
+        return GeoJsonRouteParser.parse("""
+                {"features":[{"properties":{
+                  "track-length":"176",
+                  "total-time":"35",
+                  "voicehints":[[1,13,1,65,-88]],
+                  "messages":[
+                    ["Longitude","Latitude","WayTags"],
+                    ["1000","0","highway=primary"],
+                    ["1081","-99","highway=primary junction=roundabout"],
+                    ["1081","-540","highway=primary"]
+                  ]
+                },"geometry":{"type":"LineString","coordinates":[
+                  [0,0],[0.001,0],[0.001027,-0.000009],[0.001054,-0.0000315],
+                  [0.001072,-0.000063],[0.001081,-0.000099],[0.001081,-0.000540]
+                ]}}]}
+                """);
+    }
+
     private static NavigationSessionRouteState roadState() {
         GeoJsonRoute route = new GeoJsonRoute(Arrays.asList(new LatLon(0, 0),
                 new LatLon(0, 0.001), new LatLon(0, 0.002)),
@@ -247,6 +302,16 @@ public class NavigationRoadOrientationCueTest extends NavigationSessionRouteStat
     private static NavigationRouteEvaluation evaluate(NavigationSessionRouteState state,
             NavigationLocation location) {
         return state.evaluateLocation(location, 5f, false, 5f, null, location.getTime(), 0L);
+    }
+
+    private static NavState routedDisplay(NavigationSessionRouteState state, NavigationLocation location) {
+        Double routeHeading = state.currentDisplayBearingDegrees(location);
+        NavState display = state.advanceDisplayState(NavigationDisplaySnapshot.builder(TestNavigationTextResources.metric())
+                .location(location, 5f, false, location.getAccuracy())
+                .heading(routeHeading, 0f, NavigationHeadingSource.ROUTE)
+                .timing(NavState.NO_DEADLINE, location.getTime())
+                .build());
+        return NavStateCompassHeadingComposer.withHeading(display, routeHeading, 0f, NavigationHeadingSource.ROUTE);
     }
 
     private static NavCompassState compass(NavigationSessionRouteState state, NavigationLocation location,

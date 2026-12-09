@@ -93,12 +93,13 @@ final class CompassDisplayMemory {
             @NonNull PolylineIndex polylineIndex,
             @NonNull PolylineIndex.Match match,
             @Nullable Double headingDegrees,
+            boolean moving,
             boolean followShortRoundabout
     ) {
         if (maneuver == null || maneuver.isRoundabout()) {
             clearTurnManeuverCue();
             CompassOrientationCue roundabout = RoundaboutOrientationCue.resolve(
-                    maneuver, polylineIndex, match, followShortRoundabout);
+                    maneuver, polylineIndex, match, moving, followShortRoundabout);
             return roundabout != null ? roundabout : stationaryOrientationCue;
         }
         if (maneuver == activeTurnManeuver) {

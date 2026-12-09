@@ -20,9 +20,11 @@ final class RoundaboutOrientationCue {
 
     @Nullable
     static CompassOrientationCue resolve(@Nullable VoiceHint maneuver, @NonNull PolylineIndex index,
-            @NonNull PolylineIndex.Match match, boolean followShortRoundabout) {
+            @NonNull PolylineIndex.Match match, boolean moving, boolean followShortRoundabout) {
+        float segmentBearing = (float) match.segmentBearingDegrees;
         if (followShortRoundabout) {
-            return alongRoute(index, match.alongTrackMeters, LOCAL_LOOKAHEAD_METERS, match.segmentBearingDegrees);
+            return CompassOrientationCue.forLocalRoute(segmentBearing,
+                    bearingAlongRoute(index, match.alongTrackMeters, LOCAL_LOOKAHEAD_METERS, segmentBearing));
         }
         if (maneuver == null) {
             return null;
@@ -33,20 +35,19 @@ final class RoundaboutOrientationCue {
         }
         double exit = index.distanceAtPointIndex(maneuver.roundaboutExitTrackIndex);
         if (RoundaboutTraversal.isLong(exit - entry)) {
-            return alongRoute(index, exit, EXIT_LOOKAHEAD_METERS, match.segmentBearingDegrees);
+            return new CompassOrientationCue(bearingAlongRoute(index, exit, EXIT_LOOKAHEAD_METERS, segmentBearing));
         }
-        return new CompassOrientationCue((float) match.segmentBearingDegrees);
+        return moving ? CompassOrientationCue.forLocalRoute(segmentBearing, segmentBearing)
+                : new CompassOrientationCue(segmentBearing);
     }
 
-    @NonNull
-    private static CompassOrientationCue alongRoute(PolylineIndex index, double start, double lookahead,
-            double fallbackBearing) {
+    private static float bearingAlongRoute(PolylineIndex index, double start, double lookahead, float fallbackBearing) {
         LatLon from = index.pointAtDistance(start);
         LatLon to = index.pointAtDistance(start + lookahead);
         if (from != null && to != null
                 && GeoMath.distanceMeters(from.lat, from.lon, to.lat, to.lon) >= MIN_BEARING_BASELINE_METERS) {
-            return new CompassOrientationCue((float) GeoMath.bearingDegrees(from.lat, from.lon, to.lat, to.lon));
+            return (float) GeoMath.bearingDegrees(from.lat, from.lon, to.lat, to.lon);
         }
-        return new CompassOrientationCue((float) fallbackBearing);
+        return fallbackBearing;
     }
 }
