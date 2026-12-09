@@ -11,6 +11,7 @@ final class NavigationTripDetourEvidence {
     private static final long MIN_TURN_SPAN_MS = 6_000L;
 
     private final NavigationMovementEvidence movement = new NavigationMovementEvidence();
+    private final NavigationTripRejoinEvidence rejoin = new NavigationTripRejoinEvidence();
     @Nullable private NavigationLocation firstLegStart;
     private boolean connectorsFitSpeed = true;
 
@@ -21,18 +22,33 @@ final class NavigationTripDetourEvidence {
 
     void breakMovement() {
         movement.reset();
+        rejoin.reset();
         firstLegStart = null;
     }
 
     boolean record(@Nullable NavigationLocation previous, NavigationLocation location, boolean returning) {
-        boolean fitsSpeed = previous != null && NavigationScheduledTripInterval.supportsDetourConnector(previous, location);
-        connectorsFitSpeed &= previous == null || fitsSpeed;
+        boolean fitsSpeed = recordConnectorSpeed(previous, location);
         if (returning && (!fitsSpeed || !connectorsFitSpeed)) {
             return false;
         }
+        recordRapidLeg(previous, location, fitsSpeed);
         boolean supportedTurn = fitsSpeed && confirmsTurn(previous, location);
         firstLegStart = fitsSpeed ? previous : null;
-        return movement.record(location) || supportedTurn;
+        return movement.record(location) || supportedTurn || (returning && rejoin.confirms(location));
+    }
+
+    private boolean recordConnectorSpeed(@Nullable NavigationLocation previous, NavigationLocation location) {
+        boolean fitsSpeed = previous != null && NavigationScheduledTripInterval.supportsDetourConnector(previous, location);
+        connectorsFitSpeed &= previous == null || fitsSpeed;
+        return fitsSpeed;
+    }
+
+    private void recordRapidLeg(@Nullable NavigationLocation previous, NavigationLocation location, boolean fitsSpeed) {
+        if (fitsSpeed) {
+            rejoin.record(previous, location);
+        } else {
+            rejoin.reset();
+        }
     }
 
     boolean confirmsReturnByPosition(NavigationLocation middle, NavigationLocation last) {

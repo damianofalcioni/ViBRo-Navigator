@@ -1,7 +1,6 @@
 package vibro.navigator.nav.session;
 
 import vibro.navigator.geo.GeoMath;
-import vibro.navigator.nav.guidance.NavigationAcquisitionQuality;
 import vibro.navigator.nav.location.NavigationLocation;
 
 /** Checks progress across sparse fix pairs before committing their distance. */
@@ -72,7 +71,7 @@ final class NavigationTripSparsePositionCheck {
                 && NavigationScheduledTripInterval.fitsEndpointSpeeds(previous, current, distance);
     }
 
-    private boolean followsCourse(NavigationLocation start, NavigationLocation end) {
+    boolean followsCourse(NavigationLocation start, NavigationLocation end) {
         double bearing = start.bearingTo(end);
         return agreesWithCourse(start, bearing) && agreesWithCourse(end, bearing);
     }
@@ -82,8 +81,6 @@ final class NavigationTripSparsePositionCheck {
     }
 
     private boolean agreesWithCourse(NavigationLocation location, double bearing, double toleranceDegrees) {
-        Double course = bearingTrust.trustedBearingDegrees(location,
-                NavigationAcquisitionQuality.trustworthyNativeSpeedMps(location));
-        return course != null && GeoMath.angularDiffDegrees(course, bearing) <= toleranceDegrees;
+        return bearingTrust.agreesWithNativeCourse(location, bearing, toleranceDegrees);
     }
 }

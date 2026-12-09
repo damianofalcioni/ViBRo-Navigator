@@ -16,19 +16,27 @@ final class NavigationTripSparseTravel {
 
     private final NavigationTripMotionTotals totals;
     private final NavigationTripSparsePositionCheck positionCheck = new NavigationTripSparsePositionCheck();
+    private final NavigationTripSparseTiming timing;
     @Nullable private PendingInterval pending;
 
     NavigationTripSparseTravel(NavigationTripMotionTotals totals) {
         this.totals = totals;
+        timing = new NavigationTripSparseTiming(totals, positionCheck);
     }
 
     void reset() {
         pending = null;
+        timing.reset();
     }
 
     void finish() {
+        settlePendingPosition();
+        timing.reset();
+    }
+
+    private void settlePendingPosition() {
         if (pending != null) {
-            settle(pending.start, pending.end, pending.supportedDistance, pending.expectedTravel, pending.prefixEndMs);
+            timing.settle(pending.start, pending.end, pending.supportedDistance, pending.expectedTravel, pending.prefixEndMs);
             pending = null;
         }
     }
@@ -65,7 +73,7 @@ final class NavigationTripSparseTravel {
             long prefixEndMs) {
         double distance = previous.distanceTo(current);
         if (confirmFasterPositionPace(previous, current, distance)) {
-            settle(previous, current, distance, 0, prefixEndMs);
+            timing.settle(previous, current, distance, 0, prefixEndMs);
             return;
         }
         double expectedTravel = NavigationScheduledTripInterval.expectedTravelMeters(previous, current);
@@ -73,7 +81,7 @@ final class NavigationTripSparseTravel {
         if (plausibleWalking && joinPending(current, expectedTravel, distance)) {
             return;
         }
-        finish();
+        settlePendingPosition();
         double supportedDistance = NavigationScheduledTripInterval.supportedDistance(
                 previous, current, distance, priorPositionSpeedMps);
         FollowUp followUp = followUpFor(previous, current, distance, supportedDistance, expectedTravel, plausibleWalking);
@@ -82,7 +90,7 @@ final class NavigationTripSparseTravel {
                     expectedTravel, prefixEndMs, followUp);
             return;
         }
-        settle(previous, current, supportedDistance, expectedTravel, prefixEndMs);
+        timing.settle(previous, current, supportedDistance, expectedTravel, prefixEndMs);
     }
 
     @Nullable
@@ -115,7 +123,7 @@ final class NavigationTripSparseTravel {
 
     private boolean settlePair(NavigationLocation current, double net) {
         totals.creditMeasuredInterval(false, pending.start.getElapsedRealtimeMs(), current.getElapsedRealtimeMs(), net);
-        pending = null;
+        reset();
         return true;
     }
 
@@ -133,21 +141,9 @@ final class NavigationTripSparseTravel {
             return false;
         }
         // The extra fix confirms both displacements. Without speed evidence it still cannot rule out a stop.
-        settle(pending.start, pending.end, pending.distance, 0, pending.prefixEndMs);
+        timing.settle(pending.start, pending.end, pending.distance, 0, pending.prefixEndMs);
         pending = null;
         return true;
-    }
-
-    private void settle(NavigationLocation previous, NavigationLocation current, double distance, double expectedTravel,
-            long prefixEndMs) {
-        long startMs = previous.getElapsedRealtimeMs();
-        long endMs = current.getElapsedRealtimeMs();
-        if (supportsScheduledMovement(distance, expectedTravel, endMs - startMs)) {
-            totals.creditMeasuredInterval(false, startMs, endMs, distance);
-        } else {
-            totals.creditTime(false, startMs, prefixEndMs);
-            totals.creditDistance(distance);
-        }
     }
 
     private record PendingInterval(NavigationLocation start, NavigationLocation end, double distance,

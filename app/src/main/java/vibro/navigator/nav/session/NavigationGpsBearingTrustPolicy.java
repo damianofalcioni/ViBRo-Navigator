@@ -1,5 +1,7 @@
 package vibro.navigator.nav.session;
 
+import vibro.navigator.geo.GeoMath;
+import vibro.navigator.nav.guidance.NavigationAcquisitionQuality;
 import vibro.navigator.nav.location.NavigationLocation;
 
 import androidx.annotation.NonNull;
@@ -14,6 +16,11 @@ final class NavigationGpsBearingTrustPolicy {
     @Nullable
     Double trustedBearingDegrees(@NonNull NavigationLocation location, float speedMps) {
         return trustedBearingDegrees(location, speedMps, MIN_TRUSTED_GPS_BEARING_SPEED_MPS);
+    }
+
+    boolean agreesWithNativeCourse(NavigationLocation location, double bearing, double toleranceDegrees) {
+        Double course = trustedBearingDegrees(location, NavigationAcquisitionQuality.trustworthyNativeSpeedMps(location));
+        return course != null && GeoMath.angularDiffDegrees(course, bearing) <= toleranceDegrees;
     }
 
     @Nullable

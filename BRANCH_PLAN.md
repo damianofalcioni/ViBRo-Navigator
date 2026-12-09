@@ -402,3 +402,21 @@ Compared `d0ed57f3` with `main` at `ba790496`. No additional meaningful regressi
 Route-start handoff, intermediate stops, manual skips, automatic rerouting, Round Trip completion, and native and appended beeline arrivals produced the same guidance and arrival decisions. Fixed-cadence trip totals matched in these replays. The adaptive beeline and routed target-skip replays recovered distance across eligible sparse intervals.
 
 Ran `TripInterruptionReview`, `TripLifecycleReview`, and `TripOrdinaryProviderFollowup` with `& .codex-temp/trip-stats-additional-review/run-further-lifecycle-review.ps1 -Replay <name>`. Ran `TripRouteHandoffReview`, `TripWaypointReview`, `TripBeelineArrivalReview`, and `TripTargetSkipReview` with `& .codex-temp/trip-stats-additional-review/run-current-review.ps1 -Replay <name>`. Logs are in `.codex-temp/trip-stats-additional-review/further-lifecycle-*.log`. `git diff --check main...HEAD` passed. Lint, the test suites, and device checks were skipped.
+
+## Fix quick rejoins and sparse moving time under GPS drift
+
+The user asked to fix both open findings. Quick returns can corroborate post-gap travel from two independently timed groups of rapid fixes when the path, native speed, and native course agree. A scheduled timing shortfall can be corroborated by adjacent measurements with opposing position error and sufficient combined progress under the existing limit. The repair preserves the supported distance during the decision and pairs it with the recovered duration in the moving average. Each surplus is used at most once. `SPECIFICATION.md` records both policies.
+
+The focused checks failed on the original code with 0 of 5 moving seconds after the quick rejoin and 470 of 720 moving seconds during steady cycling. The revised code passed 76 focused JVM tests. The before-and-after replays recovered 64.9 m and five seconds at the quick rejoin, and all 12 minutes at 14.38 km/h for both steady cycling patterns. The traffic-stop replay still credited 30 supported seconds across 180 seconds, and the walking scatter and forward overshoot controls matched their prior results. Run `& .codex-temp/trip-stats-additional-review/run-trip-recovery-replay.ps1 -Replay <name>` for `TripScheduledRejoinReview`, `TripLongCadenceScatterReview`, `TripVariableSpeedTrafficReview`, and `TripPositionCorrectionsReview`. Logs are in `.codex-temp/trip-stats-additional-review/trip-recovery-Trip*.log`. No device appeared in `adb devices -l`.
+
+The initial Gradle run passed all 2,581 Google Play and 2,441 F-Droid tests and both lint tasks. Its PMD finding prompted a small refactor to connector validation. The final Gradle run passed all 127 focused tests per flavor, both Android lint tasks, and PMD. `git diff --check` passed. The logs are `.codex-temp/trip-stats-additional-review/trip-recovery-gradle.log` and `.codex-temp/trip-stats-additional-review/trip-recovery-final-verified.log`.
+
+```powershell
+.\gradlew.bat testGplayDebugUnitTest testFdroidDebugUnitTest lintGplayDebug lintFdroidDebug complexityCheck --offline --continue --max-workers 4 --console=plain
+
+$filters = @()
+foreach ($pattern in @('*NavigationTrip*','*NavigationSparseTravelRegressionTest','*NavigationSparseTripStatsIntegrationTest','*NavigationMovingEvidenceIntegrationTest','*NavigationStationarySleepTripStatsTest','*NavigationServiceLocationPauseTest','*NavigationProviderRecoveryGuidanceTest','*NavigationArrivalLifecycleTest','*OffTrackPositionVerificationTest')) {
+    $filters += @('--tests', $pattern)
+}
+.\gradlew.bat testGplayDebugUnitTest @filters testFdroidDebugUnitTest @filters lintGplayDebug lintFdroidDebug complexityCheck --offline --continue --max-workers 4 --console=plain
+```
