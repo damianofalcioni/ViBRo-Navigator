@@ -162,6 +162,22 @@ public class NavigationRoadOrientationCueTest extends NavigationSessionRouteStat
                 display, 90.0, 7f, NavigationHeadingSource.LOCATION).routeStatus.compassState;
         assertEquals(90f, locationHeading.displayMode.headingDegrees, 0.1f);
         assertEquals(routeHeading, locationHeading.orientationCue.targetHeadingDegrees, 0.1f);
+
+        var stopped = state.advanceDisplayState(NavigationDisplaySnapshot.builder(TestNavigationTextResources.metric())
+                .location(approaching, 0f, true, approaching.getAccuracy())
+                .heading((double) routeHeading, 0f, NavigationHeadingSource.ROUTE)
+                .timing(NavState.NO_DEADLINE, approaching.getTime())
+                .build());
+        var heldHeading = NavStateCompassHeadingComposer.withHeading(
+                stopped, (double) routeHeading, 0f, NavigationHeadingSource.ROUTE);
+        var stoppedCompass = heldHeading.routeStatus.compassState;
+        assertEquals(routeHeading, stoppedCompass.displayMode.headingDegrees, 0.1f);
+        assertEquals(routeHeading, stoppedCompass.orientationCue.targetHeadingDegrees, 0.1f);
+
+        var liveCompass = NavStateCompassHeadingComposer.withHeading(
+                heldHeading, 120.0, 5f, NavigationHeadingSource.COMPASS).routeStatus.compassState;
+        assertEquals(120f, liveCompass.displayMode.headingDegrees, 0.1f);
+        assertEquals(90f, liveCompass.orientationCue.targetHeadingDegrees, 0.1f);
     }
 
     @Test

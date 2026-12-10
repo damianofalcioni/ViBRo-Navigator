@@ -50,7 +50,7 @@ final class RoundaboutOrientationCue {
             return new CompassOrientationCue(bearingAlongRoute(index, exit, exit + EXIT_LOOKAHEAD_METERS, segmentBearing));
         }
         return moving ? approachCue(maneuver, index, match, speedMps, entry, routeDisplayBearing)
-                : new CompassOrientationCue(segmentBearing);
+                : CompassOrientationCue.forStationaryApproach(segmentBearing);
     }
 
     private static CompassOrientationCue approachCue(VoiceHint roundabout, PolylineIndex index,
