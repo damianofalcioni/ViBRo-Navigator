@@ -141,11 +141,11 @@ public final class NavigationUpdateScheduler {
     }
 
     long resolveRouteInterval(long suggestedIntervalMs, boolean passedInstruction, long nowMs,
-            boolean pollShortRoundabout) {
+            @Nullable String fastIntervalReason) {
         long intervalMs = postManeuverIntervalRamp.resolve(
-                suggestedIntervalMs, passedInstruction, nowMs, pollShortRoundabout);
-        if (pollShortRoundabout) {
-            intervalReason = "short_roundabout";
+                suggestedIntervalMs, passedInstruction, nowMs, fastIntervalReason != null);
+        if (fastIntervalReason != null) {
+            intervalReason = fastIntervalReason;
             return intervalMs;
         }
         if (intervalMs < suggestedIntervalMs) {
@@ -263,24 +263,24 @@ public final class NavigationUpdateScheduler {
 
     private static final class PostManeuverIntervalRamp {
         private boolean active;
-        private boolean pollingShortRoundabout;
+        private boolean pollingFastForManeuvers;
         private long currentMaximumIntervalMs = MIN_UPDATE_INTERVAL_MS;
         private long currentBucketStartedAtMs;
 
         void reset() {
             active = false;
-            pollingShortRoundabout = false;
+            pollingFastForManeuvers = false;
             currentMaximumIntervalMs = MIN_UPDATE_INTERVAL_MS;
             currentBucketStartedAtMs = 0L;
         }
 
-        long resolve(long suggestedIntervalMs, boolean passedInstruction, long nowMs, boolean pollShortRoundabout) {
-            if (pollShortRoundabout) {
-                pollingShortRoundabout = true;
+        long resolve(long suggestedIntervalMs, boolean passedInstruction, long nowMs, boolean pollFast) {
+            if (pollFast) {
+                pollingFastForManeuvers = true;
                 return Math.min(suggestedIntervalMs, NavigationLocationController.STARTUP_UPDATE_INTERVAL_MS);
             }
-            boolean restartRamp = passedInstruction || pollingShortRoundabout;
-            pollingShortRoundabout = false;
+            boolean restartRamp = passedInstruction || pollingFastForManeuvers;
+            pollingFastForManeuvers = false;
             return apply(suggestedIntervalMs, restartRamp, nowMs);
         }
 

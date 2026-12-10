@@ -137,7 +137,7 @@ public final class RouteTimeEstimator {
     }
 
     @Nullable
-    private static Double estimateSecondsBetweenAlongTrack(
+    static Double estimateSecondsBetweenAlongTrack(
             @NonNull GeoJsonRoute route,
             @NonNull PolylineIndex polylineIndex,
             double startAlongTrackMeters,

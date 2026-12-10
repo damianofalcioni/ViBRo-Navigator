@@ -34,6 +34,11 @@ public final class VoiceHint {
         return command == ROUNDABOUT_COUNTERCLOCKWISE || command == ROUNDABOUT_CLOCKWISE;
     }
 
+    public boolean isRoadManeuver() {
+        return (command >= 2 && command <= 11) || (command >= 13 && command <= 15)
+                || command == 17 || command == 18;
+    }
+
     public VoiceHint afterTrackPointInsertion(int index) {
         int shiftedTrackIndex = indexInTrack >= index ? indexInTrack + 1 : indexInTrack;
         int shiftedExitIndex = roundaboutExitTrackIndex;

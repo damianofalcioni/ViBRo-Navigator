@@ -17,6 +17,7 @@ public final class NavigationTurnState {
     private final NavigationGuidanceHintSequence guidanceHints = new NavigationGuidanceHintSequence();
     private final NavigationTurnManeuverCueState maneuverCueState = new NavigationTurnManeuverCueState();
     private final NavigationGuidanceDiagnostics diagnostics = new NavigationGuidanceDiagnostics();
+    private final NavigationCloseManeuvers closeManeuvers = new NavigationCloseManeuvers();
 
     private int nextHintIdx;
     private int routeHintCount;
@@ -42,6 +43,7 @@ public final class NavigationTurnState {
         startupIntervalRampPending = false;
         updateScheduler.resetPostManeuverIntervalRamp();
         maneuverCueState.clear();
+        closeManeuvers.reset();
     }
 
     public int getNextHintIdx() {
@@ -153,9 +155,9 @@ public final class NavigationTurnState {
         );
         guidanceHints.advanceTo(progress.nextHintIdx);
         syncNextRouteHintIndex(route);
+        progress = closeManeuvers.reconcileProgress(progress, guidanceHints.nextIndex(), maneuverCueState);
         notified20 = progress.notified20;
         notified5 = progress.notified5;
-        maneuverCueState.update(progress.signals);
         if (canAdvance) {
             maneuverCueState.clearIfPassed(polylineIndex, alongTrackMeters);
             clearIntermediateDestinationReachedIfPassed(polylineIndex, alongTrackMeters);
@@ -185,12 +187,14 @@ public final class NavigationTurnState {
                 naturalUpdateIntervalMs,
                 restartIntervalRamp,
                 nowMs,
-                NavigationRoundaboutAcquisition.shouldPollFast(route, polylineIndex,
-                        alongTrackMeters, currentSegmentIndex, speedMps, accelerationMps2)
+                closeManeuvers.fastIntervalReason(guidanceHints, route, polylineIndex, alongTrackMeters,
+                        currentSegmentIndex, speedMps, accelerationMps2)
         );
+        var signals = closeManeuvers.withFollowUp(progress, guidanceHints, route, polylineIndex, alongTrackMeters,
+                currentSegmentIndex, speedMps, canAdvance && canAnnounce);
         diagnostics.record(progress.decision, suggestedUpdateIntervalMs, updateScheduler.intervalReason(),
-                canAnnounce, progress.signals.size(), nowMs);
-        return new Progress(NavigationTurnSignalEvents.convert(progress.signals), suggestedUpdateIntervalMs);
+                canAnnounce, signals.size(), nowMs);
+        return new Progress(NavigationTurnSignalEvents.convert(signals), suggestedUpdateIntervalMs);
     }
 
     @NonNull
@@ -215,6 +219,7 @@ public final class NavigationTurnState {
         startupIntervalRampPending = true;
         updateScheduler.resetPostManeuverIntervalRamp();
         maneuverCueState.clear();
+        closeManeuvers.reset();
         return buildInitialTurnEventIfNeeded(
                 route,
                 polylineIndex,
@@ -241,6 +246,7 @@ public final class NavigationTurnState {
         startupIntervalRampPending = false;
         updateScheduler.resetPostManeuverIntervalRamp();
         maneuverCueState.clear();
+        closeManeuvers.reset();
         return NavigationTurnManeuverCueState.destinationArrival(route.track.size() - 1);
     }
 
@@ -254,6 +260,7 @@ public final class NavigationTurnState {
         startupIntervalRampPending = false;
         updateScheduler.resetPostManeuverIntervalRamp();
         maneuverCueState.clear();
+        closeManeuvers.reset();
         guidanceHints.advancePastIntermediateDestination(trackIndex);
         syncNextRouteHintIndex();
         return NavigationTurnManeuverCueState.intermediateArrival(trackIndex);

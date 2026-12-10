@@ -22,7 +22,7 @@ public final class TurnEventPlanner {
         @NonNull
         final List<TurnSignal> signals;
 
-        private Progress(
+        Progress(
                 int nextHintIdx,
                 boolean notified20,
                 boolean notified5,

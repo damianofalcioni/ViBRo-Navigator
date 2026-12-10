@@ -266,22 +266,22 @@ public class NavigationUpdateSchedulerTest {
 
     @Test
     public void resolveRouteInterval_holdsCurrentBucketUntilElapsed() {
-        assertEquals(3000L, scheduler.resolveRouteInterval(20_000L, true, 1_000L, false));
-        assertEquals(3000L, scheduler.resolveRouteInterval(20_000L, false, 3_999L, false));
-        assertEquals(5000L, scheduler.resolveRouteInterval(20_000L, false, 4_000L, false));
-        assertEquals(5000L, scheduler.resolveRouteInterval(20_000L, false, 8_999L, false));
-        assertEquals(8000L, scheduler.resolveRouteInterval(20_000L, false, 9_000L, false));
+        assertEquals(3000L, scheduler.resolveRouteInterval(20_000L, true, 1_000L, null));
+        assertEquals(3000L, scheduler.resolveRouteInterval(20_000L, false, 3_999L, null));
+        assertEquals(5000L, scheduler.resolveRouteInterval(20_000L, false, 4_000L, null));
+        assertEquals(5000L, scheduler.resolveRouteInterval(20_000L, false, 8_999L, null));
+        assertEquals(8000L, scheduler.resolveRouteInterval(20_000L, false, 9_000L, null));
     }
 
     @Test
     public void shortRoundaboutOverrideRestartsTheRampAtExit() {
-        assertEquals(1_000L, scheduler.resolveRouteInterval(20_000L, true, 1_000L, true));
-        assertEquals(1_000L, scheduler.resolveRouteInterval(20_000L, false, 4_000L, true));
-        assertEquals(1_000L, scheduler.resolveRouteInterval(20_000L, false, 8_000L, true));
-        assertEquals(3_000L, scheduler.resolveRouteInterval(20_000L, false, 9_000L, false));
-        assertEquals(3_000L, scheduler.resolveRouteInterval(20_000L, false, 10_000L, false));
-        assertEquals(3_000L, scheduler.resolveRouteInterval(20_000L, false, 11_999L, false));
-        assertEquals(5_000L, scheduler.resolveRouteInterval(20_000L, false, 12_000L, false));
+        assertEquals(1_000L, scheduler.resolveRouteInterval(20_000L, true, 1_000L, "short_roundabout"));
+        assertEquals(1_000L, scheduler.resolveRouteInterval(20_000L, false, 4_000L, "short_roundabout"));
+        assertEquals(1_000L, scheduler.resolveRouteInterval(20_000L, false, 8_000L, "short_roundabout"));
+        assertEquals(3_000L, scheduler.resolveRouteInterval(20_000L, false, 9_000L, null));
+        assertEquals(3_000L, scheduler.resolveRouteInterval(20_000L, false, 10_000L, null));
+        assertEquals(3_000L, scheduler.resolveRouteInterval(20_000L, false, 11_999L, null));
+        assertEquals(5_000L, scheduler.resolveRouteInterval(20_000L, false, 12_000L, null));
     }
 
     private static GeoJsonRoute route(List<LatLon> track, List<VoiceHint> voiceHints) {

@@ -62,7 +62,7 @@ public final class NavigationManeuverSpeechFormatter {
     ) {
         DirectionInfo direction = VoiceHintMapper.toDirection(hint);
         String directionText = firstCharLowercase(formatDirectionText(resources, direction));
-        if (isReachedArrival(hint) && timeSeconds <= 0.0) {
+        if ((isReachedArrival(hint) && timeSeconds <= 0.0) || (hint.isRoadManeuver() && timeSeconds == 0.0)) {
             return directionText;
         }
         String timeText = formatTimeSecondsForSpeech(resources, timeSeconds);

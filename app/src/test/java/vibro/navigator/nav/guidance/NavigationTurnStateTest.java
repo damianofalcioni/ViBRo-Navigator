@@ -16,6 +16,37 @@ import java.util.Collections;
 public class NavigationTurnStateTest {
 
     @Test
+    public void closeTurnsAnnounceBothWithoutReplacingTheFirstCueBeforeItsTurn() {
+        var route = new GeoJsonRoute(
+                Arrays.asList(new LatLon(0.0, 0.0), new LatLon(0.0, 0.001),
+                        new LatLon(0.0, 0.00107), new LatLon(0.0, 0.003)),
+                Arrays.asList(new VoiceHint(1, 5, 0, 8.0, 90), new VoiceHint(2, 2, 0, 200.0, -90)),
+                68.0, 333.0);
+        var index = new PolylineIndex(route.track);
+        var state = new NavigationTurnState();
+        double first = index.distanceAtPointIndex(1);
+        state.onRouteApplied(route, index, Collections.emptyList(), null, 5f, 4f);
+
+        var approach = state.evaluate(route, index, first - 20, 0, 5f, 1_000L, 0L);
+        assertEquals(1_000L, approach.suggestedUpdateIntervalMs);
+        assertEquals(route.voiceHints.get(0), approach.turnEvents.get(0).hint);
+
+        var followUp = state.evaluate(route, index, first - 5, 0, 5f, 4_000L, 0L);
+        assertEquals(1, followUp.turnEvents.size());
+        assertEquals(route.voiceHints.get(1), followUp.turnEvents.get(0).hint);
+        assertEquals(route.voiceHints.get(0), state.maneuverCueHint(false, index, first - 5));
+
+        var between = state.evaluate(route, index, first + 1, 1, 5f, 5_000L, 0L);
+        assertEquals(1_000L, between.suggestedUpdateIntervalMs);
+        assertTrue(between.turnEvents.isEmpty());
+        assertEquals(route.voiceHints.get(1), state.maneuverCueHint(false, index, first + 1));
+
+        var passed = state.evaluate(route, index, first + 10, 2, 5f, 7_000L, 0L);
+        assertTrue(passed.turnEvents.stream().noneMatch(event -> event.type == NavigationTurnEvent.Type.IMMINENT));
+        assertEquals(3_000L, passed.suggestedUpdateIntervalMs);
+    }
+
+    @Test
     public void onRouteApplied_buildsInitialTurnEventAndAdvanceMarksTurnPassed() {
         NavigationTurnState state = new NavigationTurnState();
         GeoJsonRoute route = routeWithHint();

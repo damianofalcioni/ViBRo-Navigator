@@ -12,6 +12,7 @@ import vibro.navigator.nav.guidance.NavigationRerouteNotice;
 import vibro.navigator.nav.orientation.StationaryOrientationAdvisor;
 import vibro.navigator.nav.route.VoiceHint;
 import vibro.navigator.settings.AppSettings;
+import vibro.navigator.nav.voice.NavigationSpeechPlayback.Utterance;
 
 public final class NavigationManeuverSpeaker implements NavigationAlertSpeaker {
     private static final String TAG = "NavManeuverSpeaker";
@@ -39,44 +40,49 @@ public final class NavigationManeuverSpeaker implements NavigationAlertSpeaker {
 
     @Override
     public void speakTurn(@NonNull VoiceHint hint, double timeSeconds) {
-        speakUtterance(NavigationManeuverSpeechFormatter.formatTurnSpeech(appContext, hint, timeSeconds));
+        speakRoadInstruction(hint, timeSeconds, false);
     }
 
     @Override
     public void speakPreparatoryTurn(@NonNull VoiceHint hint, double timeSeconds) {
-        speakUtterance(NavigationManeuverSpeechFormatter.formatTurnSpeech(appContext, hint, timeSeconds), true);
+        speakRoadInstruction(hint, timeSeconds, true);
+    }
+
+    private void speakRoadInstruction(VoiceHint hint, double timeSeconds, boolean preparatory) {
+        speakUtterance(Utterance.roadInstruction(
+                NavigationManeuverSpeechFormatter.formatTurnSpeech(appContext, hint, timeSeconds),
+                preparatory, hint, timeSeconds));
     }
 
     @Override
     public void speakStationaryOrientation(@NonNull StationaryOrientationAdvisor.Decision decision) {
-        speakUtterance(NavigationManeuverSpeechFormatter.formatStationaryOrientationSpeech(appContext, decision));
+        speakImmediate(NavigationManeuverSpeechFormatter.formatStationaryOrientationSpeech(appContext, decision));
     }
 
     @Override
     public void speakOffRoute(@NonNull NavigationRerouteNotice rerouteNotice) {
-        speakUtterance(NavigationManeuverSpeechFormatter.formatOffRouteSpeech(appContext, rerouteNotice));
+        speakImmediate(NavigationManeuverSpeechFormatter.formatOffRouteSpeech(appContext, rerouteNotice));
     }
 
     @Override
     public void speakWrongDirection() {
-        speakUtterance(NavigationManeuverSpeechFormatter.formatWrongDirectionSpeech(appContext));
+        speakImmediate(NavigationManeuverSpeechFormatter.formatWrongDirectionSpeech(appContext));
     }
 
-    private void speakUtterance(@NonNull String utterance) {
-        speakUtterance(utterance, false);
+    private void speakImmediate(@NonNull String utterance) {
+        speakUtterance(new Utterance(utterance, false, null));
     }
 
-    private synchronized void speakUtterance(@NonNull String utterance, boolean preparatory) {
+    private synchronized void speakUtterance(@NonNull Utterance utterance) {
         if (!AppSettings.isManeuverSpeechEnabled(appContext)) {
-            pendingUtterance = null;
             stop();
             releaseEngine();
             return;
         }
-        if (utterance.isEmpty() || (preparatory && pendingUtterance != null && !pendingUtterance.preparatory())) {
+        if (!utterance.canReplace(pendingUtterance)) {
             return;
         }
-        pendingUtterance = new Utterance(utterance, preparatory);
+        pendingUtterance = utterance;
         prepareEngineIfEnabled();
         speakPendingIfReady();
     }
@@ -139,7 +145,7 @@ public final class NavigationManeuverSpeaker implements NavigationAlertSpeaker {
         }
         Utterance utterance = pendingUtterance;
         pendingUtterance = null;
-        playback.speak(tts, utterance.text(), utterance.preparatory());
+        playback.speak(tts, utterance);
     }
 
     private void configureEngineAudio() {
@@ -202,5 +208,4 @@ public final class NavigationManeuverSpeaker implements NavigationAlertSpeaker {
         voiceApplier.reset();
     }
 
-    private record Utterance(String text, boolean preparatory) { }
 }
