@@ -332,6 +332,7 @@
     <string name="nav_directions_unavailable">لا توجد اتجاهات قادمة</string>
     <string name="title_nav_trip_stats">إحصائيات الرحلة</string>
     <string name="format_nav_trip_stats_details">الوقت المنقضي: %1$s\n المسافة: %2$s\n وقت الحركة: %3$s\n وقت التوقف: %4$s\n السرعة المتوسطة: %5$s\n متوسط الحركة: %6$s\n أقصى سرعة: %7$s\n الشاشة مفعلة: %8$s\n الشاشة مطفأة: %9$s\n البطارية المستخدمة: %10$s\n انخفاض البطارية: %11$s</string>
+    <string name="format_turn_preview_speech">ثم %1$s.</string>
     <string name="speech_off_route_recalculating">خارج المسار. إعادة الحساب</string>
     <string name="speech_off_route">خارج الطريق</string>
     <string name="speech_wrong_direction_turn_back">في الاتجاه الخاطئ. العودة</string>

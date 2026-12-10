@@ -146,7 +146,7 @@ public final class NavigationServiceRouteCallback implements NavigationRouteExec
                 routeAppliedAtElapsedMs,
                 singleInstructionModeProvider.isSingleInstructionModeEnabled()
         );
-        foregroundController.stopManeuverSpeech();
+        foregroundController.clearReplacedRouteSpeech();
         turnEventDispatcher.dispatch(events);
         orientationController.maybeSendStationaryOrientationNotification(navigationSession, foregroundController);
         stateEmitter.run();
@@ -161,7 +161,7 @@ public final class NavigationServiceRouteCallback implements NavigationRouteExec
                 routeAppliedAtElapsedMs,
                 singleInstructionModeProvider.isSingleInstructionModeEnabled()
         );
-        foregroundController.stopManeuverSpeech();
+        foregroundController.clearReplacedRouteSpeech();
         if (events.isEmpty() && rerouteNotice != null && !navigationSession.isPaused()) {
             foregroundController.sendOffRouteNotification(rerouteNotice.asNotificationOnly());
         }

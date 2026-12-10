@@ -332,6 +332,7 @@
     <string name="nav_directions_unavailable">Žádné nadcházející směrové pokyny</string>
     <string name="title_nav_trip_stats">Statistiky cesty</string>
     <string name="format_nav_trip_stats_details">Uplynulý čas: %1$s\nVzdálenost: %2$s\nDoba pohybu: %3$s\nDoba bez pohybu: %4$s\nPrůměrná rychlost: %5$s\nPrůměrná rychlost pohybu: %6$s\nMaximální rychlost: %7$s\nObrazovka zapnutá: %8$s\nObrazovka vypnutá: %9$s\nSpotřebovaná baterie: %10$s\nPokles baterie: %11$s</string>
+    <string name="format_turn_preview_speech">Potom %1$s.</string>
     <string name="speech_off_route_recalculating">Mimo trasu. Přepočítávání</string>
     <string name="speech_off_route">Mimo trasu</string>
     <string name="speech_wrong_direction_turn_back">Špatný směr. Otočte se zpět</string>

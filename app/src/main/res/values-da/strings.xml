@@ -332,6 +332,7 @@
     <string name="nav_directions_unavailable">Ingen kommende retningsanvisninger</string>
     <string name="title_nav_trip_stats">Rejseoplysninger</string>
     <string name="format_nav_trip_stats_details">Forløbet tid: %1$s\nDistance: %2$s\nBevægelsestid: %3$s\nStationær tid: %4$s\nGennemsnitshastighed: %5$s\nGennemsnit under bevægelse: %6$s\nMaksimal hastighed: %7$s\nSkærm tændt: %8$s\nSkærm slukket: %9$s\nBatteriforbrug: %10$s\nBatterifald: %11$s</string>
+    <string name="format_turn_preview_speech">Derefter, %1$s.</string>
     <string name="speech_off_route_recalculating">Uden for ruten. Omregner</string>
     <string name="speech_off_route">Uden for ruten</string>
     <string name="speech_wrong_direction_turn_back">Forkert retning. Drej om</string>

@@ -14,6 +14,9 @@ public final class NavigationTurnEventDispatcher {
     public interface TurnNotificationSink {
         void sendImminentTurnNotification(@NonNull VoiceHint hint, double distanceMeters, double timeSeconds);
 
+        default void onTurnPassed(@NonNull VoiceHint hint) {
+        }
+
         default void sendPreparatoryTurnNotification(@NonNull VoiceHint hint, double distanceMeters, double timeSeconds) {
             sendImminentTurnNotification(hint, distanceMeters, timeSeconds);
         }
@@ -39,6 +42,7 @@ public final class NavigationTurnEventDispatcher {
             switch (event.type) {
                 case PASSED:
                     AppLogger.i(TAG, "Passed voice hint hintTrackIndex=" + event.hint.indexInTrack);
+                    notificationSink.onTurnPassed(event.hint);
                     break;
                 case INITIAL:
                     AppLogger.i(TAG, "Sent initial turn notification distanceMeters=" + event.distanceMeters

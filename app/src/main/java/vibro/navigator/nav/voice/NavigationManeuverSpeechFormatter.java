@@ -34,6 +34,13 @@ public final class NavigationManeuverSpeechFormatter {
     }
 
     @NonNull
+    static String formatTurnPreview(@NonNull Context context, @NonNull VoiceHint hint) {
+        var resources = new AndroidNavigationTextResources(context);
+        String direction = firstCharLowercase(formatDirectionText(resources, VoiceHintMapper.toDirection(hint)));
+        return resources.getString(R.string.format_turn_preview_speech, direction);
+    }
+
+    @NonNull
     public static String formatStationaryOrientationSpeech(
             @NonNull Context context,
             @NonNull StationaryOrientationAdvisor.Decision decision
@@ -62,7 +69,7 @@ public final class NavigationManeuverSpeechFormatter {
     ) {
         DirectionInfo direction = VoiceHintMapper.toDirection(hint);
         String directionText = firstCharLowercase(formatDirectionText(resources, direction));
-        if ((isReachedArrival(hint) && timeSeconds <= 0.0) || (hint.isRoadManeuver() && timeSeconds == 0.0)) {
+        if (isReachedArrival(hint) && timeSeconds <= 0.0) {
             return directionText;
         }
         String timeText = formatTimeSecondsForSpeech(resources, timeSeconds);

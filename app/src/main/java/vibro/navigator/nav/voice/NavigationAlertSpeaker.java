@@ -13,11 +13,15 @@ public interface NavigationAlertSpeaker {
         speakTurn(hint, timeSeconds);
     }
 
+    void speakTurnPreview(@NonNull VoiceHint hint, double timeSeconds);
+
+    void onTurnPassed(@NonNull VoiceHint hint);
+
+    void clearReplacedRouteSpeech();
+
     void speakStationaryOrientation(@NonNull StationaryOrientationAdvisor.Decision decision);
 
     void speakOffRoute(@NonNull NavigationRerouteNotice rerouteNotice);
 
     void speakWrongDirection();
-
-    void stop();
 }

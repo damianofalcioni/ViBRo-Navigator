@@ -463,9 +463,11 @@ public class TurnEventPlannerTest {
         TurnEventPlanner.Progress atTurn = planner.advance(route, index, progress.nextHintIdx,
                 progress.notified20, progress.notified5, index.distanceAtPointIndex(1), 1, 1f);
         assertEquals(1, atTurn.nextHintIdx);
-        assertEquals(1, atTurn.signals.size());
-        assertEquals(TurnEventPlanner.TurnSignal.Type.IMMINENT, atTurn.signals.get(0).type);
-        assertEquals(2, atTurn.signals.get(0).hint.indexInTrack);
+        assertEquals(2, atTurn.signals.size());
+        assertEquals(TurnEventPlanner.TurnSignal.Type.PASSED, atTurn.signals.get(0).type);
+        assertEquals(1, atTurn.signals.get(0).hint.indexInTrack);
+        assertEquals(TurnEventPlanner.TurnSignal.Type.IMMINENT, atTurn.signals.get(1).type);
+        assertEquals(2, atTurn.signals.get(1).hint.indexInTrack);
     }
 
     @Test

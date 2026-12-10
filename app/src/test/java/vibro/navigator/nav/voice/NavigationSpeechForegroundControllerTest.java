@@ -103,11 +103,13 @@ public class NavigationSpeechForegroundControllerTest {
 
         assertEquals(1, foreground.turnNotifications);
         assertEquals(left, foreground.lastTurnHint);
-        assertEquals(2, speaker.turnSpeechCalls);
+        assertEquals(1, speaker.turnSpeechCalls);
+        assertEquals(1, speaker.previewSpeechCalls);
         assertEquals(right, speaker.lastTurnHint);
 
         dispatcher.dispatch(state.evaluate(route, index, first + 2, 1, 0f, Float.NaN,
                 true, false, 6_000L, 0L, false).turnEvents);
+        assertEquals(left, speaker.lastPassedHint);
         dispatcher.dispatch(state.evaluate(route, index, first + 2, 1, 0f, Float.NaN,
                 true, false, 26_000L, 0L, false).turnEvents);
         assertEquals(1, foreground.turnNotifications);
@@ -115,7 +117,7 @@ public class NavigationSpeechForegroundControllerTest {
         dispatcher.dispatch(state.evaluate(route, index, first + 4, 1, 2.5f, 27_000L, 0L).turnEvents);
         assertEquals(2, foreground.turnNotifications);
         assertEquals(right, foreground.lastTurnHint);
-        assertEquals(3, speaker.turnSpeechCalls);
+        assertEquals(2, speaker.turnSpeechCalls);
         assertEquals(right, speaker.lastTurnHint);
     }
 
@@ -202,7 +204,9 @@ public class NavigationSpeechForegroundControllerTest {
     private static final class RecordingAlertSpeaker implements NavigationAlertSpeaker {
         int turnSpeechCalls;
         int preparatorySpeechCalls;
+        int previewSpeechCalls;
         VoiceHint lastTurnHint;
+        VoiceHint lastPassedHint;
         double lastTurnSpeechTimeSeconds;
         int stationaryOrientationSpeechCalls;
         int offRouteSpeechCalls;
@@ -223,6 +227,17 @@ public class NavigationSpeechForegroundControllerTest {
         }
 
         @Override
+        public void speakTurnPreview(@NonNull VoiceHint hint, double timeSeconds) {
+            previewSpeechCalls++;
+            lastTurnHint = hint;
+        }
+
+        @Override
+        public void onTurnPassed(@NonNull VoiceHint hint) {
+            lastPassedHint = hint;
+        }
+
+        @Override
         public void speakStationaryOrientation(@NonNull StationaryOrientationAdvisor.Decision decision) {
             stationaryOrientationSpeechCalls++;
         }
@@ -238,7 +253,7 @@ public class NavigationSpeechForegroundControllerTest {
         }
 
         @Override
-        public void stop() {
+        public void clearReplacedRouteSpeech() {
         }
     }
 }

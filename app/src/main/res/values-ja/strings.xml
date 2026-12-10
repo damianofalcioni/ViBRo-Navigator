@@ -332,6 +332,7 @@
     <string name="nav_directions_unavailable">今後の案内はありません</string>
     <string name="title_nav_trip_stats">旅行統計</string>
     <string name="format_nav_trip_stats_details">経過時間: %1$s\n 距離: %2$s\n 移動時間: %3$s\n 停止時間: %4$s\n 平均速度: %5$s\n 移動中平均速度: %6$s\n 最高速度: %7$s\n 画面オン: %8$s\n 画面オフ: %9$s\n 消費バッテリー: %10$s\n バッテリー低下: %11$s</string>
+    <string name="format_turn_preview_speech">続いて、%1$s。</string>
     <string name="speech_off_route_recalculating">ルート外です。再計算中</string>
     <string name="speech_off_route">ルート外</string>
     <string name="speech_wrong_direction_turn_back">逆方向です。引き返してください</string>

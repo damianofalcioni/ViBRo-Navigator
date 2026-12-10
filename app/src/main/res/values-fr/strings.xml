@@ -332,6 +332,7 @@
     <string name="nav_directions_unavailable">Aucune direction prochaine</string>
     <string name="title_nav_trip_stats">Statistiques du trajet</string>
     <string name="format_nav_trip_stats_details">Écoulé : %1$s\nDistance : %2$s\nTemps en mouvement : %3$s\nTemps immobile : %4$s\nVitesse moyenne : %5$s\nMoyenne en mouvement : %6$s\nVitesse maximale : %7$s\nÉcran allumé : %8$s\nÉcran éteint : %9$s\nBatterie utilisée : %10$s\nChute de batterie : %11$s</string>
+    <string name="format_turn_preview_speech">Ensuite, %1$s.</string>
     <string name="speech_off_route_recalculating">Hors itinéraire. Recalcul en cours</string>
     <string name="speech_off_route">Hors itinéraire</string>
     <string name="speech_wrong_direction_turn_back">Mauvaise direction. Faites demi-tour</string>

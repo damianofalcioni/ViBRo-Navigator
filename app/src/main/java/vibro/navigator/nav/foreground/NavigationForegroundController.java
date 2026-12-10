@@ -31,7 +31,10 @@ public interface NavigationForegroundController {
         sendImminentTurnNotification(hint, distanceMeters, timeSeconds);
     }
 
-    default void stopManeuverSpeech() {
+    default void onTurnPassed(@NonNull VoiceHint hint) {
+    }
+
+    default void clearReplacedRouteSpeech() {
     }
 
     void sendStationaryOrientationNotification(@NonNull StationaryOrientationAdvisor.Decision decision);

@@ -39,13 +39,17 @@ public class NavigationTurnStateTest {
 
         var between = state.evaluate(route, index, first + 4, 1, 5f, 6_000L, 0L);
         assertEquals(1_000L, between.suggestedUpdateIntervalMs);
-        assertEquals(1, between.turnEvents.size());
-        assertEquals(route.voiceHints.get(1), between.turnEvents.get(0).hint);
-        assertEquals(NavigationTurnEvent.Delivery.NOTIFICATION_ONLY, between.turnEvents.get(0).delivery);
+        assertEquals(2, between.turnEvents.size());
+        assertEquals(route.voiceHints.get(0), between.turnEvents.get(0).hint);
+        assertEquals(NavigationTurnEvent.Type.PASSED, between.turnEvents.get(0).type);
+        assertEquals(route.voiceHints.get(1), between.turnEvents.get(1).hint);
+        assertEquals(NavigationTurnEvent.Delivery.NOTIFICATION_ONLY, between.turnEvents.get(1).delivery);
         assertEquals(route.voiceHints.get(1), state.maneuverCueHint(false, index, first + 4));
 
         var passed = state.evaluate(route, index, first + 10, 2, 5f, 7_000L, 0L);
-        assertTrue(passed.turnEvents.stream().noneMatch(event -> event.type == NavigationTurnEvent.Type.IMMINENT));
+        assertEquals(1, passed.turnEvents.size());
+        assertEquals(route.voiceHints.get(1), passed.turnEvents.get(0).hint);
+        assertEquals(NavigationTurnEvent.Type.PASSED, passed.turnEvents.get(0).type);
         assertEquals(3_000L, passed.suggestedUpdateIntervalMs);
     }
 
@@ -308,7 +312,7 @@ public class NavigationTurnStateTest {
     }
 
     @Test
-    public void evaluate_rampsUpdateIntervalUpAfterRetiredTurnWithoutPassedNotification() {
+    public void evaluate_rampsUpdateIntervalUpAfterRetiredTurnWithoutAnotherTurnAlert() {
         NavigationTurnState state = new NavigationTurnState();
         GeoJsonRoute route = routeWithTwoTurnHints();
         PolylineIndex polylineIndex = new PolylineIndex(route.track);
@@ -345,7 +349,8 @@ public class NavigationTurnStateTest {
 
         assertEquals(1, imminentTurn.turnEvents.size());
         assertEquals(NavigationTurnEvent.Type.IMMINENT, imminentTurn.turnEvents.get(0).type);
-        assertTrue(retiredTurn.turnEvents.isEmpty());
+        assertEquals(1, retiredTurn.turnEvents.size());
+        assertEquals(NavigationTurnEvent.Type.PASSED, retiredTurn.turnEvents.get(0).type);
         assertEquals(3_000L, retiredTurn.suggestedUpdateIntervalMs);
         assertEquals(5_000L, firstRampStep.suggestedUpdateIntervalMs);
     }

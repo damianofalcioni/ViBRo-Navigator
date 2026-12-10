@@ -332,6 +332,7 @@
     <string name="nav_directions_unavailable">Inga kommande vägbeskrivningar</string>
     <string name="title_nav_trip_stats">Resestatistik</string>
     <string name="format_nav_trip_stats_details">Förfluten tid: %1$s\nDistans: %2$s\nRörlig tid: %3$s\nStillastående tid: %4$s\nGenomsnittlig hastighet: %5$s\nRörligt genomsnitt: %6$s\nMaxhastighet: %7$s\nSkärm på: %8$s\nSkärm av: %9$s\nBatteri används: %10$s\nBatterifall: %11$s</string>
+    <string name="format_turn_preview_speech">Därefter, %1$s.</string>
     <string name="speech_off_route_recalculating">Utanför rutt. Beräknar om</string>
     <string name="speech_off_route">Avväg från rutten</string>
     <string name="speech_wrong_direction_turn_back">Fel riktning. Vänd tillbaka</string>

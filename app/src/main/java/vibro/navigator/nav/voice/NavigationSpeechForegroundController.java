@@ -61,7 +61,7 @@ public final class NavigationSpeechForegroundController implements NavigationFor
 
     @Override
     public void speakTurnPreview(@NonNull VoiceHint hint, double timeSeconds) {
-        speaker.speakTurn(hint, timeSeconds);
+        speaker.speakTurnPreview(hint, timeSeconds);
     }
 
     @Override
@@ -70,8 +70,13 @@ public final class NavigationSpeechForegroundController implements NavigationFor
     }
 
     @Override
-    public void stopManeuverSpeech() {
-        speaker.stop();
+    public void onTurnPassed(@NonNull VoiceHint hint) {
+        speaker.onTurnPassed(hint);
+    }
+
+    @Override
+    public void clearReplacedRouteSpeech() {
+        speaker.clearReplacedRouteSpeech();
     }
 
     @Override

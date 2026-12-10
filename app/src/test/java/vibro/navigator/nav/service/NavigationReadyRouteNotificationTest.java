@@ -213,7 +213,7 @@ public class NavigationReadyRouteNotificationTest {
         private int command;
         private int speechStops;
         private int speechStopsBeforeTurn;
-        @Override public void stopManeuverSpeech() {
+        @Override public void clearReplacedRouteSpeech() {
             speechStops++;
         }
         @Override public void sendOffRouteNotification(NavigationRerouteNotice notice) {

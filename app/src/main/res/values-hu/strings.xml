@@ -332,6 +332,7 @@
     <string name="nav_directions_unavailable">Nincsenek következő útvonalak</string>
     <string name="title_nav_trip_stats">Utazás statisztikák</string>
     <string name="format_nav_trip_stats_details">El telt idő: %1$s\nTávolság: %2$s\nMozgásban töltött idő: %3$s\nÁlló idő: %4$s\nÁtlagsebesség: %5$s\nMozgás közbeni átlag: %6$s\nMaximális sebesség: %7$s\nKépernyő be: %8$s\nKépernyő ki: %9$s\nAkkumulátor fogyasztás: %10$s\nAkkumulátor csökkenés: %11$s</string>
+    <string name="format_turn_preview_speech">Ezután %1$s.</string>
     <string name="speech_off_route_recalculating">Útvonalon kívül. Újratervezés</string>
     <string name="speech_off_route">Útról letérve</string>
     <string name="speech_wrong_direction_turn_back">Rossz irány. Fordulj vissza</string>

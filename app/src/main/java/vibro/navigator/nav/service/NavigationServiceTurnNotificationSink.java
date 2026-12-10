@@ -39,4 +39,9 @@ public final class NavigationServiceTurnNotificationSink implements NavigationTu
     public void postTurnNotification(@NonNull VoiceHint hint, double distanceMeters, double timeSeconds) {
         foregroundController.postTurnNotification(hint, distanceMeters, timeSeconds);
     }
+
+    @Override
+    public void onTurnPassed(@NonNull VoiceHint hint) {
+        foregroundController.onTurnPassed(hint);
+    }
 }

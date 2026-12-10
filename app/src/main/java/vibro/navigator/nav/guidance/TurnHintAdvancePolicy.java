@@ -40,9 +40,7 @@ final class TurnHintAdvancePolicy {
             if (!passed && !retired) {
                 break;
             }
-            if (passed) {
-                signals.add(TurnEventPlanner.TurnSignal.passed(hints.get(updatedHintIdx)));
-            }
+            signals.add(TurnEventPlanner.TurnSignal.passed(hints.get(updatedHintIdx)));
             advancedPastInstruction = true;
             updatedHintIdx++;
             updatedNotified20 = false;
