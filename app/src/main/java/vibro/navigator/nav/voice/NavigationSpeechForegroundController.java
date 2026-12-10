@@ -65,8 +65,10 @@ public final class NavigationSpeechForegroundController implements NavigationFor
     }
 
     @Override
-    public void postTurnNotification(@NonNull VoiceHint hint, double distanceMeters, double timeSeconds) {
-        delegate.postTurnNotification(hint, distanceMeters, timeSeconds);
+    public void sendTurnNotificationAfterPreview(@NonNull VoiceHint hint, double distanceMeters,
+            double timeSeconds, boolean preparatory) {
+        delegate.sendTurnNotificationAfterPreview(hint, distanceMeters, timeSeconds, preparatory);
+        speaker.speakTurnUnlessPreviewFinished(hint, timeSeconds, preparatory);
     }
 
     @Override

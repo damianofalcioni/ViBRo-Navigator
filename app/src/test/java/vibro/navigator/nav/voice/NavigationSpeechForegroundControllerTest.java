@@ -107,8 +107,14 @@ public class NavigationSpeechForegroundControllerTest {
         assertEquals(1, speaker.previewSpeechCalls);
         assertEquals(right, speaker.lastTurnHint);
 
+        for (long nowMs = 5_000L; nowMs <= 20_000L; nowMs += 1_000L) {
+            dispatcher.dispatch(state.evaluate(route, index, first - 5, 0, Float.NaN, nowMs, 0L).turnEvents);
+        }
+        assertEquals(1, speaker.previewSpeechCalls);
+        assertEquals(1, foreground.turnNotifications);
+
         dispatcher.dispatch(state.evaluate(route, index, first + 2, 1, 0f, Float.NaN,
-                true, false, 6_000L, 0L, false).turnEvents);
+                true, false, 21_000L, 0L, false).turnEvents);
         assertEquals(left, speaker.lastPassedHint);
         dispatcher.dispatch(state.evaluate(route, index, first + 2, 1, 0f, Float.NaN,
                 true, false, 26_000L, 0L, false).turnEvents);
@@ -119,6 +125,22 @@ public class NavigationSpeechForegroundControllerTest {
         assertEquals(right, foreground.lastTurnHint);
         assertEquals(2, speaker.turnSpeechCalls);
         assertEquals(right, speaker.lastTurnHint);
+    }
+
+    @Test
+    public void alertAfterAPreviewPostsTheNotificationAndChecksWhetherSpeechFinished() {
+        var foreground = new RecordingForegroundController();
+        var speaker = new RecordingAlertSpeaker();
+        var controller = new NavigationSpeechForegroundController(foreground, speaker);
+        var hint = new VoiceHint(2, 5, 0, 0, 90);
+
+        controller.sendTurnNotificationAfterPreview(hint, 6, 2, false);
+
+        assertEquals(1, foreground.turnNotifications);
+        assertEquals(hint, foreground.lastTurnHint);
+        assertEquals(1, speaker.conditionalSpeechCalls);
+        assertEquals(hint, speaker.lastTurnHint);
+        assertEquals(2, speaker.lastTurnSpeechTimeSeconds, 0);
     }
 
     @Test
@@ -205,6 +227,7 @@ public class NavigationSpeechForegroundControllerTest {
         int turnSpeechCalls;
         int preparatorySpeechCalls;
         int previewSpeechCalls;
+        int conditionalSpeechCalls;
         VoiceHint lastTurnHint;
         VoiceHint lastPassedHint;
         double lastTurnSpeechTimeSeconds;
@@ -230,6 +253,13 @@ public class NavigationSpeechForegroundControllerTest {
         public void speakTurnPreview(@NonNull VoiceHint hint, double timeSeconds) {
             previewSpeechCalls++;
             lastTurnHint = hint;
+        }
+
+        @Override
+        public void speakTurnUnlessPreviewFinished(@NonNull VoiceHint hint, double timeSeconds, boolean preparatory) {
+            conditionalSpeechCalls++;
+            lastTurnHint = hint;
+            lastTurnSpeechTimeSeconds = timeSeconds;
         }
 
         @Override

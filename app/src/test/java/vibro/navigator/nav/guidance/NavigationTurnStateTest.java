@@ -43,7 +43,7 @@ public class NavigationTurnStateTest {
         assertEquals(route.voiceHints.get(0), between.turnEvents.get(0).hint);
         assertEquals(NavigationTurnEvent.Type.PASSED, between.turnEvents.get(0).type);
         assertEquals(route.voiceHints.get(1), between.turnEvents.get(1).hint);
-        assertEquals(NavigationTurnEvent.Delivery.NOTIFICATION_ONLY, between.turnEvents.get(1).delivery);
+        assertEquals(NavigationTurnEvent.Delivery.AFTER_PREVIEW, between.turnEvents.get(1).delivery);
         assertEquals(route.voiceHints.get(1), state.maneuverCueHint(false, index, first + 4));
 
         var passed = state.evaluate(route, index, first + 10, 2, 5f, 7_000L, 0L);

@@ -28,6 +28,7 @@ import vibro.navigator.nav.voice.NavigationSpeechPlayback.Utterance;
 @Config(qualifiers = "en")
 public class NavigationSpeechPlaybackTest {
     private static final String EXIT_PROMPT = "Roundabout, exit two";
+    private static final String RIGHT_PREVIEW = "Then turn right.";
     private static final String FIRST_UTTERANCE = "maneuver-1";
     private static final String SECOND_UTTERANCE = "maneuver-2";
 
@@ -44,15 +45,15 @@ public class NavigationSpeechPlaybackTest {
         playback.speak(tts, new Utterance(EXIT_PROMPT, Kind.IMMEDIATE));
         playback.speak(tts, new Utterance("Slight right", Kind.PREPARATORY));
         assertEquals(EXIT_PROMPT, speechShadow.getLastSpokenText());
-        playback.finish(FIRST_UTTERANCE);
+        playback.finish(FIRST_UTTERANCE, true);
         assertEquals("Slight right", speechShadow.getLastSpokenText());
         assertNull(audioShadow.getLastAbandonedAudioFocusRequest());
 
         playback.speak(tts, new Utterance("Turn right", Kind.IMMEDIATE));
         assertEquals(TextToSpeech.QUEUE_FLUSH, speechShadow.getQueueMode());
-        playback.finish(SECOND_UTTERANCE);
+        playback.finish(SECOND_UTTERANCE, true);
         assertNull(audioShadow.getLastAbandonedAudioFocusRequest());
-        playback.finish("maneuver-3");
+        playback.finish("maneuver-3", true);
         assertNotNull(audioShadow.getLastAbandonedAudioFocusRequest());
         tts.shutdown();
     }
@@ -74,9 +75,9 @@ public class NavigationSpeechPlaybackTest {
         assertTrue(playback.clearReplacedRouteSpeech());
         playback.speak(tts, Utterance.roadInstruction(replacementText, Kind.IMMEDIATE, replacement, 4));
         assertEquals(replacementText, shadowOf(tts).getLastSpokenText());
-        playback.finish(FIRST_UTTERANCE);
+        playback.finish(FIRST_UTTERANCE, true);
         assertEquals(replacementText, shadowOf(tts).getLastSpokenText());
-        playback.finish(SECOND_UTTERANCE);
+        playback.finish(SECOND_UTTERANCE, true);
         assertEquals(replacementText, shadowOf(tts).getLastSpokenText());
         tts.shutdown();
     }
@@ -101,10 +102,10 @@ public class NavigationSpeechPlaybackTest {
 
         ShadowSystemClock.advanceBy(Duration.ofSeconds(1));
         playback.onTurnPassed(exit);
-        playback.finish(FIRST_UTTERANCE);
-        assertEquals("Then turn right.", speechShadow.getLastSpokenText());
+        playback.finish(FIRST_UTTERANCE, true);
+        assertEquals(RIGHT_PREVIEW, speechShadow.getLastSpokenText());
         assertNull(audioShadow.getLastAbandonedAudioFocusRequest());
-        playback.finish(SECOND_UTTERANCE);
+        playback.finish(SECOND_UTTERANCE, true);
         assertNotNull(audioShadow.getLastAbandonedAudioFocusRequest());
         tts.shutdown();
     }
@@ -125,13 +126,13 @@ public class NavigationSpeechPlaybackTest {
         playback.speak(tts, first);
         playback.speak(tts, deferred);
         playback.onTurnPassed(followUp);
-        playback.finish(FIRST_UTTERANCE);
+        playback.finish(FIRST_UTTERANCE, true);
         assertEquals(first.text(), shadowOf(tts).getLastSpokenText());
 
         playback.speak(tts, first);
         playback.speak(tts, deferred);
         ShadowSystemClock.advanceBy(Duration.ofSeconds(3));
-        playback.finish(SECOND_UTTERANCE);
+        playback.finish(SECOND_UTTERANCE, true);
         assertEquals(first.text(), shadowOf(tts).getLastSpokenText());
         assertNotNull(audioShadow.getLastAbandonedAudioFocusRequest());
         tts.shutdown();
@@ -152,9 +153,70 @@ public class NavigationSpeechPlaybackTest {
 
         assertFalse(playback.clearReplacedRouteSpeech());
         assertNull(audioShadow.getLastAbandonedAudioFocusRequest());
-        playback.finish(FIRST_UTTERANCE);
+        playback.finish(FIRST_UTTERANCE, true);
         assertEquals(warning.text(), shadowOf(tts).getLastSpokenText());
         assertNotNull(audioShadow.getLastAbandonedAudioFocusRequest());
+        tts.shutdown();
+    }
+
+    @Test
+    public void alertRefreshesAnUnplayedPreviewWithoutLosingItsPlaceInTheQueue() {
+        Context context = RuntimeEnvironment.getApplication();
+        AudioManager audio = (AudioManager) context.getSystemService(Context.AUDIO_SERVICE);
+        shadowOf(audio).setNextFocusRequestResponse(AudioManager.AUDIOFOCUS_REQUEST_GRANTED);
+        var playback = new NavigationSpeechPlayback(context);
+        var tts = new TextToSpeech(context, status -> { });
+        var exit = new VoiceHint(1, 13, 2, 20, 35);
+        var right = new VoiceHint(3, 5, 0, 60, 90);
+        var left = new VoiceHint(4, 2, 0, 100, -90);
+        playback.speak(tts, Utterance.roadInstruction(EXIT_PROMPT, Kind.IMMEDIATE, exit, 2));
+        playback.speak(tts, Utterance.roadInstruction(RIGHT_PREVIEW, Kind.FOLLOW_UP, right, 2));
+
+        ShadowSystemClock.advanceBy(Duration.ofMillis(1_500));
+        playback.speak(tts, new Utterance("In two seconds, turn right", Kind.IMMEDIATE, right, 2, true));
+        playback.speak(tts, Utterance.roadInstruction("Then turn left.", Kind.FOLLOW_UP, left, 3));
+        ShadowSystemClock.advanceBy(Duration.ofSeconds(1));
+        playback.finish(FIRST_UTTERANCE, true);
+
+        assertEquals("1 second, turn right", shadowOf(tts).getLastSpokenText());
+        tts.shutdown();
+    }
+
+    @Test
+    public void finishedPreviewSuppressesFallbackSpeech() {
+        Context context = RuntimeEnvironment.getApplication();
+        AudioManager audio = (AudioManager) context.getSystemService(Context.AUDIO_SERVICE);
+        shadowOf(audio).setNextFocusRequestResponse(AudioManager.AUDIOFOCUS_REQUEST_GRANTED);
+        var playback = new NavigationSpeechPlayback(context);
+        var tts = new TextToSpeech(context, status -> { });
+        var right = new VoiceHint(3, 5, 0, 60, 90);
+        var preview = Utterance.roadInstruction(RIGHT_PREVIEW, Kind.FOLLOW_UP, right, 2);
+        var alert = new Utterance("In two seconds, turn right", Kind.IMMEDIATE, right, 2, true);
+
+        playback.speak(tts, preview);
+        playback.speak(tts, alert);
+        assertEquals(preview.text(), shadowOf(tts).getLastSpokenText());
+        playback.finish(FIRST_UTTERANCE, true);
+        playback.speak(tts, alert);
+
+        assertEquals(preview.text(), shadowOf(tts).getLastSpokenText());
+        tts.shutdown();
+    }
+
+    @Test
+    public void failedPreviewLetsThePendingAlertSpeak() {
+        Context context = RuntimeEnvironment.getApplication();
+        AudioManager audio = (AudioManager) context.getSystemService(Context.AUDIO_SERVICE);
+        shadowOf(audio).setNextFocusRequestResponse(AudioManager.AUDIOFOCUS_REQUEST_GRANTED);
+        var playback = new NavigationSpeechPlayback(context);
+        var tts = new TextToSpeech(context, status -> { });
+        var right = new VoiceHint(3, 5, 0, 60, 90);
+
+        playback.speak(tts, Utterance.roadInstruction(RIGHT_PREVIEW, Kind.FOLLOW_UP, right, 2));
+        playback.speak(tts, new Utterance("In two seconds, turn right", Kind.IMMEDIATE, right, 2, true));
+        playback.finish(FIRST_UTTERANCE, false);
+
+        assertEquals("2 seconds, turn right", shadowOf(tts).getLastSpokenText());
         tts.shutdown();
     }
 }

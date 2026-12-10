@@ -15,6 +15,8 @@ public interface NavigationAlertSpeaker {
 
     void speakTurnPreview(@NonNull VoiceHint hint, double timeSeconds);
 
+    void speakTurnUnlessPreviewFinished(@NonNull VoiceHint hint, double timeSeconds, boolean preparatory);
+
     void onTurnPassed(@NonNull VoiceHint hint);
 
     void clearReplacedRouteSpeech();

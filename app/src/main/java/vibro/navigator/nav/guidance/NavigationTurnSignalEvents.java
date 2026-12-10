@@ -52,7 +52,7 @@ final class NavigationTurnSignalEvents {
             case IMMINENT:
                 events.add(NavigationTurnEvent.imminent(
                         signal.hint, signal.distanceMeters, signal.timeSeconds, signal.preparatory,
-                        signal.hint == previewed ? NavigationTurnEvent.Delivery.NOTIFICATION_ONLY
+                        signal.hint == previewed ? NavigationTurnEvent.Delivery.AFTER_PREVIEW
                                 : NavigationTurnEvent.Delivery.STANDARD));
                 break;
         }

@@ -53,6 +53,12 @@ public final class NavigationManeuverSpeaker implements NavigationAlertSpeaker {
                 NavigationManeuverSpeechFormatter.formatTurnPreview(appContext, hint), Kind.FOLLOW_UP, hint, timeSeconds));
     }
 
+    @Override
+    public void speakTurnUnlessPreviewFinished(@NonNull VoiceHint hint, double timeSeconds, boolean preparatory) {
+        speakUtterance(new Utterance(NavigationManeuverSpeechFormatter.formatTurnSpeech(appContext, hint, timeSeconds),
+                preparatory ? Kind.PREPARATORY : Kind.IMMEDIATE, hint, timeSeconds, true));
+    }
+
     private void speakRoadInstruction(VoiceHint hint, double timeSeconds, Kind kind) {
         speakUtterance(Utterance.roadInstruction(
                 NavigationManeuverSpeechFormatter.formatTurnSpeech(appContext, hint, timeSeconds), kind, hint, timeSeconds));

@@ -24,10 +24,11 @@ final class NavigationCloseManeuvers {
 
     TurnEventPlanner.Progress reconcileProgress(TurnEventPlanner.Progress progress, long nowMs,
             NavigationTurnManeuverCueState cues) {
-        if (preview != null && (progress.nextHintIdx > preview.hintIndex || nowMs >= preview.expiresAtMs)) {
+        // Keep the offer through a yield so expiry cannot trigger another preview for the same turn.
+        if (preview != null && progress.nextHintIdx > preview.hintIndex) {
             reset();
         }
-        Preview current = previewForCurrentHint(progress);
+        Preview current = recentPreviewForCurrentHint(progress, nowMs);
         var resolved = current == null ? progress : notifyVeryCloseTurn(progress, current.signal);
         cues.update(resolved.signals);
         if (current != null) {
@@ -53,8 +54,9 @@ final class NavigationCloseManeuvers {
     }
 
     @Nullable
-    private Preview previewForCurrentHint(TurnEventPlanner.Progress progress) {
-        return preview != null && progress.nextHintIdx == preview.hintIndex ? preview : null;
+    private Preview recentPreviewForCurrentHint(TurnEventPlanner.Progress progress, long nowMs) {
+        return preview != null && progress.nextHintIdx == preview.hintIndex && nowMs < preview.expiresAtMs
+                ? preview : null;
     }
 
     @Nullable
@@ -76,10 +78,10 @@ final class NavigationCloseManeuvers {
     List<NavigationTurnEvent> turnEvents(TurnEventPlanner.Progress progress,
             NavigationGuidanceHintSequence sequence, GeoJsonRoute route, PolylineIndex index,
             double along, int segment, float speed, boolean trustworthyProgress, long nowMs) {
-        Preview current = previewForCurrentHint(progress);
+        Preview current = recentPreviewForCurrentHint(progress, nowMs);
         var events = NavigationTurnSignalEvents.convert(progress.signals, current == null ? null : current.signal.hint);
         if (progress.notified5) {
-            if (current != null) {
+            if (preview != null && progress.nextHintIdx == preview.hintIndex) {
                 reset();
             }
             if (trustworthyProgress) {

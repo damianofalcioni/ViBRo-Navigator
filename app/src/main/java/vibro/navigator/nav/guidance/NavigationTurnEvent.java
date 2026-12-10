@@ -15,7 +15,7 @@ public final class NavigationTurnEvent {
     enum Delivery {
         STANDARD,
         SPEECH_ONLY,
-        NOTIFICATION_ONLY
+        AFTER_PREVIEW
     }
 
     @NonNull

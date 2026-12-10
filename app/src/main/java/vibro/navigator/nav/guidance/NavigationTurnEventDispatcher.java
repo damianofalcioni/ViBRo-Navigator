@@ -24,8 +24,13 @@ public final class NavigationTurnEventDispatcher {
         default void speakTurnPreview(@NonNull VoiceHint hint, double timeSeconds) {
         }
 
-        default void postTurnNotification(@NonNull VoiceHint hint, double distanceMeters, double timeSeconds) {
-            sendImminentTurnNotification(hint, distanceMeters, timeSeconds);
+        default void sendTurnNotificationAfterPreview(@NonNull VoiceHint hint, double distanceMeters,
+                double timeSeconds, boolean preparatory) {
+            if (preparatory) {
+                sendPreparatoryTurnNotification(hint, distanceMeters, timeSeconds);
+            } else {
+                sendImminentTurnNotification(hint, distanceMeters, timeSeconds);
+            }
         }
     }
 
@@ -65,8 +70,9 @@ public final class NavigationTurnEventDispatcher {
                 + " timeSeconds=" + event.timeSeconds);
         if (event.delivery == NavigationTurnEvent.Delivery.SPEECH_ONLY) {
             notificationSink.speakTurnPreview(hint, event.timeSeconds);
-        } else if (event.delivery == NavigationTurnEvent.Delivery.NOTIFICATION_ONLY) {
-            notificationSink.postTurnNotification(hint, event.distanceMeters, event.timeSeconds);
+        } else if (event.delivery == NavigationTurnEvent.Delivery.AFTER_PREVIEW) {
+            notificationSink.sendTurnNotificationAfterPreview(hint, event.distanceMeters, event.timeSeconds,
+                    event.preparatory);
         } else if (event.preparatory) {
             notificationSink.sendPreparatoryTurnNotification(hint, event.distanceMeters, event.timeSeconds);
         } else {

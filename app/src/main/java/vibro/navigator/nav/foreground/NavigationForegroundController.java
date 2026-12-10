@@ -27,8 +27,13 @@ public interface NavigationForegroundController {
     default void speakTurnPreview(@NonNull VoiceHint hint, double timeSeconds) {
     }
 
-    default void postTurnNotification(@NonNull VoiceHint hint, double distanceMeters, double timeSeconds) {
-        sendImminentTurnNotification(hint, distanceMeters, timeSeconds);
+    default void sendTurnNotificationAfterPreview(@NonNull VoiceHint hint, double distanceMeters,
+            double timeSeconds, boolean preparatory) {
+        if (preparatory) {
+            sendPreparatoryTurnNotification(hint, distanceMeters, timeSeconds);
+        } else {
+            sendImminentTurnNotification(hint, distanceMeters, timeSeconds);
+        }
     }
 
     default void onTurnPassed(@NonNull VoiceHint hint) {
