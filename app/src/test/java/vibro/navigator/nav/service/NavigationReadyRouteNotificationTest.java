@@ -33,6 +33,7 @@ public class NavigationReadyRouteNotificationTest {
         fixture.confirm();
         assertEquals(Collections.singletonList(TURN), fixture.foreground.posts);
         assertEquals(3, fixture.foreground.command);
+        assertEquals(1, fixture.foreground.speechStopsBeforeTurn);
         assertEquals(1, fixture.fastRequests);
         assertEquals("calculationMs=700 callbackWaitMs=100 confirmationWaitMs=200 applicationMs=0 totalMs=1050",
                 fixture.snapshot.timing.applicationCompleted());
@@ -58,6 +59,7 @@ public class NavigationReadyRouteNotificationTest {
         assertEquals(0, fixture.fastRequests);
         fixture.deliver();
         assertEquals(Arrays.asList(WARNING, TURN), fixture.foreground.posts);
+        assertEquals(1, fixture.foreground.speechStopsBeforeTurn);
         assertEquals("calculationMs=700 callbackWaitMs=500 confirmationWaitMs=0 applicationMs=0 totalMs=1250",
                 fixture.snapshot.timing.applicationCompleted());
     }
@@ -209,6 +211,11 @@ public class NavigationReadyRouteNotificationTest {
         private final List<String> posts = new ArrayList<>();
         private NavigationRerouteNotice notice;
         private int command;
+        private int speechStops;
+        private int speechStopsBeforeTurn;
+        @Override public void stopManeuverSpeech() {
+            speechStops++;
+        }
         @Override public void sendOffRouteNotification(NavigationRerouteNotice notice) {
             posts.add(WARNING);
             this.notice = notice;
@@ -216,6 +223,7 @@ public class NavigationReadyRouteNotificationTest {
         @Override public void sendImminentTurnNotification(VoiceHint hint, double distance, double time) {
             posts.add(TURN);
             command = hint.command;
+            speechStopsBeforeTurn = speechStops;
         }
     }
 }

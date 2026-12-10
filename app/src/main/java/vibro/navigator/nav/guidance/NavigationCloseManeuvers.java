@@ -14,33 +14,47 @@ final class NavigationCloseManeuvers {
     private static final double NORMAL_FIX_SECONDS = 3.0;
     private static final double FOLLOW_UP_LEAD_SECONDS = 2.0;
     private static final double FOLLOW_UP_MAX_SECONDS = 5.0;
+    private static final long PREVIEW_VALIDITY_MS = (long) (FOLLOW_UP_MAX_SECONDS * 1000);
 
-    @Nullable private TurnEventPlanner.TurnSignal announced;
-    private int announcedIndex;
+    @Nullable private Preview preview;
 
     void reset() {
-        announced = null;
+        preview = null;
     }
 
-    TurnEventPlanner.Progress reconcileProgress(TurnEventPlanner.Progress progress, int index,
+    TurnEventPlanner.Progress reconcileProgress(TurnEventPlanner.Progress progress, long nowMs,
             NavigationTurnManeuverCueState cues) {
-        TurnEventPlanner.TurnSignal signal = index == announcedIndex ? announced : null;
-        if (index >= announcedIndex) {
+        if (preview != null && (progress.nextHintIdx > preview.hintIndex || nowMs >= preview.expiresAtMs)) {
             reset();
         }
-        cues.update(progress.signals);
-        if (signal == null) {
+        Preview current = previewForCurrentHint(progress);
+        var resolved = current == null ? progress : notifyVeryCloseTurn(progress, current.signal);
+        cues.update(resolved.signals);
+        if (current != null) {
+            cues.update(List.of(current.signal));
+        }
+        return resolved;
+    }
+
+    private static TurnEventPlanner.Progress notifyVeryCloseTurn(TurnEventPlanner.Progress progress,
+            TurnEventPlanner.TurnSignal previewSignal) {
+        var decision = progress.decision;
+        if (progress.notified5 || decision.reason != NavigationGuidanceDecision.Reason.DISTANCE_UNRELIABLE
+                || !(decision.timeSeconds > 0.0 && decision.timeSeconds <= FOLLOW_UP_MAX_SECONDS)) {
             return progress;
         }
-        cues.update(List.of(signal));
-        var result = new ArrayList<TurnEventPlanner.TurnSignal>();
-        for (var candidate : progress.signals) {
-            if (candidate.hint != signal.hint) {
-                result.add(candidate);
-            }
-        }
+        // The preview already cleared the distance gate. Once this is the current turn, post its alert even
+        // if passing the first turn left less than the normal minimum notice distance.
+        var result = new ArrayList<>(progress.signals);
+        result.add(TurnEventPlanner.TurnSignal.imminent(previewSignal.hint, decision.distanceMeters,
+                decision.timeSeconds));
         return new TurnEventPlanner.Progress(progress.nextHintIdx, true, true, progress.advancedPastInstruction,
-                result, progress.decision);
+                result, decision.withTime(decision.timeSeconds, NavigationGuidanceDecision.Reason.CLOSEST_ALERT));
+    }
+
+    @Nullable
+    private Preview previewForCurrentHint(TurnEventPlanner.Progress progress) {
+        return preview != null && progress.nextHintIdx == preview.hintIndex ? preview : null;
     }
 
     @Nullable
@@ -59,39 +73,42 @@ final class NavigationCloseManeuvers {
                 && travel.secondsTo(sequence.hintAlongTrackMeters().get(next)) <= APPROACH_SECONDS;
     }
 
-    List<TurnEventPlanner.TurnSignal> withFollowUp(TurnEventPlanner.Progress progress,
+    List<NavigationTurnEvent> turnEvents(TurnEventPlanner.Progress progress,
             NavigationGuidanceHintSequence sequence, GeoJsonRoute route, PolylineIndex index,
-            double along, int segment, float speed, boolean trustworthyProgress) {
-        if (!trustworthyProgress || !progress.notified5) {
-            return progress.signals;
+            double along, int segment, float speed, boolean trustworthyProgress, long nowMs) {
+        Preview current = previewForCurrentHint(progress);
+        var events = NavigationTurnSignalEvents.convert(progress.signals, current == null ? null : current.signal.hint);
+        if (progress.notified5) {
+            if (current != null) {
+                reset();
+            }
+            if (trustworthyProgress) {
+                appendSpokenPreview(events, sequence, new Travel(route, index, along, segment,
+                        RouteMotionEstimate.speedOnly(speed)), nowMs);
+            }
         }
-        var followUp = announceIfNeeded(sequence, new Travel(route, index, along, segment,
-                RouteMotionEstimate.speedOnly(speed)));
-        if (followUp == null) {
-            return progress.signals;
-        }
-        var signals = new ArrayList<>(progress.signals);
-        signals.add(followUp);
-        return signals;
+        return events;
     }
 
-    @Nullable
-    private TurnEventPlanner.TurnSignal announceIfNeeded(NavigationGuidanceHintSequence sequence, Travel travel) {
+    private void appendSpokenPreview(List<NavigationTurnEvent> events, NavigationGuidanceHintSequence sequence,
+            Travel travel, long nowMs) {
         int next = sequence.nextIndex();
-        if (announced != null || !isClosePair(sequence, next, travel)
+        if (preview != null || !isClosePair(sequence, next, travel)
                 || travel.secondsTo(sequence.hintAlongTrackMeters().get(next)) > FOLLOW_UP_LEAD_SECONDS) {
-            return null;
+            return;
         }
         double target = sequence.hintAlongTrackMeters().get(next + 1);
         double distance = target - travel.along;
         double seconds = travel.secondsTo(target);
         if (seconds > FOLLOW_UP_MAX_SECONDS
                 || !TurnDistanceReliability.isImminentReliable(distance, travel.motion.speedMps, seconds)) {
-            return null;
+            return;
         }
-        announcedIndex = next + 1;
-        announced = TurnEventPlanner.TurnSignal.imminent(sequence.hints().get(announcedIndex), distance, seconds);
-        return announced;
+        var hint = sequence.hints().get(next + 1);
+        preview = new Preview(next + 1, TurnEventPlanner.TurnSignal.imminent(hint, distance, seconds),
+                nowMs + PREVIEW_VALIDITY_MS);
+        events.add(NavigationTurnEvent.imminent(hint, distance, seconds, false,
+                NavigationTurnEvent.Delivery.SPEECH_ONLY));
     }
 
     private static boolean isClosePair(NavigationGuidanceHintSequence sequence, int first, Travel travel) {
@@ -104,6 +121,8 @@ final class NavigationCloseManeuvers {
         double end = sequence.hintAlongTrackMeters().get(second);
         return end > start && travel.secondsBetween(start, end) <= NORMAL_FIX_SECONDS;
     }
+
+    private record Preview(int hintIndex, TurnEventPlanner.TurnSignal signal, long expiresAtMs) {}
 
     private record Travel(GeoJsonRoute route, PolylineIndex index, double along, int segment, RouteMotionEstimate motion) {
         double secondsTo(double target) {

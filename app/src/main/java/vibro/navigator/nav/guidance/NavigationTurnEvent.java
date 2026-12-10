@@ -12,6 +12,12 @@ public final class NavigationTurnEvent {
         INITIAL
     }
 
+    enum Delivery {
+        STANDARD,
+        SPEECH_ONLY,
+        NOTIFICATION_ONLY
+    }
+
     @NonNull
     public final Type type;
     @NonNull
@@ -19,35 +25,37 @@ public final class NavigationTurnEvent {
     public final double distanceMeters;
     public final double timeSeconds;
     final boolean preparatory;
+    final Delivery delivery;
 
     private NavigationTurnEvent(@NonNull Type type, @NonNull VoiceHint hint, double distanceMeters, double timeSeconds,
-            boolean preparatory) {
+            boolean preparatory, Delivery delivery) {
         this.type = type;
         this.hint = hint;
         this.distanceMeters = distanceMeters;
         this.timeSeconds = timeSeconds;
         this.preparatory = preparatory;
+        this.delivery = delivery;
     }
 
     @NonNull
     public static NavigationTurnEvent passed(@NonNull VoiceHint hint) {
-        return new NavigationTurnEvent(Type.PASSED, hint, 0.0, 0.0, false);
+        return new NavigationTurnEvent(Type.PASSED, hint, 0.0, 0.0, false, Delivery.STANDARD);
     }
 
     @NonNull
     public static NavigationTurnEvent imminent(@NonNull VoiceHint hint, double distanceMeters, double timeSeconds) {
-        return imminent(hint, distanceMeters, timeSeconds, false);
+        return imminent(hint, distanceMeters, timeSeconds, false, Delivery.STANDARD);
     }
 
     @NonNull
     static NavigationTurnEvent imminent(@NonNull VoiceHint hint, double distanceMeters, double timeSeconds,
-            boolean preparatory) {
-        return new NavigationTurnEvent(Type.IMMINENT, hint, distanceMeters, timeSeconds, preparatory);
+            boolean preparatory, Delivery delivery) {
+        return new NavigationTurnEvent(Type.IMMINENT, hint, distanceMeters, timeSeconds, preparatory, delivery);
     }
 
     @NonNull
     public static NavigationTurnEvent initial(@NonNull VoiceHint hint, double distanceMeters, double timeSeconds) {
-        return new NavigationTurnEvent(Type.INITIAL, hint, distanceMeters, timeSeconds, false);
+        return new NavigationTurnEvent(Type.INITIAL, hint, distanceMeters, timeSeconds, false, Delivery.STANDARD);
     }
 
     @NonNull

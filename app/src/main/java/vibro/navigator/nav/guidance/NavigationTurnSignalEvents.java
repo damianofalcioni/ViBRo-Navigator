@@ -1,7 +1,11 @@
 package vibro.navigator.nav.guidance;
 
+import androidx.annotation.Nullable;
+
 import java.util.ArrayList;
 import java.util.List;
+
+import vibro.navigator.nav.route.VoiceHint;
 
 /** Definitive arrival comes only from arrival confirmation, never from an ETA hint signal. */
 final class NavigationTurnSignalEvents {
@@ -11,28 +15,30 @@ final class NavigationTurnSignalEvents {
 
     static List<NavigationTurnEvent> single(TurnEventPlanner.TurnSignal signal) {
         List<NavigationTurnEvent> result = empty();
-        append(result, signal);
+        append(result, signal, null);
         return result;
     }
 
-    static List<NavigationTurnEvent> convert(List<TurnEventPlanner.TurnSignal> signals) {
+    static List<NavigationTurnEvent> convert(List<TurnEventPlanner.TurnSignal> signals, @Nullable VoiceHint previewed) {
         List<NavigationTurnEvent> events = empty();
         for (TurnEventPlanner.TurnSignal signal : signals) {
-            append(events, signal);
+            append(events, signal, previewed);
         }
         return events;
     }
 
     static boolean containsImminent(List<NavigationTurnEvent> events) {
         for (NavigationTurnEvent event : events) {
-            if (event.type == NavigationTurnEvent.Type.IMMINENT) {
+            if (event.type == NavigationTurnEvent.Type.IMMINENT
+                    && event.delivery != NavigationTurnEvent.Delivery.SPEECH_ONLY) {
                 return true;
             }
         }
         return false;
     }
 
-    private static void append(List<NavigationTurnEvent> events, TurnEventPlanner.TurnSignal signal) {
+    private static void append(List<NavigationTurnEvent> events, TurnEventPlanner.TurnSignal signal,
+            @Nullable VoiceHint previewed) {
         if (NavigationTurnManeuverCueState.isSyntheticArrivalHint(signal.hint)) {
             return;
         }
@@ -45,7 +51,9 @@ final class NavigationTurnSignalEvents {
                 break;
             case IMMINENT:
                 events.add(NavigationTurnEvent.imminent(
-                        signal.hint, signal.distanceMeters, signal.timeSeconds, signal.preparatory));
+                        signal.hint, signal.distanceMeters, signal.timeSeconds, signal.preparatory,
+                        signal.hint == previewed ? NavigationTurnEvent.Delivery.NOTIFICATION_ONLY
+                                : NavigationTurnEvent.Delivery.STANDARD));
                 break;
         }
     }

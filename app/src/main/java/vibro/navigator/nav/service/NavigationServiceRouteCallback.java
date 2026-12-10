@@ -137,7 +137,7 @@ public final class NavigationServiceRouteCallback implements NavigationRouteExec
             long beganAt
     ) {
         long routeAppliedAtElapsedMs = routeAppliedLocationRequester.requestFastLocationUpdates();
-        turnEventDispatcher.dispatch(NavigationSessionResourceAdapter.applyRouteResult(
+        List<NavigationTurnEvent> events = NavigationSessionResourceAdapter.applyRouteResult(
                 navigationSession,
                 textResources,
                 snapshot,
@@ -145,7 +145,9 @@ public final class NavigationServiceRouteCallback implements NavigationRouteExec
                 beganAt,
                 routeAppliedAtElapsedMs,
                 singleInstructionModeProvider.isSingleInstructionModeEnabled()
-        ));
+        );
+        foregroundController.stopManeuverSpeech();
+        turnEventDispatcher.dispatch(events);
         orientationController.maybeSendStationaryOrientationNotification(navigationSession, foregroundController);
         stateEmitter.run();
         runQueuedRouteRecalculation("Re-running queued route recalculation after previous request finished");
@@ -159,6 +161,7 @@ public final class NavigationServiceRouteCallback implements NavigationRouteExec
                 routeAppliedAtElapsedMs,
                 singleInstructionModeProvider.isSingleInstructionModeEnabled()
         );
+        foregroundController.stopManeuverSpeech();
         if (events.isEmpty() && rerouteNotice != null && !navigationSession.isPaused()) {
             foregroundController.sendOffRouteNotification(rerouteNotice.asNotificationOnly());
         }

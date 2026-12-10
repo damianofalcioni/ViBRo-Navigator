@@ -17,6 +17,13 @@ public final class NavigationTurnEventDispatcher {
         default void sendPreparatoryTurnNotification(@NonNull VoiceHint hint, double distanceMeters, double timeSeconds) {
             sendImminentTurnNotification(hint, distanceMeters, timeSeconds);
         }
+
+        default void speakTurnPreview(@NonNull VoiceHint hint, double timeSeconds) {
+        }
+
+        default void postTurnNotification(@NonNull VoiceHint hint, double distanceMeters, double timeSeconds) {
+            sendImminentTurnNotification(hint, distanceMeters, timeSeconds);
+        }
     }
 
     private static final String TAG = "NavTurnEvents";
@@ -52,7 +59,11 @@ public final class NavigationTurnEventDispatcher {
                 + " hintTrackIndex=" + hint.indexInTrack + " command=" + hint.command
                 + " distanceMeters=" + event.distanceMeters
                 + " timeSeconds=" + event.timeSeconds);
-        if (event.preparatory) {
+        if (event.delivery == NavigationTurnEvent.Delivery.SPEECH_ONLY) {
+            notificationSink.speakTurnPreview(hint, event.timeSeconds);
+        } else if (event.delivery == NavigationTurnEvent.Delivery.NOTIFICATION_ONLY) {
+            notificationSink.postTurnNotification(hint, event.distanceMeters, event.timeSeconds);
+        } else if (event.preparatory) {
             notificationSink.sendPreparatoryTurnNotification(hint, event.distanceMeters, event.timeSeconds);
         } else {
             notificationSink.sendImminentTurnNotification(hint, event.distanceMeters, event.timeSeconds);

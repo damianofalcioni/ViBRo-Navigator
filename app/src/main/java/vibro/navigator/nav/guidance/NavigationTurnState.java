@@ -155,7 +155,7 @@ public final class NavigationTurnState {
         );
         guidanceHints.advanceTo(progress.nextHintIdx);
         syncNextRouteHintIndex(route);
-        progress = closeManeuvers.reconcileProgress(progress, guidanceHints.nextIndex(), maneuverCueState);
+        progress = closeManeuvers.reconcileProgress(progress, nowMs, maneuverCueState);
         notified20 = progress.notified20;
         notified5 = progress.notified5;
         if (canAdvance) {
@@ -190,11 +190,11 @@ public final class NavigationTurnState {
                 closeManeuvers.fastIntervalReason(guidanceHints, route, polylineIndex, alongTrackMeters,
                         currentSegmentIndex, speedMps, accelerationMps2)
         );
-        var signals = closeManeuvers.withFollowUp(progress, guidanceHints, route, polylineIndex, alongTrackMeters,
-                currentSegmentIndex, speedMps, canAdvance && canAnnounce);
+        var events = closeManeuvers.turnEvents(progress, guidanceHints, route, polylineIndex, alongTrackMeters,
+                currentSegmentIndex, speedMps, canAdvance && canAnnounce, nowMs);
         diagnostics.record(progress.decision, suggestedUpdateIntervalMs, updateScheduler.intervalReason(),
-                canAnnounce, signals.size(), nowMs);
-        return new Progress(NavigationTurnSignalEvents.convert(signals), suggestedUpdateIntervalMs);
+                canAnnounce, events.size(), nowMs);
+        return new Progress(events, suggestedUpdateIntervalMs);
     }
 
     @NonNull

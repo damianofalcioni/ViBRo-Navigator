@@ -18,4 +18,6 @@ public interface NavigationAlertSpeaker {
     void speakOffRoute(@NonNull NavigationRerouteNotice rerouteNotice);
 
     void speakWrongDirection();
+
+    void stop();
 }

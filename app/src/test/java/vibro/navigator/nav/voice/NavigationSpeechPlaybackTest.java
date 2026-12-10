@@ -49,6 +49,30 @@ public class NavigationSpeechPlaybackTest {
     }
 
     @Test
+    public void routeReplacementClearsTheDeferredTurnAndIgnoresTheOldCompletionCallback() {
+        Context context = RuntimeEnvironment.getApplication();
+        AudioManager audio = (AudioManager) context.getSystemService(Context.AUDIO_SERVICE);
+        shadowOf(audio).setNextFocusRequestResponse(AudioManager.AUDIOFOCUS_REQUEST_GRANTED);
+        var playback = new NavigationSpeechPlayback(context);
+        var tts = new TextToSpeech(context, status -> { });
+        var exit = new VoiceHint(1, 13, 2, 20, 35);
+        var followUp = new VoiceHint(3, 5, 0, 60, 90);
+        var replacement = new VoiceHint(2, 2, 0, 40, -90);
+        playback.speak(tts, Utterance.roadInstruction("Old exit", false, exit, 2));
+        playback.speak(tts, Utterance.roadInstruction("Old follow-up", false, followUp, 3));
+
+        String replacementText = "Replacement turn";
+        playback.reset();
+        playback.speak(tts, Utterance.roadInstruction(replacementText, false, replacement, 4));
+        assertEquals(replacementText, shadowOf(tts).getLastSpokenText());
+        playback.finish("maneuver-1");
+        assertEquals(replacementText, shadowOf(tts).getLastSpokenText());
+        playback.finish("maneuver-2");
+        assertEquals(replacementText, shadowOf(tts).getLastSpokenText());
+        tts.shutdown();
+    }
+
+    @Test
     public void imminentFollowUpWaitsForExitAndSupersedesItsPreparatorySpeech() {
         Context context = RuntimeEnvironment.getApplication();
         AudioManager audio = (AudioManager) context.getSystemService(Context.AUDIO_SERVICE);

@@ -87,6 +87,7 @@ public final class NavigationManeuverSpeaker implements NavigationAlertSpeaker {
         speakPendingIfReady();
     }
 
+    @Override
     public synchronized void stop() {
         pendingUtterance = null;
         playback.reset();

@@ -34,12 +34,15 @@ public class NavigationTurnStateTest {
         var followUp = state.evaluate(route, index, first - 5, 0, 5f, 4_000L, 0L);
         assertEquals(1, followUp.turnEvents.size());
         assertEquals(route.voiceHints.get(1), followUp.turnEvents.get(0).hint);
+        assertEquals(NavigationTurnEvent.Delivery.SPEECH_ONLY, followUp.turnEvents.get(0).delivery);
         assertEquals(route.voiceHints.get(0), state.maneuverCueHint(false, index, first - 5));
 
-        var between = state.evaluate(route, index, first + 1, 1, 5f, 5_000L, 0L);
+        var between = state.evaluate(route, index, first + 4, 1, 5f, 6_000L, 0L);
         assertEquals(1_000L, between.suggestedUpdateIntervalMs);
-        assertTrue(between.turnEvents.isEmpty());
-        assertEquals(route.voiceHints.get(1), state.maneuverCueHint(false, index, first + 1));
+        assertEquals(1, between.turnEvents.size());
+        assertEquals(route.voiceHints.get(1), between.turnEvents.get(0).hint);
+        assertEquals(NavigationTurnEvent.Delivery.NOTIFICATION_ONLY, between.turnEvents.get(0).delivery);
+        assertEquals(route.voiceHints.get(1), state.maneuverCueHint(false, index, first + 4));
 
         var passed = state.evaluate(route, index, first + 10, 2, 5f, 7_000L, 0L);
         assertTrue(passed.turnEvents.stream().noneMatch(event -> event.type == NavigationTurnEvent.Type.IMMINENT));

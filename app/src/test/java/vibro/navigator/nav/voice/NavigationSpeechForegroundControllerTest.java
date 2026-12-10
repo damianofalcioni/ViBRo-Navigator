@@ -83,6 +83,43 @@ public class NavigationSpeechForegroundControllerTest {
     }
 
     @Test
+    public void closeTurnPreviewLeavesTheFirstNotificationAndAlertsAgainAfterYielding() {
+        var foreground = new RecordingForegroundController();
+        var speaker = new RecordingAlertSpeaker();
+        var controller = new NavigationSpeechForegroundController(foreground, speaker);
+        var dispatcher = new NavigationTurnEventDispatcher(new NavigationServiceTurnNotificationSink(controller));
+        var left = new VoiceHint(1, 2, 0, 14, -90);
+        var right = new VoiceHint(2, 5, 0, 222, 90);
+        var route = new GeoJsonRoute(
+                Arrays.asList(new LatLon(0, 0), new LatLon(0, .001), new LatLon(.000126, .001),
+                        new LatLon(.000126, .003)), Arrays.asList(left, right), 70, 347);
+        var index = new PolylineIndex(route.track);
+        var state = new NavigationTurnState();
+        state.onRouteApplied(route, index, Collections.emptyList(), null, 5f, 4f);
+        double first = index.distanceAtPointIndex(1);
+
+        dispatcher.dispatch(state.evaluate(route, index, first - 20, 0, 5f, 1_000L, 0L).turnEvents);
+        dispatcher.dispatch(state.evaluate(route, index, first - 5, 0, 5f, 4_000L, 0L).turnEvents);
+
+        assertEquals(1, foreground.turnNotifications);
+        assertEquals(left, foreground.lastTurnHint);
+        assertEquals(2, speaker.turnSpeechCalls);
+        assertEquals(right, speaker.lastTurnHint);
+
+        dispatcher.dispatch(state.evaluate(route, index, first + 2, 1, 0f, Float.NaN,
+                true, false, 6_000L, 0L, false).turnEvents);
+        dispatcher.dispatch(state.evaluate(route, index, first + 2, 1, 0f, Float.NaN,
+                true, false, 26_000L, 0L, false).turnEvents);
+        assertEquals(1, foreground.turnNotifications);
+
+        dispatcher.dispatch(state.evaluate(route, index, first + 4, 1, 2.5f, 27_000L, 0L).turnEvents);
+        assertEquals(2, foreground.turnNotifications);
+        assertEquals(right, foreground.lastTurnHint);
+        assertEquals(3, speaker.turnSpeechCalls);
+        assertEquals(right, speaker.lastTurnHint);
+    }
+
+    @Test
     public void sendAlertNotificationsDelegatesAndSpeaksMatchingAlert() {
         RecordingForegroundController foregroundController = new RecordingForegroundController();
         RecordingAlertSpeaker speaker = new RecordingAlertSpeaker();
@@ -198,6 +235,10 @@ public class NavigationSpeechForegroundControllerTest {
         @Override
         public void speakWrongDirection() {
             wrongDirectionSpeechCalls++;
+        }
+
+        @Override
+        public void stop() {
         }
     }
 }
