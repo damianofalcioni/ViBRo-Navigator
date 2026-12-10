@@ -139,6 +139,60 @@ public class NavigationRoadOrientationCueTest extends NavigationSessionRouteStat
     }
 
     @Test
+    public void shortRoundaboutAlertFollowsTheCurvedApproachBeyondTwentyMeters() {
+        var source = rightExitRoundaboutRoute();
+        var track = new ArrayList<>(source.track);
+        track.addAll(1, Arrays.asList(new LatLon(0.00012, 0.00065), new LatLon(0.00012, 0.00080)));
+        VoiceHint exit = source.voiceHints.get(0).afterTrackPointInsertion(1).afterTrackPointInsertion(2);
+        var state = routeState(new GeoJsonRoute(track, Collections.singletonList(exit), 24, source.trackLengthMeters));
+        var approaching = location(0.00012, 0.00075, 5_000L);
+        var evaluation = evaluate(state, approaching);
+        assertTrue(evaluation.turnEvents.stream().anyMatch(event -> event.type == NavigationTurnEvent.Type.IMMINENT
+                && event.hint == exit && event.timeSeconds <= 5.0));
+
+        var display = routedDisplay(state, approaching);
+        var compass = display.routeStatus.compassState;
+        float routeHeading = state.currentDisplayBearingDegrees(approaching).floatValue();
+        assertTrue(routeHeading > 105f);
+        assertNotNull(compass.orientationCue);
+        assertEquals(routeHeading, compass.displayMode.headingDegrees, 0.1f);
+        assertEquals(routeHeading, compass.orientationCue.targetHeadingDegrees, 0.1f);
+
+        var locationHeading = NavStateCompassHeadingComposer.withHeading(
+                display, 90.0, 7f, NavigationHeadingSource.LOCATION).routeStatus.compassState;
+        assertEquals(90f, locationHeading.displayMode.headingDegrees, 0.1f);
+        assertEquals(routeHeading, locationHeading.orientationCue.targetHeadingDegrees, 0.1f);
+    }
+
+    @Test
+    public void distantRoundTripRoundaboutCueAlignsWithDisplayHeading() {
+        var source = rightExitRoundaboutRoute();
+        var track = new ArrayList<>(source.track);
+        track.addAll(1, Arrays.asList(new LatLon(0, 0.00038), new LatLon(0.000027, 0.00040),
+                new LatLon(0.000027, 0.00044), new LatLon(0, 0.00046)));
+        VoiceHint exit = source.voiceHints.get(0);
+        for (int i = 1; i <= 4; i++) {
+            exit = exit.afterTrackPointInsertion(i);
+        }
+        var state = routeState(new GeoJsonRoute(track, Collections.singletonList(exit),
+                source.totalTimeSeconds, source.trackLengthMeters));
+        var approaching = location(0.0000135, 0.00039, 5_000L);
+        Double routeHeading = state.currentDisplayBearingDegrees(approaching);
+        var display = state.advanceDisplayState(NavigationDisplaySnapshot.builder(TestNavigationTextResources.metric())
+                .location(approaching, 5f, false, approaching.getAccuracy())
+                .heading(routeHeading, 0f, NavigationHeadingSource.ROUTE)
+                .timing(NavState.NO_DEADLINE, approaching.getTime())
+                .build(), true);
+        var compass = NavStateCompassHeadingComposer.withHeading(display, routeHeading, 0f, NavigationHeadingSource.ROUTE)
+                .routeStatus.compassState;
+
+        assertNotNull(compass.orientationCue);
+        assertNull(compass.orientationCue.routeReferenceHeadingDegrees);
+        assertEquals(routeHeading.floatValue(), compass.displayMode.headingDegrees, 0.1f);
+        assertEquals(routeHeading.floatValue(), compass.orientationCue.targetHeadingDegrees, 0.1f);
+    }
+
+    @Test
     public void shortRoundaboutStartsFastPollingBeforeAThreeSecondFixCanSkipIt() {
         NavigationSessionRouteState state = roundaboutState(60, 13, true);
         NavigationLocation fartherAway = location(0, 0.00045, 2_000L);

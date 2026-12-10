@@ -121,10 +121,10 @@ public class NavigationBeelineOrientationCueTest {
         PolylineIndex.Match match = index.match(ORIGIN, -1);
         var text = TestNavigationTextResources.metric();
         var before = NavigationDisplaySnapshot.builder(text).heading(0.0, null).build();
-        assertNotNull(memory.resolveOrientationCue(before, maneuver, index, match, Collections.emptyList()));
+        assertNotNull(memory.resolveOrientationCue(before, maneuver, index, match, Collections.emptyList(), 90f));
         assertEquals(0f, memory.resolveDirectGuidanceCue(fix(ORIGIN, 1_000L), STOP).targetHeadingDegrees, 0.01f);
         var after = NavigationDisplaySnapshot.builder(text).heading(180.0, null).build();
-        assertEquals(270f, memory.resolveOrientationCue(after, maneuver, index, match, Collections.emptyList())
+        assertEquals(270f, memory.resolveOrientationCue(after, maneuver, index, match, Collections.emptyList(), 90f)
                 .targetHeadingDegrees, 0.01f);
     }
 

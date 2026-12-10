@@ -24,18 +24,19 @@ final class RoundaboutOrientationCue {
 
     @Nullable
     static CompassOrientationCue resolve(@Nullable VoiceHint maneuver, @NonNull PolylineIndex index,
-            @NonNull PolylineIndex.Match match, @NonNull List<VoiceHint> routeHints, boolean moving, float speedMps) {
+            @NonNull PolylineIndex.Match match, @NonNull List<VoiceHint> routeHints, boolean moving, float speedMps,
+            float routeDisplayBearing) {
         VoiceHint shortRoundabout = moving
                 ? RoundaboutTraversal.shortTraversalAtOrAhead(routeHints, index, match.alongTrackMeters) : null;
         if (shortRoundabout != null && match.alongTrackMeters >= index.distanceAtPointIndex(shortRoundabout.indexInTrack)) {
             return followShortTraversal(shortRoundabout, index, match, speedMps);
         }
-        return previewRoundabout(maneuver, index, match, moving, speedMps);
+        return previewRoundabout(maneuver, index, match, moving, speedMps, routeDisplayBearing);
     }
 
     @Nullable
     private static CompassOrientationCue previewRoundabout(@Nullable VoiceHint maneuver, PolylineIndex index,
-            PolylineIndex.Match match, boolean moving, float speedMps) {
+            PolylineIndex.Match match, boolean moving, float speedMps, float routeDisplayBearing) {
         if (maneuver == null) {
             return null;
         }
@@ -48,18 +49,20 @@ final class RoundaboutOrientationCue {
         if (RoundaboutTraversal.isLong(exit - entry)) {
             return new CompassOrientationCue(bearingAlongRoute(index, exit, exit + EXIT_LOOKAHEAD_METERS, segmentBearing));
         }
-        return approachCue(maneuver, index, match, moving, speedMps, entry);
+        return moving ? approachCue(maneuver, index, match, speedMps, entry, routeDisplayBearing)
+                : new CompassOrientationCue(segmentBearing);
     }
 
     private static CompassOrientationCue approachCue(VoiceHint roundabout, PolylineIndex index,
-            PolylineIndex.Match match, boolean moving, float speedMps, double entry) {
-        float segmentBearing = (float) match.segmentBearingDegrees;
-        if (moving && RoundaboutTraversal.isShortTraversal(roundabout, index)
+            PolylineIndex.Match match, float speedMps, double entry, float routeDisplayBearing) {
+        if (RoundaboutTraversal.isShortTraversal(roundabout, index)
                 && match.alongTrackMeters + localLookaheadMeters(speedMps) > entry) {
             return followShortTraversal(roundabout, index, match, speedMps);
         }
-        return moving ? CompassOrientationCue.forLocalRoute(segmentBearing, segmentBearing)
-                : new CompassOrientationCue(segmentBearing);
+        float segmentBearing = (float) match.segmentBearingDegrees;
+        return entry - match.alongTrackMeters <= MAX_LOCAL_LOOKAHEAD_METERS
+                ? CompassOrientationCue.forLocalRoute(segmentBearing, segmentBearing)
+                : new CompassOrientationCue(routeDisplayBearing);
     }
 
     private static CompassOrientationCue followShortTraversal(VoiceHint roundabout, PolylineIndex index,

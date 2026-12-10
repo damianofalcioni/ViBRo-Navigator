@@ -120,6 +120,7 @@ public final class NavigationSessionRouteDisplayState {
                 route,
                 polylineIndex,
                 match,
+                (float) geometryState.displayBearingDegrees(match),
                 showNextManeuverCue,
                 directGuidanceTarget
         );
@@ -288,6 +289,7 @@ public final class NavigationSessionRouteDisplayState {
             @NonNull GeoJsonRoute route,
             @NonNull PolylineIndex polylineIndex,
             @NonNull PolylineIndex.Match match,
+            float routeDisplayBearing,
             boolean showNextManeuverCue,
             @Nullable LatLon directGuidanceTarget
     ) {
@@ -307,7 +309,8 @@ public final class NavigationSessionRouteDisplayState {
                 turnState.maneuverCueHint(showNextManeuverCue, polylineIndex, match.alongTrackMeters),
                 polylineIndex,
                 match,
-                route.voiceHints
+                route.voiceHints,
+                routeDisplayBearing
         );
     }
 
