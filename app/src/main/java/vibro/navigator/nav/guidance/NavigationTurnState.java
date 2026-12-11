@@ -188,10 +188,11 @@ public final class NavigationTurnState {
                 restartIntervalRamp,
                 nowMs,
                 closeManeuvers.fastIntervalReason(guidanceHints, route, polylineIndex, alongTrackMeters,
-                        currentSegmentIndex, speedMps, accelerationMps2)
+                        currentSegmentIndex, RouteMotionEstimate.withAcceleration(speedMps, accelerationMps2), progress,
+                        updateScheduler.earliestApproachSeconds(progress.decision.distanceMeters, speedMps, nowMs))
         );
         var events = closeManeuvers.turnEvents(progress, guidanceHints, route, polylineIndex, alongTrackMeters,
-                currentSegmentIndex, speedMps, canAdvance && canAnnounce, nowMs);
+                currentSegmentIndex, speedMps, canAdvance && canAnnounce, nowMs, singleInstructionMode);
         diagnostics.record(progress.decision, suggestedUpdateIntervalMs, updateScheduler.intervalReason(),
                 canAnnounce, events.size(), nowMs);
         return new Progress(events, suggestedUpdateIntervalMs);

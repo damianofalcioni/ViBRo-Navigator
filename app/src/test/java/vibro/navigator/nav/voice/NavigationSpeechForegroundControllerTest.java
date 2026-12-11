@@ -144,6 +144,42 @@ public class NavigationSpeechForegroundControllerTest {
     }
 
     @Test
+    public void closeRoundaboutEntryPostsAnEarlyDirectionalAlertAndKeepsTheBendsCue() {
+        assertRoundaboutPreview(5_000L, false);
+        assertRoundaboutPreview(20_000L, true);
+    }
+
+    private static void assertRoundaboutPreview(long passageTimeMs, boolean singleInstructionMode) {
+        var foreground = new RecordingForegroundController();
+        var speaker = new RecordingAlertSpeaker();
+        var controller = new NavigationSpeechForegroundController(foreground, speaker);
+        var dispatcher = new NavigationTurnEventDispatcher(new NavigationServiceTurnNotificationSink(controller));
+        var bend = new VoiceHint(1, 6, 0, 8, 24);
+        var roundabout = new VoiceHint(2, 13, 2, 80, -110);
+        var route = new GeoJsonRoute(
+                Arrays.asList(new LatLon(0, 0), new LatLon(0, .001), new LatLon(0, .00107),
+                        new LatLon(.001, .00107)), Arrays.asList(bend, roundabout), 45, 230);
+        var index = new PolylineIndex(route.track);
+        var state = new NavigationTurnState();
+        state.onRouteApplied(route, index, Collections.emptyList(), null, 6f, 3f);
+        double first = index.distanceAtPointIndex(1);
+
+        dispatcher.dispatch(state.evaluate(route, index, first - 20, 0, 6f, 1_000L, 0L, singleInstructionMode).turnEvents);
+        dispatcher.dispatch(state.evaluate(route, index, first - 8, 0, 6f, 3_000L, 0L, singleInstructionMode).turnEvents);
+        assertEquals(2, foreground.turnNotifications);
+        assertEquals(roundabout, foreground.lastTurnHint);
+        assertEquals(bend, state.maneuverCueHint(false, index, first - 8));
+        assertEquals(1, speaker.previewSpeechCalls);
+
+        dispatcher.dispatch(state.evaluate(route, index, first + 3, 1, 6f, passageTimeMs, 0L,
+                singleInstructionMode).turnEvents);
+        assertEquals(2, foreground.turnNotifications);
+        assertEquals(roundabout, state.maneuverCueHint(false, index, first + 3));
+        assertEquals(singleInstructionMode ? 0 : 1, speaker.conditionalSpeechCalls);
+        assertEquals(singleInstructionMode ? 2 : 1, speaker.turnSpeechCalls);
+    }
+
+    @Test
     public void sendAlertNotificationsDelegatesAndSpeaksMatchingAlert() {
         RecordingForegroundController foregroundController = new RecordingForegroundController();
         RecordingAlertSpeaker speaker = new RecordingAlertSpeaker();

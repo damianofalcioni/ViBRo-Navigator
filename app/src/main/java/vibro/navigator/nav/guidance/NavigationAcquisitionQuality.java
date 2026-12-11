@@ -1,5 +1,7 @@
 package vibro.navigator.nav.guidance;
 
+import androidx.annotation.Nullable;
+
 import vibro.navigator.nav.location.NavigationLocation;
 
 /** Heuristic approach margin, not a confidence guarantee from a provider's 68% radius. */
@@ -14,13 +16,21 @@ public final class NavigationAcquisitionQuality {
         if (!hasUsableAccuracy(location)) {
             return 3_000L;
         }
+        double earliestSeconds = earliestApproachSeconds(distanceMeters, speedMps, location, nowMs);
+        long capMs = earliestSeconds <= 30 ? 3_000L : (long) (earliestSeconds * 250);
+        return Math.min(suggestedMs, floorBucket(capMs));
+    }
+
+    static double earliestApproachSeconds(double distanceMeters, float speedMps,
+            @Nullable NavigationLocation location, long nowMs) {
+        if (location == null) {
+            return Double.POSITIVE_INFINITY;
+        }
         long ageMs = Math.max(0, nowMs - location.getElapsedRealtimeOrTimeMs());
         double speed = Math.max(Float.isFinite(speedMps) ? Math.max(1.5, speedMps) : 1.5,
                 trustworthyNativeSpeedMps(location));
-        double margin = 2 * location.getAccuracy() + speed * ageMs / 1_000.0;
-        double earliestSeconds = Math.max(0, distanceMeters - margin) / speed;
-        long capMs = earliestSeconds <= 30 ? 3_000L : (long) (earliestSeconds * 250);
-        return Math.min(suggestedMs, floorBucket(capMs));
+        double accuracyMargin = hasUsableAccuracy(location) ? 2 * location.getAccuracy() : 0;
+        return Math.max(0, distanceMeters - accuracyMargin - speed * ageMs / 1_000.0) / speed;
     }
 
     private static boolean hasUsableAccuracy(NavigationLocation location) {

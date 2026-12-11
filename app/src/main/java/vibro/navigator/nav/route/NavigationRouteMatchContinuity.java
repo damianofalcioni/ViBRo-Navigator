@@ -39,7 +39,9 @@ public final class NavigationRouteMatchContinuity {
 
     public PolylineIndex.Match resolveRoadMatch(GeoJsonRoute route, PolylineIndex index, NavigationLocation fix,
             PolylineIndex.Match nearest, float accuracyMeters, int minimumSegmentIndex) {
-        var local = resolve(route.track.size(), index, fix, nearest, accuracyMeters, Math.max(0, minimumSegmentIndex));
+        var local = Float.isFinite(accuracyMeters) && accuracyMeters >= 0f
+                ? resolve(route.track.size(), index, fix, nearest, accuracyMeters, Math.max(0, minimumSegmentIndex))
+                : nearest;
         retainedMatch = local == nearest ? null : new RetainedMatch(fix, local);
         return local;
     }
@@ -52,38 +54,32 @@ public final class NavigationRouteMatchContinuity {
 
     private PolylineIndex.Match resolve(int pointCount, PolylineIndex index, NavigationLocation fix, PolylineIndex.Match nearest,
             float accuracyMeters, int minimumSegmentIndex) {
-        if (!canCompare(fix, accuracyMeters)) {
+        double nearbyMeters = Math.min(MAX_NEARBY_MATCH_METERS, Math.max(5.0, accuracyMeters + 3.0));
+        ProgressWindow window = recentProgressWindow(fix, nearbyMeters, MAX_GAP_MS);
+        if (window == null || nearest.distanceToTrackMeters > nearbyMeters || window.contains(nearest)) {
             return nearest;
+        }
+        var local = matchNearProgress(pointCount, index, fix, window, minimumSegmentIndex);
+        return local != null && local.distanceToTrackMeters <= nearbyMeters
+                && window.contains(local) ? local : nearest;
+    }
+
+    @Nullable
+    ProgressWindow recentProgressWindow(NavigationLocation fix, double positionAllowance, long maximumGapMs) {
+        if (previousFix == null || previousMatch == null || !Objects.equals(previousFix.getProvider(), fix.getProvider())) {
+            return null;
         }
         long gap = fix.getElapsedRealtimeOrTimeMs() - previousFix.getElapsedRealtimeOrTimeMs();
-        double nearbyMeters = Math.min(MAX_NEARBY_MATCH_METERS, Math.max(5.0, accuracyMeters + 3.0));
-        if (!isRecentNearbyMatch(gap, nearest, nearbyMeters)) {
-            return nearest;
-        }
-        double travel = plausibleTravelMeters(fix, gap, nearbyMeters);
-        if (Math.abs(nearest.alongTrackMeters - previousMatch.alongTrackMeters) <= travel) {
-            return nearest;
-        }
-        var local = matchNearProgress(pointCount, index, fix, travel, minimumSegmentIndex);
-        return local != null && local.distanceToTrackMeters <= nearbyMeters
-                && Math.abs(local.alongTrackMeters - previousMatch.alongTrackMeters) <= travel ? local : nearest;
-    }
-
-    private boolean canCompare(NavigationLocation fix, float accuracyMeters) {
-        return previousFix != null && previousMatch != null && Objects.equals(previousFix.getProvider(), fix.getProvider())
-                && Float.isFinite(accuracyMeters) && accuracyMeters >= 0f;
-    }
-
-    private static boolean isRecentNearbyMatch(long gap, PolylineIndex.Match match, double nearbyMeters) {
-        return gap > 0L && gap <= MAX_GAP_MS && match.distanceToTrackMeters <= nearbyMeters;
+        return gap > 0L && gap <= maximumGapMs
+                ? new ProgressWindow(previousMatch, plausibleTravelMeters(fix, gap, positionAllowance)) : null;
     }
 
     @Nullable
     private PolylineIndex.Match matchNearProgress(int pointCount, PolylineIndex index, NavigationLocation fix,
-            double travel, int minimumSegmentIndex) {
-        double minimum = previousMatch.alongTrackMeters - travel;
-        double maximum = previousMatch.alongTrackMeters + travel;
-        int first = Math.max(previousMatch.segmentIndex, minimumSegmentIndex);
+            ProgressWindow window, int minimumSegmentIndex) {
+        double minimum = window.anchor.alongTrackMeters - window.travelMeters;
+        double maximum = window.anchor.alongTrackMeters + window.travelMeters;
+        int first = Math.max(window.anchor.segmentIndex, minimumSegmentIndex);
         int last = first;
         while (first > minimumSegmentIndex && index.distanceAtPointIndex(first) > minimum) {
             first--;
@@ -103,6 +99,12 @@ public final class NavigationRouteMatchContinuity {
     private static double trustedSpeed(NavigationLocation fix) {
         float speed = NavigationAcquisitionQuality.trustworthyNativeSpeedMps(fix);
         return Float.isFinite(speed) ? speed : 0.0;
+    }
+
+    record ProgressWindow(PolylineIndex.Match anchor, double travelMeters) {
+        boolean contains(PolylineIndex.Match match) {
+            return Math.abs(match.alongTrackMeters - anchor.alongTrackMeters) <= travelMeters;
+        }
     }
 
     private record RetainedMatch(NavigationLocation fix, PolylineIndex.Match match) {}

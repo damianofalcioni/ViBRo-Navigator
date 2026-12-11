@@ -11,7 +11,7 @@ import vibro.navigator.nav.location.NavigationLocation;
 public final class NavigationRouteProgressTracker {
 
     private static final long MAX_ACCURACY_SAMPLE_AGE_MS = 5_000L;
-    private static final long MAX_DIRECTION_PROGRESS_SAMPLE_AGE_MS = 10_000L;
+    public static final long MAX_DIRECTION_PROGRESS_SAMPLE_AGE_MS = 10_000L;
 
     private final ArrayDeque<AccuracySample> recentAccuracySamples = new ArrayDeque<>();
     private final ArrayDeque<RouteProgressSample> recentAlongTrackSamples = new ArrayDeque<>();

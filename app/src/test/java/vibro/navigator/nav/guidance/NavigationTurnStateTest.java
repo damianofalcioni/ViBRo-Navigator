@@ -83,6 +83,32 @@ public class NavigationTurnStateTest {
     }
 
     @Test
+    public void nearbyTurnAfterClosePairKeepsFastFixesUntilItsClosestAlert() {
+        var route = new GeoJsonRoute(
+                Arrays.asList(new LatLon(0, 0), new LatLon(0, .001), new LatLon(0, .00109),
+                        new LatLon(0, .00145), new LatLon(.001, .00145)),
+                Arrays.asList(new VoiceHint(1, 5, 0, 10, 90), new VoiceHint(2, 2, 0, 40, -90),
+                        new VoiceHint(3, 5, 0, 110, 90)), 45, 271);
+        var index = new PolylineIndex(route.track);
+        var state = new NavigationTurnState();
+        double first = index.distanceAtPointIndex(1);
+        double second = index.distanceAtPointIndex(2);
+        state.onRouteApplied(route, index, Collections.emptyList(), null, 6f, 4f);
+        state.evaluate(route, index, first - 20, 0, 6f, 1_000L, 0L);
+        state.evaluate(route, index, first - 5, 0, 6f, 3_000L, 0L);
+        state.evaluate(route, index, first + 2, 1, 6f, 4_000L, 0L);
+
+        var afterPair = state.evaluate(route, index, second + 3, 2, 6f, 6_000L, 0L);
+        assertEquals(1_000L, afterPair.suggestedUpdateIntervalMs);
+        assertTrue(afterPair.turnEvents.get(1).preparatory);
+
+        var closest = state.evaluate(route, index, second + 15, 2, 6f, 8_000L, 0L);
+        assertEquals(3_000L, closest.suggestedUpdateIntervalMs);
+        assertEquals(route.voiceHints.get(2), closest.turnEvents.get(0).hint);
+        assertEquals(route.voiceHints.get(2), state.maneuverCueHint(false, index, second + 15));
+    }
+
+    @Test
     public void onRouteApplied_buildsInitialTurnEventAndAdvanceMarksTurnPassed() {
         NavigationTurnState state = new NavigationTurnState();
         GeoJsonRoute route = routeWithHint();

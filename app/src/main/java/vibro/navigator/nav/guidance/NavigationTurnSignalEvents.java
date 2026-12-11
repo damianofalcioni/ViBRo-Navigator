@@ -15,22 +15,22 @@ final class NavigationTurnSignalEvents {
 
     static List<NavigationTurnEvent> single(TurnEventPlanner.TurnSignal signal) {
         List<NavigationTurnEvent> result = empty();
-        append(result, signal, null);
+        append(result, signal, null, NavigationTurnEvent.Delivery.STANDARD);
         return result;
     }
 
-    static List<NavigationTurnEvent> convert(List<TurnEventPlanner.TurnSignal> signals, @Nullable VoiceHint previewed) {
+    static List<NavigationTurnEvent> convert(List<TurnEventPlanner.TurnSignal> signals, @Nullable VoiceHint previewed,
+            NavigationTurnEvent.Delivery previewDelivery) {
         List<NavigationTurnEvent> events = empty();
         for (TurnEventPlanner.TurnSignal signal : signals) {
-            append(events, signal, previewed);
+            append(events, signal, previewed, previewDelivery);
         }
         return events;
     }
 
     static boolean containsImminent(List<NavigationTurnEvent> events) {
         for (NavigationTurnEvent event : events) {
-            if (event.type == NavigationTurnEvent.Type.IMMINENT
-                    && event.delivery != NavigationTurnEvent.Delivery.SPEECH_ONLY) {
+            if (event.type == NavigationTurnEvent.Type.IMMINENT && !event.delivery.playsSpeechOnly()) {
                 return true;
             }
         }
@@ -38,7 +38,7 @@ final class NavigationTurnSignalEvents {
     }
 
     private static void append(List<NavigationTurnEvent> events, TurnEventPlanner.TurnSignal signal,
-            @Nullable VoiceHint previewed) {
+            @Nullable VoiceHint previewed, NavigationTurnEvent.Delivery previewDelivery) {
         if (NavigationTurnManeuverCueState.isSyntheticArrivalHint(signal.hint)) {
             return;
         }
@@ -52,8 +52,7 @@ final class NavigationTurnSignalEvents {
             case IMMINENT:
                 events.add(NavigationTurnEvent.imminent(
                         signal.hint, signal.distanceMeters, signal.timeSeconds, signal.preparatory,
-                        signal.hint == previewed ? NavigationTurnEvent.Delivery.AFTER_PREVIEW
-                                : NavigationTurnEvent.Delivery.STANDARD));
+                        signal.hint == previewed ? previewDelivery : NavigationTurnEvent.Delivery.STANDARD));
                 break;
         }
     }

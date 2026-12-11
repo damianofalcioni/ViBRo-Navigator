@@ -4,6 +4,7 @@ import androidx.annotation.Nullable;
 
 import vibro.navigator.geo.GeoMath;
 import vibro.navigator.geo.LatLon;
+import vibro.navigator.nav.guidance.NavigationRouteProgressTracker;
 import vibro.navigator.nav.guidance.NavigationRouteProgressTracker.DirectionAssessment;
 import vibro.navigator.nav.guidance.NavigationRouteProgressTracker.DirectionStatus;
 import vibro.navigator.nav.location.NavigationLocation;
@@ -19,20 +20,24 @@ public final class NavigationRouteBearingAmbiguity {
     private NavigationRouteBearingAmbiguity() { }
 
     public static DirectionAssessment resolve(GeoJsonRoute route, PolylineIndex index, NavigationLocation fix,
-            PolylineIndex.Match match, double accuracy, @Nullable Double actualBearing, DirectionAssessment direction) {
+            PolylineIndex.Match match, double accuracy, @Nullable Double actualBearing, DirectionAssessment direction,
+            NavigationRouteMatchContinuity continuity) {
         if (direction.status != DirectionStatus.BACKWARD || actualBearing == null) {
             return direction;
         }
         double allowance = Math.min(MAX_GPS_ALLOWANCE_METERS, Math.max(5.0, accuracy + MATCH_POSITION_SLACK_METERS));
+        var window = continuity.recentProgressWindow(fix, allowance,
+                NavigationRouteProgressTracker.MAX_DIRECTION_PROGRESS_SAMPLE_AGE_MS);
         if (match.distanceToTrackMeters <= allowance && supportsForwardTravel(route, index, fix, match,
-                actualBearing, allowance)) {
+                actualBearing, allowance, window)) {
             return DirectionAssessment.unknown();
         }
         return direction;
     }
 
     private static boolean supportsForwardTravel(GeoJsonRoute route, PolylineIndex index, NavigationLocation fix,
-            PolylineIndex.Match match, double actualBearing, double allowance) {
+            PolylineIndex.Match match, double actualBearing, double allowance,
+            @Nullable NavigationRouteMatchContinuity.ProgressWindow window) {
         if (headingMatches(actualBearing, match.segmentBearingDegrees)) {
             return true;
         }
@@ -45,7 +50,7 @@ public final class NavigationRouteBearingAmbiguity {
         var position = new LatLon(fix.getLatitude(), fix.getLongitude());
         for (int i = first; i < route.track.size() - 1 && index.distanceAtPointIndex(i) <= end; i++) {
             var alternative = index.findBestMatchInRange(position, i, i);
-            if (isPlausibleForwardLeg(alternative, match, actualBearing, allowance)) {
+            if (isPlausibleForwardLeg(alternative, match, actualBearing, allowance, window)) {
                 return true;
             }
         }
@@ -53,9 +58,10 @@ public final class NavigationRouteBearingAmbiguity {
     }
 
     private static boolean isPlausibleForwardLeg(@Nullable PolylineIndex.Match alternative, PolylineIndex.Match match,
-            double actualBearing, double allowance) {
+            double actualBearing, double allowance, @Nullable NavigationRouteMatchContinuity.ProgressWindow window) {
         return alternative != null && alternative.distanceToTrackMeters <= allowance
                 && alternative.distanceToTrackMeters <= match.distanceToTrackMeters + MATCH_POSITION_SLACK_METERS
+                && (window == null || window.contains(alternative))
                 && isNearbyAlongRoute(alternative, match)
                 && !headingMatches(alternative.segmentBearingDegrees, match.segmentBearingDegrees)
                 && headingMatches(actualBearing, alternative.segmentBearingDegrees);

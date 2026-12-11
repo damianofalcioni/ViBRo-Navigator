@@ -52,14 +52,16 @@ public class NavigationRouteMatchContinuityTest {
         var fix = fix(GPS_PROVIDER, 80, 2, 2_000);
         var match = index.match(reportedPosition, -1);
         var backward = DirectionAssessment.backward(-20);
+        var continuity = new NavigationRouteMatchContinuity();
+        continuity.remember(fix(GPS_PROVIDER, 92, 6, 1_000), index.match(point(92, 6), -1));
 
         assertEquals(DirectionStatus.UNKNOWN,
-                NavigationRouteBearingAmbiguity.resolve(route, index, fix, match, 5, 270.0, backward).status);
+                NavigationRouteBearingAmbiguity.resolve(route, index, fix, match, 5, 270.0, backward, continuity).status);
 
         var straight = new GeoJsonRoute(route.track.subList(0, 2), List.of(), 20, 100);
         var straightIndex = new PolylineIndex(straight.track);
         assertSame(backward, NavigationRouteBearingAmbiguity.resolve(straight, straightIndex, fix,
-                straightIndex.match(reportedPosition, -1), 5, 270.0, backward));
+                straightIndex.match(reportedPosition, -1), 5, 270.0, backward, continuity));
     }
 
     private static GeoJsonRoute hairpin() {

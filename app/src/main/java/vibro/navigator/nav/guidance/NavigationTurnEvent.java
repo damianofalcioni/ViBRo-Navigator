@@ -15,7 +15,15 @@ public final class NavigationTurnEvent {
     enum Delivery {
         STANDARD,
         SPEECH_ONLY,
-        AFTER_PREVIEW
+        AFTER_PREVIEW,
+        ROUNDABOUT_PREVIEW,
+        SPEECH_AFTER_ROUNDABOUT_PREVIEW,
+        SPEECH_AFTER_EXPIRED_ROUNDABOUT_PREVIEW;
+
+        boolean playsSpeechOnly() {
+            return this == SPEECH_ONLY || this == SPEECH_AFTER_ROUNDABOUT_PREVIEW
+                    || this == SPEECH_AFTER_EXPIRED_ROUNDABOUT_PREVIEW;
+        }
     }
 
     @NonNull

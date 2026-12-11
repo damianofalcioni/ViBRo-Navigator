@@ -24,6 +24,16 @@ public final class NavigationTurnEventDispatcher {
         default void speakTurnPreview(@NonNull VoiceHint hint, double timeSeconds) {
         }
 
+        default void sendRoundaboutPreviewNotification(@NonNull VoiceHint hint, double distanceMeters,
+                double timeSeconds) {
+            sendImminentTurnNotification(hint, distanceMeters, timeSeconds);
+            speakTurnPreview(hint, timeSeconds);
+        }
+
+        default void speakTurnAfterRoundaboutPreview(@NonNull VoiceHint hint, double timeSeconds,
+                boolean preparatory, boolean previewRecent) {
+        }
+
         default void sendTurnNotificationAfterPreview(@NonNull VoiceHint hint, double distanceMeters,
                 double timeSeconds, boolean preparatory) {
             if (preparatory) {
@@ -68,15 +78,24 @@ public final class NavigationTurnEventDispatcher {
                 + " hintTrackIndex=" + hint.indexInTrack + " command=" + hint.command
                 + " distanceMeters=" + event.distanceMeters
                 + " timeSeconds=" + event.timeSeconds);
-        if (event.delivery == NavigationTurnEvent.Delivery.SPEECH_ONLY) {
-            notificationSink.speakTurnPreview(hint, event.timeSeconds);
-        } else if (event.delivery == NavigationTurnEvent.Delivery.AFTER_PREVIEW) {
-            notificationSink.sendTurnNotificationAfterPreview(hint, event.distanceMeters, event.timeSeconds,
-                    event.preparatory);
-        } else if (event.preparatory) {
-            notificationSink.sendPreparatoryTurnNotification(hint, event.distanceMeters, event.timeSeconds);
+        switch (event.delivery) {
+            case SPEECH_ONLY -> notificationSink.speakTurnPreview(hint, event.timeSeconds);
+            case ROUNDABOUT_PREVIEW ->
+                    notificationSink.sendRoundaboutPreviewNotification(hint, event.distanceMeters, event.timeSeconds);
+            case AFTER_PREVIEW -> notificationSink.sendTurnNotificationAfterPreview(
+                    hint, event.distanceMeters, event.timeSeconds, event.preparatory);
+            case SPEECH_AFTER_ROUNDABOUT_PREVIEW, SPEECH_AFTER_EXPIRED_ROUNDABOUT_PREVIEW ->
+                    notificationSink.speakTurnAfterRoundaboutPreview(hint, event.timeSeconds, event.preparatory,
+                            event.delivery == NavigationTurnEvent.Delivery.SPEECH_AFTER_ROUNDABOUT_PREVIEW);
+            case STANDARD -> notifyStandardTurn(event);
+        }
+    }
+
+    private void notifyStandardTurn(NavigationTurnEvent event) {
+        if (event.preparatory) {
+            notificationSink.sendPreparatoryTurnNotification(event.hint, event.distanceMeters, event.timeSeconds);
         } else {
-            notificationSink.sendImminentTurnNotification(hint, event.distanceMeters, event.timeSeconds);
+            notificationSink.sendImminentTurnNotification(event.hint, event.distanceMeters, event.timeSeconds);
         }
     }
 }

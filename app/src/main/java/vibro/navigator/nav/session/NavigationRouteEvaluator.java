@@ -227,7 +227,7 @@ final class NavigationRouteEvaluator {
             boolean singleInstructionMode) {
         var directionOfProgress = NavigationRouteBearingAmbiguity.resolve(geometryState.route(),
                 geometryState.polylineIndex(), filtered, match, smoothedAccuracyMeters, actualBearingDegrees,
-                progressTracker.assessDirection(match.alongTrackMeters, nowMs));
+                progressTracker.assessDirection(match.alongTrackMeters, nowMs), geometryState.matchContinuity());
         var deviationDecision = deviationHandler.evaluateOrHold(
                 match,
                 smoothedAccuracyMeters,

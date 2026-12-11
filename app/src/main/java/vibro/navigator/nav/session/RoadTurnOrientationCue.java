@@ -33,20 +33,30 @@ final class RoadTurnOrientationCue {
         }
         double end = position + 1 < hints.size()
                 ? index.distanceAtPointIndex(hints.get(position + 1).indexInTrack) : index.totalLengthMeters();
-        return outboundCue(index, match, turn, end, moving);
+        float heading = (float) match.segmentBearingDegrees;
+        if (match.segmentIndex < previous.indexInTrack) {
+            // Both segments can project to the same corner. Use the road after that corner.
+            heading = bearing(index.pointAtDistance(start),
+                    index.pointAtDistance(Math.min(turn, start + OUTBOUND_LOOKAHEAD_METERS)), heading);
+        }
+        return outboundCue(index, turn, end, heading, moving);
     }
 
     @Nullable
-    private static CompassOrientationCue outboundCue(PolylineIndex index, PolylineIndex.Match match, double turn,
-            double end, boolean moving) {
+    private static CompassOrientationCue outboundCue(PolylineIndex index, double turn, double end,
+            float heading, boolean moving) {
         LatLon from = index.pointAtDistance(turn);
         LatLon to = index.pointAtDistance(Math.min(turn + OUTBOUND_LOOKAHEAD_METERS, end));
-        if (from == null || to == null || GeoMath.distanceMeters(from.lat, from.lon, to.lat, to.lon) < 1.0) {
+        float target = bearing(from, to, Float.NaN);
+        if (!Float.isFinite(target)) {
             return null;
         }
-        float target = (float) GeoMath.bearingDegrees(from.lat, from.lon, to.lat, to.lon);
-        return moving ? CompassOrientationCue.forLocalRoute((float) match.segmentBearingDegrees, target)
-                : new CompassOrientationCue(target);
+        return moving ? CompassOrientationCue.forLocalRoute(heading, target) : new CompassOrientationCue(target);
+    }
+
+    private static float bearing(@Nullable LatLon from, @Nullable LatLon to, float fallback) {
+        return from == null || to == null || GeoMath.distanceMeters(from.lat, from.lon, to.lat, to.lon) < 1.0
+                ? fallback : (float) GeoMath.bearingDegrees(from.lat, from.lon, to.lat, to.lon);
     }
 
     private static boolean hasClosePrecedingCorner(VoiceHint previous, double start, double turn, double along) {

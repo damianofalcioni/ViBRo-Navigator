@@ -42,6 +42,10 @@ public final class NavigationUpdateScheduler {
         qualityLocation.setAccuracy(accuracy);
     }
 
+    double earliestApproachSeconds(double distanceMeters, float speedMps, long nowMs) {
+        return NavigationAcquisitionQuality.earliestApproachSeconds(distanceMeters, speedMps, qualityLocation, nowMs);
+    }
+
     public long suggestUpdateInterval(
             long nowMs,
             long fastChecksUntilMs,
@@ -130,10 +134,7 @@ public final class NavigationUpdateScheduler {
         }
         long qualityCapMs = NavigationAcquisitionQuality.limit(MAX_UPDATE_INTERVAL_MS,
                 Math.max(0, targetAlongTrackMeters - alongTrackMeters), speedMps, qualityLocation, nowMs);
-        return qualityLimitedInterval(intervalFromTimeToTarget(timeToNextSeconds), qualityCapMs, nowMs);
-    }
-
-    private long qualityLimitedInterval(long routeIntervalMs, long qualityCapMs, long nowMs) {
+        long routeIntervalMs = intervalFromTimeToTarget(timeToNextSeconds);
         long recoveredCapMs = qualityRecovery.limit(qualityCapMs, qualityLocation, nowMs);
         intervalReason = NavigationGuidanceDiagnostics.limitingIntervalReason(
                 intervalReason, routeIntervalMs, qualityCapMs, recoveredCapMs);
