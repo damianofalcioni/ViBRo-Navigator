@@ -61,6 +61,10 @@ final class NavigationRouteDirectGuidanceEvaluator {
         return directGuidanceState.constrainRouteMatch(location, fallbackMatch);
     }
 
+    int minimumRouteSegmentIndex() {
+        return directGuidanceState.minimumRouteSegmentIndex();
+    }
+
     boolean isRouteBeelineActive() {
         return directGuidanceState.isRouteBeelineActive();
     }

@@ -13,6 +13,7 @@ public final class NavigationRouteBearingAmbiguity {
     private static final double MAX_ALTERNATE_ROUTE_DISTANCE_METERS = 80.0;
     private static final double MIN_ALTERNATE_ROUTE_DISTANCE_METERS = 8.0;
     private static final double MAX_GPS_ALLOWANCE_METERS = 12.0;
+    private static final double MATCH_POSITION_SLACK_METERS = 3.0;
     private static final double FORWARD_BEARING_TOLERANCE_DEGREES = 60.0;
 
     private NavigationRouteBearingAmbiguity() { }
@@ -22,7 +23,7 @@ public final class NavigationRouteBearingAmbiguity {
         if (direction.status != DirectionStatus.BACKWARD || actualBearing == null) {
             return direction;
         }
-        double allowance = Math.min(MAX_GPS_ALLOWANCE_METERS, Math.max(5.0, accuracy + 3.0));
+        double allowance = Math.min(MAX_GPS_ALLOWANCE_METERS, Math.max(5.0, accuracy + MATCH_POSITION_SLACK_METERS));
         if (match.distanceToTrackMeters <= allowance && supportsForwardTravel(route, index, fix, match,
                 actualBearing, allowance)) {
             return DirectionAssessment.unknown();
@@ -54,6 +55,7 @@ public final class NavigationRouteBearingAmbiguity {
     private static boolean isPlausibleForwardLeg(@Nullable PolylineIndex.Match alternative, PolylineIndex.Match match,
             double actualBearing, double allowance) {
         return alternative != null && alternative.distanceToTrackMeters <= allowance
+                && alternative.distanceToTrackMeters <= match.distanceToTrackMeters + MATCH_POSITION_SLACK_METERS
                 && isNearbyAlongRoute(alternative, match)
                 && !headingMatches(alternative.segmentBearingDegrees, match.segmentBearingDegrees)
                 && headingMatches(actualBearing, alternative.segmentBearingDegrees);

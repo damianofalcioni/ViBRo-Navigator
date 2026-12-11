@@ -14,10 +14,12 @@ public final class NavigationRouteMatchContinuity {
     private static final double MAX_NEARBY_MATCH_METERS = 12.0;
     @Nullable private NavigationLocation previousFix;
     @Nullable private PolylineIndex.Match previousMatch;
+    @Nullable private RetainedMatch retainedMatch;
 
     public void reset() {
         previousFix = null;
         previousMatch = null;
+        retainedMatch = null;
     }
 
     public void rememberIfTrusted(NavigationLocation fix, PolylineIndex.Match match, boolean fresh,
@@ -36,12 +38,20 @@ public final class NavigationRouteMatchContinuity {
     }
 
     public PolylineIndex.Match resolveRoadMatch(GeoJsonRoute route, PolylineIndex index, NavigationLocation fix,
-            PolylineIndex.Match nearest, float accuracyMeters) {
-        return resolve(route.track.size(), index, fix, nearest, accuracyMeters);
+            PolylineIndex.Match nearest, float accuracyMeters, int minimumSegmentIndex) {
+        var local = resolve(route.track.size(), index, fix, nearest, accuracyMeters, Math.max(0, minimumSegmentIndex));
+        retainedMatch = local == nearest ? null : new RetainedMatch(fix, local);
+        return local;
     }
 
-    PolylineIndex.Match resolve(int pointCount, PolylineIndex index, NavigationLocation fix, PolylineIndex.Match nearest,
-            float accuracyMeters) {
+    @Nullable
+    public PolylineIndex.Match retainedRoadMatch(NavigationLocation fix) {
+        // A provider can correct its position at the same timestamp. Share only the evaluated observation.
+        return retainedMatch != null && retainedMatch.fix == fix ? retainedMatch.match : null;
+    }
+
+    private PolylineIndex.Match resolve(int pointCount, PolylineIndex index, NavigationLocation fix, PolylineIndex.Match nearest,
+            float accuracyMeters, int minimumSegmentIndex) {
         if (!canCompare(fix, accuracyMeters)) {
             return nearest;
         }
@@ -54,7 +64,7 @@ public final class NavigationRouteMatchContinuity {
         if (Math.abs(nearest.alongTrackMeters - previousMatch.alongTrackMeters) <= travel) {
             return nearest;
         }
-        var local = matchNearProgress(pointCount, index, fix, travel);
+        var local = matchNearProgress(pointCount, index, fix, travel, minimumSegmentIndex);
         return local != null && local.distanceToTrackMeters <= nearbyMeters
                 && Math.abs(local.alongTrackMeters - previousMatch.alongTrackMeters) <= travel ? local : nearest;
     }
@@ -69,12 +79,13 @@ public final class NavigationRouteMatchContinuity {
     }
 
     @Nullable
-    private PolylineIndex.Match matchNearProgress(int pointCount, PolylineIndex index, NavigationLocation fix, double travel) {
+    private PolylineIndex.Match matchNearProgress(int pointCount, PolylineIndex index, NavigationLocation fix,
+            double travel, int minimumSegmentIndex) {
         double minimum = previousMatch.alongTrackMeters - travel;
         double maximum = previousMatch.alongTrackMeters + travel;
-        int first = previousMatch.segmentIndex;
+        int first = Math.max(previousMatch.segmentIndex, minimumSegmentIndex);
         int last = first;
-        while (first > 0 && index.distanceAtPointIndex(first) > minimum) {
+        while (first > minimumSegmentIndex && index.distanceAtPointIndex(first) > minimum) {
             first--;
         }
         while (last < pointCount - 2 && index.distanceAtPointIndex(last + 1) <= maximum) {
@@ -93,4 +104,6 @@ public final class NavigationRouteMatchContinuity {
         float speed = NavigationAcquisitionQuality.trustworthyNativeSpeedMps(fix);
         return Float.isFinite(speed) ? speed : 0.0;
     }
+
+    private record RetainedMatch(NavigationLocation fix, PolylineIndex.Match match) {}
 }
