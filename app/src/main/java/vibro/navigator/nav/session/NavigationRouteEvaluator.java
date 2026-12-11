@@ -17,6 +17,7 @@ import vibro.navigator.nav.guidance.RouteMotionEstimate;
 import vibro.navigator.nav.location.NavigationLocationController;
 import vibro.navigator.nav.startup.NavigationStartupLocationSelector;
 import vibro.navigator.nav.route.NavigationRouteGeometryState;
+import vibro.navigator.nav.route.NavigationRouteBearingAmbiguity;
 import vibro.navigator.nav.route.PolylineIndex;
 import vibro.navigator.nav.route.RouteStartApproach;
 import vibro.navigator.nav.routing.NavigationRouteRecalculationReason;
@@ -107,14 +108,15 @@ final class NavigationRouteEvaluator {
                     NavigationRouteRecalculationReason.ROUTE_MATCH_FAILED
             );
         }
+        boolean beelineActive = directGuidanceEvaluator.isRouteBeelineActive();
         var verification = deviationHandler.verifyPosition(
                 filtered, match.distanceToTrackMeters, accuracyMeters, nowMs);
-        boolean beelineActive = directGuidanceEvaluator.isRouteBeelineActive();
         var tripVerification = deviationHandler.verifyTripPosition(
                 filtered, match.distanceToTrackMeters, accuracyMeters, nowMs, beelineActive, scheduledTripGap);
         if (verification.holdsGuidance(beelineActive)) {
             deviationHandler.clearDeviationEvidence();
             progressTracker.reset();
+            geometryState.matchContinuity().reset();
             AppLogger.d(TAG, "Verifying off-route position before guidance distance=" + match.distanceToTrackMeters);
             return NavigationRouteEvaluation.holdForOffTrackPositionVerification(
                     REACQUISITION_FOLLOW_UP_INTERVAL_MS, tripVerification);
@@ -179,6 +181,7 @@ final class NavigationRouteEvaluator {
         );
         if (directGuidance != null) {
             progressTracker.etaHistory().reset();
+            geometryState.matchContinuity().reset();
             return directGuidance;
         }
         if (arrivalDetector.isDestinationReached(filtered, trustedAccuracyMeters, match, nowMs)) {
@@ -210,7 +213,9 @@ final class NavigationRouteEvaluator {
             );
         }
 
-        return evaluateRoadProgress(filtered, match, likelyStationary, confirmedMoving, accuracyMeters,
+        var roadMatch = geometryState.matchContinuity().resolveRoadMatch(
+                geometryState.route(), geometryState.polylineIndex(), filtered, match, accuracyMeters);
+        return evaluateRoadProgress(filtered, roadMatch, likelyStationary, confirmedMoving, accuracyMeters,
                 smoothedAccuracyMeters, actualBearingDegrees, nowMs, fastChecksUntilMs, recoveryTurnTiming,
                 singleInstructionMode);
     }
@@ -219,7 +224,9 @@ final class NavigationRouteEvaluator {
             boolean likelyStationary, boolean confirmedMoving, float accuracyMeters, double smoothedAccuracyMeters,
             @Nullable Double actualBearingDegrees, long nowMs, long fastChecksUntilMs, boolean recoveryTurnTiming,
             boolean singleInstructionMode) {
-        var directionOfProgress = progressTracker.assessDirection(match.alongTrackMeters, nowMs);
+        var directionOfProgress = NavigationRouteBearingAmbiguity.resolve(geometryState.route(),
+                geometryState.polylineIndex(), filtered, match, smoothedAccuracyMeters, actualBearingDegrees,
+                progressTracker.assessDirection(match.alongTrackMeters, nowMs));
         var deviationDecision = deviationHandler.evaluateOrHold(
                 match,
                 smoothedAccuracyMeters,
@@ -276,6 +283,7 @@ final class NavigationRouteEvaluator {
     ) {
         deviationHandler.clearDeviationEvidence();
         progressTracker.reset();
+        geometryState.matchContinuity().reset();
         double smoothedAccuracyMeters = progressTracker.rememberAndResolveSmoothedAccuracyMeters(accuracyMeters, nowMs);
         float trustedAccuracyMeters = (float) smoothedAccuracyMeters;
         displayState.rememberSmoothedAccuracyMeters(trustedAccuracyMeters);
@@ -385,6 +393,7 @@ final class NavigationRouteEvaluator {
         boolean allowAlerts = fresh && timing.canAnnounce();
         var estimate = timing.estimate();
         geometryState.rememberSegment(match);
+        geometryState.matchContinuity().rememberIfTrusted(filtered, match, fresh, stableOnRouteSample);
         routeHistory.recordProgress(match);
         NavigationTurnState.Progress progress = turnState.evaluate(
                 geometryState.route(),

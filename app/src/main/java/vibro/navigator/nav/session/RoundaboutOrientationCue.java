@@ -47,7 +47,14 @@ final class RoundaboutOrientationCue {
         float segmentBearing = (float) match.segmentBearingDegrees;
         double exit = index.distanceAtPointIndex(maneuver.roundaboutExitTrackIndex);
         if (RoundaboutTraversal.isLong(exit - entry)) {
-            return new CompassOrientationCue(bearingAlongRoute(index, exit, exit + EXIT_LOOKAHEAD_METERS, segmentBearing));
+            double approachTarget = match.alongTrackMeters + localLookaheadMeters(speedMps);
+            if (moving && entry - match.alongTrackMeters <= MAX_LOCAL_LOOKAHEAD_METERS) {
+                double target = Math.min(approachTarget, entry + MIN_LOCAL_LOOKAHEAD_METERS);
+                return CompassOrientationCue.forLocalRoute(segmentBearing,
+                        bearingAlongRoute(index, match.alongTrackMeters, target, segmentBearing));
+            }
+            return CompassOrientationCue.forExitBearing(
+                    bearingAlongRoute(index, exit, exit + EXIT_LOOKAHEAD_METERS, segmentBearing));
         }
         return moving ? approachCue(maneuver, index, match, speedMps, entry, routeDisplayBearing)
                 : CompassOrientationCue.forStationaryApproach(segmentBearing);

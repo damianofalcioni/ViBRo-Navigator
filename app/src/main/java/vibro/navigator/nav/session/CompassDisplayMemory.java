@@ -22,8 +22,6 @@ import java.util.List;
 
 final class CompassDisplayMemory {
     private static final long NO_COMPASS_RADIUS_UPDATE_TIME_MS = -1L;
-    private static final double TURN_TARGET_LOOKBACK_METERS = 20.0;
-    private static final double MIN_TURN_TARGET_BASELINE_METERS = 3.0;
 
     @Nullable
     private CompassRouteGeometry routeGeometry;
@@ -102,14 +100,19 @@ final class CompassDisplayMemory {
                     routeDisplayBearing);
             return roundabout != null ? roundabout : snapshot.orientationCue;
         }
+        CompassOrientationCue closeTurn = RoadTurnOrientationCue.resolve(
+                maneuver, polylineIndex, match, routeHints, snapshot.motionState.isMoving());
+        if (closeTurn != null) {
+            return closeTurn;
+        }
         if (maneuver == activeTurnManeuver) {
             return activeTurnManeuverCue;
         }
         activeTurnManeuver = maneuver;
-        activeTurnManeuverCue = resolveTurnManeuverCue(
+        activeTurnManeuverCue = RoadTurnOrientationCue.resolveRegular(
                 maneuver,
                 polylineIndex,
-                snapshot.headingDegrees
+                normalizeHeading(snapshot.headingDegrees)
         );
         return activeTurnManeuverCue;
     }
@@ -178,47 +181,6 @@ final class CompassDisplayMemory {
     void clearTurnManeuverCue() {
         activeTurnManeuverCue = null;
         activeTurnManeuver = null;
-    }
-
-    @NonNull
-    private static CompassOrientationCue resolveTurnManeuverCue(
-            @NonNull VoiceHint maneuver,
-            @NonNull PolylineIndex polylineIndex,
-            @Nullable Double fallbackHeadingDegrees
-    ) {
-        Double incomingBearingDegrees = resolveIncomingTurnBearingDegrees(maneuver.indexInTrack, polylineIndex);
-        return CompassOrientationCue.fromRelativeTurn(
-                incomingBearingDegrees != null
-                        ? incomingBearingDegrees.floatValue()
-                        : normalizeHeading(fallbackHeadingDegrees),
-                maneuver.angleDegrees
-        );
-    }
-
-    @Nullable
-    private static Double resolveIncomingTurnBearingDegrees(
-            int turnManeuverTrackIndex,
-            @NonNull PolylineIndex polylineIndex
-    ) {
-        if (turnManeuverTrackIndex <= 0) {
-            return null;
-        }
-        double turnAlongTrackMeters = polylineIndex.distanceAtPointIndex(turnManeuverTrackIndex);
-        LatLon turnPoint = polylineIndex.pointAtDistance(turnAlongTrackMeters);
-        LatLon beforeTurnPoint = polylineIndex.pointAtDistance(
-                Math.max(0.0, turnAlongTrackMeters - TURN_TARGET_LOOKBACK_METERS)
-        );
-        if (turnPoint == null
-                || beforeTurnPoint == null
-                || GeoMath.distanceMeters(
-                        beforeTurnPoint.lat,
-                        beforeTurnPoint.lon,
-                        turnPoint.lat,
-                        turnPoint.lon
-                ) < MIN_TURN_TARGET_BASELINE_METERS) {
-            return null;
-        }
-        return GeoMath.bearingDegrees(beforeTurnPoint.lat, beforeTurnPoint.lon, turnPoint.lat, turnPoint.lon);
     }
 
     private static float normalizeHeading(@Nullable Double headingDegrees) {

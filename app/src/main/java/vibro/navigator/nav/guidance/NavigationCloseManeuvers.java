@@ -17,23 +17,22 @@ final class NavigationCloseManeuvers {
     private static final long PREVIEW_VALIDITY_MS = (long) (FOLLOW_UP_MAX_SECONDS * 1000);
 
     @Nullable private Preview preview;
+    private int fastThroughHintIndex = -1;
 
     void reset() {
         preview = null;
+        fastThroughHintIndex = -1;
     }
 
-    TurnEventPlanner.Progress reconcileProgress(TurnEventPlanner.Progress progress, long nowMs,
+    TurnEventPlanner.Progress reconcileProgress(TurnEventPlanner.Progress progress,
             NavigationTurnManeuverCueState cues) {
         // Keep the offer through a yield so expiry cannot trigger another preview for the same turn.
         if (preview != null && progress.nextHintIdx > preview.hintIndex) {
-            reset();
+            preview = null;
         }
-        Preview current = recentPreviewForCurrentHint(progress, nowMs);
+        Preview current = previewForCurrentHint(progress);
         var resolved = current == null ? progress : notifyVeryCloseTurn(progress, current.signal);
         cues.update(resolved.signals);
-        if (current != null) {
-            cues.update(List.of(current.signal));
-        }
         return resolved;
     }
 
@@ -54,35 +53,40 @@ final class NavigationCloseManeuvers {
     }
 
     @Nullable
-    private Preview recentPreviewForCurrentHint(TurnEventPlanner.Progress progress, long nowMs) {
-        return preview != null && progress.nextHintIdx == preview.hintIndex && nowMs < preview.expiresAtMs
-                ? preview : null;
+    private Preview previewForCurrentHint(TurnEventPlanner.Progress progress) {
+        return preview != null && progress.nextHintIdx == preview.hintIndex ? preview : null;
     }
 
     @Nullable
     String fastIntervalReason(NavigationGuidanceHintSequence sequence, GeoJsonRoute route, PolylineIndex index,
             double along, int segment, float speed, float acceleration) {
+        var travel = new Travel(route, index, along, segment, RouteMotionEstimate.withAcceleration(speed, acceleration));
+        boolean closePair = shouldPollFast(sequence, travel);
         if (NavigationRoundaboutAcquisition.shouldPollFast(route, index, along, segment, speed, acceleration)) {
             return "short_roundabout";
         }
-        var travel = new Travel(route, index, along, segment, RouteMotionEstimate.withAcceleration(speed, acceleration));
-        return shouldPollFast(sequence, travel) ? "close_maneuvers" : null;
+        return closePair ? "close_maneuvers" : null;
     }
 
     private boolean shouldPollFast(NavigationGuidanceHintSequence sequence, Travel travel) {
         int next = sequence.nextIndex();
-        return (isClosePair(sequence, next - 1, travel) || isClosePair(sequence, next, travel))
-                && travel.secondsTo(sequence.hintAlongTrackMeters().get(next)) <= APPROACH_SECONDS;
+        int last = isClosePair(sequence, next, travel) ? next + 1
+                : isClosePair(sequence, next - 1, travel) ? next : -1;
+        if (last >= 0 && travel.secondsTo(sequence.hintAlongTrackMeters().get(next)) <= APPROACH_SECONDS) {
+            fastThroughHintIndex = Math.max(last, fastThroughHintIndex);
+        }
+        return next <= fastThroughHintIndex;
     }
 
     List<NavigationTurnEvent> turnEvents(TurnEventPlanner.Progress progress,
             NavigationGuidanceHintSequence sequence, GeoJsonRoute route, PolylineIndex index,
             double along, int segment, float speed, boolean trustworthyProgress, long nowMs) {
-        Preview current = recentPreviewForCurrentHint(progress, nowMs);
-        var events = NavigationTurnSignalEvents.convert(progress.signals, current == null ? null : current.signal.hint);
+        Preview current = previewForCurrentHint(progress);
+        var events = NavigationTurnSignalEvents.convert(progress.signals,
+                current != null && nowMs < current.expiresAtMs ? current.signal.hint : null);
         if (progress.notified5) {
             if (preview != null && progress.nextHintIdx == preview.hintIndex) {
-                reset();
+                preview = null;
             }
             if (trustworthyProgress) {
                 appendSpokenPreview(events, sequence, new Travel(route, index, along, segment,

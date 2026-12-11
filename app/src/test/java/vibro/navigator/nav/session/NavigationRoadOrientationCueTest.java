@@ -101,7 +101,8 @@ public class NavigationRoadOrientationCueTest extends NavigationSessionRouteStat
         NavigationLocation afterExit = location(-0.000045, 0.00108, 5_000L);
         assertEquals(1_000L, evaluate(state, afterExit).getSuggestedUpdateIntervalMs());
         assertNull(compass(state, afterExit, false, false, 90).orientationCue);
-        assertEquals(3_000L, evaluate(state, location(0.00002, 0.00108, 6_000L)).getSuggestedUpdateIntervalMs());
+        assertEquals(1_000L, evaluate(state, location(0.00002, 0.00108, 6_000L)).getSuggestedUpdateIntervalMs());
+        assertEquals(3_000L, evaluate(state, location(0.00016, 0.00108, 7_000L)).getSuggestedUpdateIntervalMs());
     }
 
     @Test
@@ -300,10 +301,34 @@ public class NavigationRoadOrientationCueTest extends NavigationSessionRouteStat
         NavigationLocation approaching = location(0, 0.00082, 2_000L);
         assertTrue(evaluate(state, approaching).getSuggestedUpdateIntervalMs() > 1_000L);
         assertCueBearing(0f, state, approaching, false);
+        assertFalse(routedDisplay(state, approaching).routeStatus.compassState.orientationCue.showTurnArc);
+
+        NavigationLocation atEntry = location(0, 0.00096, 3_000L);
+        evaluate(state, atEntry);
+        NavCompassState entryCompass = routedDisplay(state, atEntry).routeStatus.compassState;
+        assertTrue(entryCompass.orientationCue.showTurnArc);
+        assertTrue(entryCompass.orientationCue.targetHeadingDegrees > entryCompass.displayMode.headingDegrees);
 
         NavigationLocation inside = location(-0.00015, 0.001, 4_000L);
         evaluate(state, inside);
         assertNull(compass(state, inside, false, false, 90).orientationCue);
+    }
+
+    @Test
+    public void followUpCueUsesTheRoadBetweenCloseCorners() {
+        var track = Arrays.asList(new LatLon(0, 0), new LatLon(0.001, 0),
+                new LatLon(0.001, 0.00009), new LatLon(0.00055, 0.00087));
+        var route = new GeoJsonRoute(track,
+                Arrays.asList(new VoiceHint(1, 5, 0, 10, 90), new VoiceHint(2, 6, 0, 100, 30)), 34, 221);
+        var state = routeState(route);
+        evaluate(state, location(0.00094, 0, 2_000L));
+        NavigationLocation between = location(0.001, 0.00005, 3_000L);
+        evaluate(state, between);
+
+        NavCompassState compass = routedDisplay(state, between).routeStatus.compassState;
+        assertNotNull(compass.orientationCue);
+        assertEquals(90f, compass.displayMode.headingDegrees, 0.1f);
+        assertEquals(120f, compass.orientationCue.targetHeadingDegrees, 0.1f);
     }
 
     @Test

@@ -20,6 +20,7 @@ import vibro.navigator.nav.route.VoiceHint;
 public final class NavigationManeuverSpeechFormatter {
     private static final int ARRIVAL_COMMAND = 100;
     private static final int INTERMEDIATE_ARRIVAL_COMMAND = 101;
+    private static final double IMMINENT_EXIT_SECONDS = 2.0;
 
     private NavigationManeuverSpeechFormatter() {
     }
@@ -38,6 +39,11 @@ public final class NavigationManeuverSpeechFormatter {
         var resources = new AndroidNavigationTextResources(context);
         String direction = firstCharLowercase(formatDirectionText(resources, VoiceHintMapper.toDirection(hint)));
         return resources.getString(R.string.format_turn_preview_speech, direction);
+    }
+
+    @NonNull
+    static String formatTurnDirection(@NonNull Context context, @NonNull VoiceHint hint) {
+        return formatDirectionText(new AndroidNavigationTextResources(context), VoiceHintMapper.toDirection(hint));
     }
 
     @NonNull
@@ -68,7 +74,11 @@ public final class NavigationManeuverSpeechFormatter {
             double timeSeconds
     ) {
         DirectionInfo direction = VoiceHintMapper.toDirection(hint);
-        String directionText = firstCharLowercase(formatDirectionText(resources, direction));
+        String directionText = formatDirectionText(resources, direction);
+        if (hint.isRoundabout() && timeSeconds >= 0.0 && timeSeconds <= IMMINENT_EXIT_SECONDS) {
+            return directionText;
+        }
+        directionText = firstCharLowercase(directionText);
         if (isReachedArrival(hint) && timeSeconds <= 0.0) {
             return directionText;
         }

@@ -155,7 +155,7 @@ public final class NavigationTurnState {
         );
         guidanceHints.advanceTo(progress.nextHintIdx);
         syncNextRouteHintIndex(route);
-        progress = closeManeuvers.reconcileProgress(progress, nowMs, maneuverCueState);
+        progress = closeManeuvers.reconcileProgress(progress, maneuverCueState);
         notified20 = progress.notified20;
         notified5 = progress.notified5;
         if (canAdvance) {

@@ -54,6 +54,35 @@ public class NavigationTurnStateTest {
     }
 
     @Test
+    public void brakingKeepsFastFixesAndYieldExpiryKeepsFollowUpAlertEligible() {
+        var route = new GeoJsonRoute(
+                Arrays.asList(new LatLon(0.0, 0.0), new LatLon(0.0, 0.001),
+                        new LatLon(0.0, 0.00114), new LatLon(0.0, 0.003)),
+                Arrays.asList(new VoiceHint(1, 5, 0, 16.0, 90), new VoiceHint(2, 2, 0, 200.0, -90)),
+                68.0, 333.0);
+        var index = new PolylineIndex(route.track);
+        var state = new NavigationTurnState();
+        double first = index.distanceAtPointIndex(1);
+        state.onRouteApplied(route, index, Collections.emptyList(), null, 6f, 4f);
+
+        assertEquals(1_000L, state.evaluate(route, index, first - 22, 0, 6f, 1_000L, 0L)
+                .suggestedUpdateIntervalMs);
+        var preview = state.evaluate(route, index, first - 6, 0, 6f, 4_000L, 0L);
+        assertEquals(NavigationTurnEvent.Delivery.SPEECH_ONLY, preview.turnEvents.get(0).delivery);
+        var braking = state.evaluate(route, index, first - 1, 0, 4f, 5_000L, 0L);
+        assertEquals(1_000L, braking.suggestedUpdateIntervalMs);
+
+        double second = index.distanceAtPointIndex(2);
+        var resumed = state.evaluate(route, index, second - 3, 1, 4f, 25_000L, 0L);
+        assertEquals(1_000L, resumed.suggestedUpdateIntervalMs);
+        assertEquals(2, resumed.turnEvents.size());
+        var alert = resumed.turnEvents.get(1);
+        assertEquals(NavigationTurnEvent.Type.IMMINENT, alert.type);
+        assertEquals(NavigationTurnEvent.Delivery.STANDARD, alert.delivery);
+        assertEquals(route.voiceHints.get(1), alert.hint);
+    }
+
+    @Test
     public void onRouteApplied_buildsInitialTurnEventAndAdvanceMarksTurnPassed() {
         NavigationTurnState state = new NavigationTurnState();
         GeoJsonRoute route = routeWithHint();

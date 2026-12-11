@@ -17,11 +17,13 @@ final class NavigationSpeechPlayback {
     private static final String TAG = "NavManeuverSpeaker";
     private final Context context;
     private final NavigationSpeechAudioFocus audioFocus;
+    private final NavigationTurnSpeechDeadline deadline = new NavigationTurnSpeechDeadline(this::playImminentTurnIfDue);
     private int utteranceSequence;
     @Nullable private String lastUtteranceId;
     @Nullable private Utterance activeUtterance;
     @Nullable private DeferredTurn deferredTurn;
     @Nullable private VoiceHint completedPreview;
+    private boolean activeTurnPassed;
 
     NavigationSpeechPlayback(@NonNull Context context) {
         this.context = context;
@@ -67,9 +69,10 @@ final class NavigationSpeechPlayback {
         if (previewAlreadyFinished(utterance)) {
             return;
         }
-        if (activeUtterance != null && activeUtterance.shouldFinishBefore(utterance)) {
+        if (Utterance.shouldFinishBefore(activeUtterance, utterance)) {
             if (deferredTurn == null || utterance.canReplaceDeferred(deferredTurn.utterance)) {
                 deferredTurn = new DeferredTurn(tts, utterance, AndroidElapsedRealtimeClock.INSTANCE.elapsedRealtimeMs());
+                deadline.schedule(deferredTurn, activeUtterance, activeTurnPassed);
             }
             return;
         }
@@ -91,7 +94,8 @@ final class NavigationSpeechPlayback {
             AppLogger.w(TAG, "TextToSpeech failed to speak maneuver utterance");
         } else {
             activeUtterance = utterance;
-            deferredTurn = null;
+            activeTurnPassed = false;
+            clearDeferredTurn();
         }
     }
 
@@ -103,7 +107,7 @@ final class NavigationSpeechPlayback {
             completedPreview = activeUtterance.maneuver;
         }
         DeferredTurn next = deferredTurn;
-        deferredTurn = null;
+        clearDeferredTurn();
         playDeferredIfNeeded(next);
         if (utteranceId.equals(lastUtteranceId)) {
             clearActiveSpeech();
@@ -124,6 +128,19 @@ final class NavigationSpeechPlayback {
         return utterance.unlessPreviewFinished && completedPreview != null && completedPreview == utterance.maneuver;
     }
 
+    private synchronized void playImminentTurnIfDue() {
+        DeferredTurn next = deferredTurn;
+        Utterance urgent = deadline.urgentInstruction(context, next, activeUtterance, activeTurnPassed);
+        if (urgent != null) {
+            play(next.engine, urgent);
+        }
+    }
+
+    private void clearDeferredTurn() {
+        deferredTurn = null;
+        deadline.cancel();
+    }
+
     synchronized void reset() {
         completedPreview = null;
         clearActiveSpeech();
@@ -132,7 +149,8 @@ final class NavigationSpeechPlayback {
     private void clearActiveSpeech() {
         lastUtteranceId = null;
         activeUtterance = null;
-        deferredTurn = null;
+        activeTurnPassed = false;
+        clearDeferredTurn();
         audioFocus.abandonFocus();
     }
 
@@ -141,14 +159,18 @@ final class NavigationSpeechPlayback {
             completedPreview = null;
         }
         if (deferredTurn != null && deferredTurn.utterance.maneuver == hint) {
-            deferredTurn = null;
+            clearDeferredTurn();
+        }
+        if (activeUtterance != null && activeUtterance.maneuver == hint) {
+            activeTurnPassed = true;
+            deadline.schedule(deferredTurn, activeUtterance, true);
         }
     }
 
     synchronized boolean clearReplacedRouteSpeech() {
         if (activeUtterance != null && activeUtterance.kind == Kind.OFF_ROUTE_WARNING) {
             completedPreview = null;
-            deferredTurn = null;
+            clearDeferredTurn();
             return false;
         }
         reset();
@@ -179,10 +201,11 @@ final class NavigationSpeechPlayback {
             return kind == Kind.PREPARATORY;
         }
 
-        boolean shouldFinishBefore(Utterance next) {
-            return next.isPreparatory()
-                    || (!isPreparatory() && maneuver != null && next.maneuver != null
-                            && (maneuver != next.maneuver || (kind == Kind.FOLLOW_UP && next.unlessPreviewFinished)));
+        static boolean shouldFinishBefore(@Nullable Utterance active, Utterance next) {
+            return active != null && (next.isPreparatory()
+                    || (!active.isPreparatory() && active.maneuver != null && next.maneuver != null
+                            && (active.maneuver != next.maneuver
+                                    || (active.kind == Kind.FOLLOW_UP && next.unlessPreviewFinished))));
         }
 
         boolean canReplace(@Nullable Utterance pending) {
@@ -195,14 +218,18 @@ final class NavigationSpeechPlayback {
         }
     }
 
-    private record DeferredTurn(TextToSpeech engine, Utterance utterance, long queuedAtMs) {
+    record DeferredTurn(TextToSpeech engine, Utterance utterance, long queuedAtMs) {
+        double remainingSeconds() {
+            return utterance.timeSeconds
+                    - (AndroidElapsedRealtimeClock.INSTANCE.elapsedRealtimeMs() - queuedAtMs) / 1000.0;
+        }
+
         @Nullable
         Utterance forPlayback(Context context) {
             if (utterance.maneuver == null) {
                 return utterance;
             }
-            double elapsedSeconds = (AndroidElapsedRealtimeClock.INSTANCE.elapsedRealtimeMs() - queuedAtMs) / 1000.0;
-            double remaining = utterance.timeSeconds - elapsedSeconds;
+            double remaining = remainingSeconds();
             if (remaining <= 0.0) {
                 return null;
             }

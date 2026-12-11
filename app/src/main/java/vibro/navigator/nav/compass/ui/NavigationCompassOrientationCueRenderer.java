@@ -45,7 +45,9 @@ final class NavigationCompassOrientationCueRenderer {
         }
         ensurePaintInitialized(context);
         float sweepDegrees = signedSweepDegrees(currentHeadingDegrees, cue.targetHeadingDegrees);
-        drawArc(canvas, context, cx, cy, radius, arcSweepToMarker(sweepDegrees));
+        if (cue.showTurnArc) {
+            drawArc(canvas, context, cx, cy, radius, arcSweepToMarker(sweepDegrees));
+        }
         drawMarker(canvas, context, cx, cy, radius, sweepDegrees);
     }
 

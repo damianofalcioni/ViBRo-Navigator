@@ -15,6 +15,7 @@ import vibro.navigator.nav.guidance.RouteDeviationPolicy;
 
 public final class NavigationRouteGeometryState {
     private final NavigationArrivalConfirmation arrivalConfirmation = new NavigationArrivalConfirmation();
+    private final NavigationRouteMatchContinuity matchContinuity = new NavigationRouteMatchContinuity();
 
     @Nullable
     private GeoJsonRoute route;
@@ -28,6 +29,7 @@ public final class NavigationRouteGeometryState {
 
     public void reset() {
         arrivalConfirmation.reset();
+        matchContinuity.reset();
         route = null;
         polylineIndex = null;
         displayHeadingResolver = null;
@@ -38,6 +40,7 @@ public final class NavigationRouteGeometryState {
 
     public void clearArrivalEvidence() {
         arrivalConfirmation.reset();
+        matchContinuity.reset();
     }
 
     public boolean hasActiveRoute() {
@@ -45,15 +48,12 @@ public final class NavigationRouteGeometryState {
     }
 
     public boolean isRouteUnavailable() {
-        return route == null || polylineIndex == null || route.track.isEmpty();
-    }
-
-    public void loadRoute(@NonNull GeoJsonRoute newRoute) {
-        loadRoute(newRoute, false);
+        return route == null || route.track.isEmpty();
     }
 
     public void loadRoute(@NonNull GeoJsonRoute newRoute, boolean roundTripRoute) {
         arrivalConfirmation.reset();
+        matchContinuity.reset();
         route = newRoute;
         polylineIndex = new PolylineIndex(newRoute.track);
         displayHeadingResolver = new NavigationRouteDisplayHeadingResolver(newRoute, polylineIndex);
@@ -74,6 +74,11 @@ public final class NavigationRouteGeometryState {
 
     public void rememberSegment(@NonNull PolylineIndex.Match match) {
         lastSegmentIndex = match.segmentIndex;
+    }
+
+    @NonNull
+    public NavigationRouteMatchContinuity matchContinuity() {
+        return matchContinuity;
     }
 
     @Nullable
