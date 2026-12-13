@@ -15,6 +15,8 @@ public final class NavigationRouteBearingAmbiguity {
     private static final double MIN_ALTERNATE_ROUTE_DISTANCE_METERS = 8.0;
     private static final double MAX_GPS_ALLOWANCE_METERS = 12.0;
     private static final double MATCH_POSITION_SLACK_METERS = 3.0;
+    private static final double OPPOSING_COURSE_POSITION_SLACK_METERS = 2.0;
+    private static final double REVERSE_COURSE_DEGREES = 135.0;
     private static final double FORWARD_BEARING_TOLERANCE_DEGREES = 60.0;
 
     private NavigationRouteBearingAmbiguity() { }
@@ -41,6 +43,15 @@ public final class NavigationRouteBearingAmbiguity {
         if (headingMatches(actualBearing, match.segmentBearingDegrees)) {
             return true;
         }
+        if (window == null) {
+            return false;
+        }
+        return hasPlausibleForwardLeg(route, index, fix, match, actualBearing, allowance, window);
+    }
+
+    private static boolean hasPlausibleForwardLeg(GeoJsonRoute route, PolylineIndex index, NavigationLocation fix,
+            PolylineIndex.Match match, double actualBearing, double allowance,
+            NavigationRouteMatchContinuity.ProgressWindow window) {
         double start = match.alongTrackMeters - MAX_ALTERNATE_ROUTE_DISTANCE_METERS;
         double end = match.alongTrackMeters + MAX_ALTERNATE_ROUTE_DISTANCE_METERS;
         int first = match.segmentIndex;
@@ -48,9 +59,15 @@ public final class NavigationRouteBearingAmbiguity {
             first--;
         }
         var position = new LatLon(fix.getLatitude(), fix.getLongitude());
+        // A genuine reversal can bring a farther opposite leg into the expanding travel window.
+        // Require stronger position evidence for that alternate than for a bend in the trusted course.
+        boolean reversesTrustedCourse = GeoMath.angularDiffDegrees(actualBearing,
+                window.anchor().segmentBearingDegrees) >= REVERSE_COURSE_DEGREES;
+        double positionSlack = reversesTrustedCourse ? OPPOSING_COURSE_POSITION_SLACK_METERS : MATCH_POSITION_SLACK_METERS;
+        double maximumDistance = Math.min(allowance, match.distanceToTrackMeters + positionSlack);
         for (int i = first; i < route.track.size() - 1 && index.distanceAtPointIndex(i) <= end; i++) {
             var alternative = index.findBestMatchInRange(position, i, i);
-            if (isPlausibleForwardLeg(alternative, match, actualBearing, allowance, window)) {
+            if (isPlausibleForwardLeg(alternative, match, actualBearing, maximumDistance, window)) {
                 return true;
             }
         }
@@ -58,10 +75,9 @@ public final class NavigationRouteBearingAmbiguity {
     }
 
     private static boolean isPlausibleForwardLeg(@Nullable PolylineIndex.Match alternative, PolylineIndex.Match match,
-            double actualBearing, double allowance, @Nullable NavigationRouteMatchContinuity.ProgressWindow window) {
-        return alternative != null && alternative.distanceToTrackMeters <= allowance
-                && alternative.distanceToTrackMeters <= match.distanceToTrackMeters + MATCH_POSITION_SLACK_METERS
-                && (window == null || window.contains(alternative))
+            double actualBearing, double maximumDistance, NavigationRouteMatchContinuity.ProgressWindow window) {
+        return alternative != null && alternative.distanceToTrackMeters <= maximumDistance
+                && window.contains(alternative)
                 && isNearbyAlongRoute(alternative, match)
                 && !headingMatches(alternative.segmentBearingDegrees, match.segmentBearingDegrees)
                 && headingMatches(actualBearing, alternative.segmentBearingDegrees);
@@ -72,7 +88,7 @@ public final class NavigationRouteBearingAmbiguity {
         return separation >= MIN_ALTERNATE_ROUTE_DISTANCE_METERS && separation <= MAX_ALTERNATE_ROUTE_DISTANCE_METERS;
     }
 
-    private static boolean headingMatches(double first, double second) {
+    static boolean headingMatches(double first, double second) {
         return GeoMath.angularDiffDegrees(first, second) <= FORWARD_BEARING_TOLERANCE_DEGREES;
     }
 }

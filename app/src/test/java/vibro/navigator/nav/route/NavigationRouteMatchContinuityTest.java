@@ -28,20 +28,48 @@ public class NavigationRouteMatchContinuityTest {
         var nearest = index.match(point, -1);
         assertEquals(2, nearest.segmentIndex);
         var ambiguousFix = fix(GPS_PROVIDER, 80, 4, 2_000);
-        var local = continuity.resolveRoadMatch(route, index, ambiguousFix, nearest, 5f, -1);
+        var local = continuity.resolveRoadMatch(route, index, ambiguousFix, nearest, 5f, -1, 90.0);
         assertEquals(0, local.segmentIndex);
         assertSame(local, continuity.retainedRoadMatch(ambiguousFix));
         assertNull(continuity.retainedRoadMatch(fix(GPS_PROVIDER, 80, 5, 2_000)));
-        assertSame(nearest, continuity.resolveRoadMatch(route, index, ambiguousFix, nearest, 5f, 2));
-        assertSame(nearest, continuity.resolveRoadMatch(route, index, fix("network", 80, 4, 2_000), nearest, 5f, -1));
-        assertSame(nearest, continuity.resolveRoadMatch(route, index, fix(GPS_PROVIDER, 80, 4, 10_000), nearest, 5f, -1));
+        assertSame(nearest, continuity.resolveRoadMatch(route, index, ambiguousFix, nearest, 5f, 2, null));
+        assertSame(nearest, continuity.resolveRoadMatch(route, index, fix("network", 80, 4, 2_000), nearest, 5f, -1, null));
+        assertSame(nearest, continuity.resolveRoadMatch(route, index, fix(GPS_PROVIDER, 80, 4, 10_000), nearest, 5f, -1, null));
 
         var outside = index.match(point(80, 30), -1);
-        assertSame(outside, continuity.resolveRoadMatch(route, index, fix(GPS_PROVIDER, 80, 30, 2_000), outside, 5f, -1));
+        assertSame(outside, continuity.resolveRoadMatch(route, index, fix(GPS_PROVIDER, 80, 30, 2_000), outside, 5f, -1, null));
 
         continuity.remember(fix(GPS_PROVIDER, 100, 4, 5_000), index.match(point(100, 4), -1));
         var afterTurn = index.match(point(95, 6), -1);
-        assertSame(afterTurn, continuity.resolveRoadMatch(route, index, fix(GPS_PROVIDER, 95, 6, 6_000), afterTurn, 5f, -1));
+        assertSame(afterTurn, continuity.resolveRoadMatch(route, index, fix(GPS_PROVIDER, 95, 6, 6_000), afterTurn, 5f, -1, null));
+    }
+
+    @Test
+    public void correctedFixAndForwardCourseRecoverFromAWrongReturnLegAnchor() {
+        var route = hairpin();
+        var index = new PolylineIndex(route.track);
+        var continuity = new NavigationRouteMatchContinuity();
+        continuity.remember(fix(GPS_PROVIDER, 40, 4, 1_000), index.match(point(40, 4), -1));
+
+        var corrected = fix(GPS_PROVIDER, 43, 0, 2_000);
+        var nearest = index.match(point(43, 0), -1);
+        assertSame(nearest, continuity.resolveRoadMatch(route, index, corrected, nearest, 5f, -1, 90.0));
+    }
+
+    @Test
+    public void growingTravelWindowCannotCancelWrongWayEvidenceOnTheTrustedApproach() {
+        var route = new GeoJsonRoute(List.of(point(0, 0), point(100, 0), point(100, 2.5), point(0, 2.5)),
+                List.of(), 40, 202.5);
+        var index = new PolylineIndex(route.track);
+        var continuity = new NavigationRouteMatchContinuity();
+        continuity.remember(fix(GPS_PROVIDER, 95, 0, 1_000), index.match(point(95, 0), -1));
+        var match = index.match(point(86, 0), -1);
+        var backward = DirectionAssessment.backward(-9);
+
+        assertSame(backward, NavigationRouteBearingAmbiguity.resolve(route, index,
+                fix(GPS_PROVIDER, 86, 0, 4_000), match, 5, 270.0, backward, continuity));
+        assertSame(backward, NavigationRouteBearingAmbiguity.resolve(route, index,
+                fix(GPS_PROVIDER, 86, 0, 12_000), match, 5, 270.0, backward, continuity));
     }
 
     @Test

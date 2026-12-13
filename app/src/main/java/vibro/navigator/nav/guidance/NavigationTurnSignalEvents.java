@@ -30,11 +30,27 @@ final class NavigationTurnSignalEvents {
 
     static boolean containsImminent(List<NavigationTurnEvent> events) {
         for (NavigationTurnEvent event : events) {
-            if (event.type == NavigationTurnEvent.Type.IMMINENT && !event.delivery.playsSpeechOnly()) {
+            if (isVisualAlert(event)) {
                 return true;
             }
         }
         return false;
+    }
+
+    static boolean takeVisualAlert(List<NavigationTurnEvent> events, VoiceHint hint) {
+        var candidates = events.iterator();
+        while (candidates.hasNext()) {
+            var event = candidates.next();
+            if (event.hint == hint && isVisualAlert(event)) {
+                candidates.remove();
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static boolean isVisualAlert(NavigationTurnEvent event) {
+        return event.type == NavigationTurnEvent.Type.IMMINENT && !event.delivery.playsSpeechOnly();
     }
 
     private static void append(List<NavigationTurnEvent> events, TurnEventPlanner.TurnSignal signal,

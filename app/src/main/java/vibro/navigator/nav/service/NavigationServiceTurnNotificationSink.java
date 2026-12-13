@@ -3,6 +3,7 @@ package vibro.navigator.nav.service;
 
 import vibro.navigator.nav.foreground.NavigationForegroundController;
 import vibro.navigator.nav.guidance.NavigationTurnEventDispatcher;
+import vibro.navigator.nav.guidance.NavigationTurnPreview;
 import androidx.annotation.NonNull;
 
 import vibro.navigator.nav.route.VoiceHint;
@@ -31,25 +32,14 @@ public final class NavigationServiceTurnNotificationSink implements NavigationTu
     }
 
     @Override
-    public void speakTurnPreview(@NonNull VoiceHint hint, double timeSeconds) {
-        foregroundController.speakTurnPreview(hint, timeSeconds);
+    public void sendTurnPreviewNotification(@NonNull NavigationTurnPreview preview) {
+        foregroundController.sendTurnPreviewNotification(preview);
     }
 
     @Override
-    public void sendRoundaboutPreviewNotification(@NonNull VoiceHint hint, double distanceMeters, double timeSeconds) {
-        foregroundController.sendRoundaboutPreviewNotification(hint, distanceMeters, timeSeconds);
-    }
-
-    @Override
-    public void speakTurnAfterRoundaboutPreview(@NonNull VoiceHint hint, double timeSeconds,
+    public void speakTurnAfterPreview(@NonNull VoiceHint hint, double timeSeconds,
             boolean preparatory, boolean previewRecent) {
-        foregroundController.speakTurnAfterRoundaboutPreview(hint, timeSeconds, preparatory, previewRecent);
-    }
-
-    @Override
-    public void sendTurnNotificationAfterPreview(@NonNull VoiceHint hint, double distanceMeters,
-            double timeSeconds, boolean preparatory) {
-        foregroundController.sendTurnNotificationAfterPreview(hint, distanceMeters, timeSeconds, preparatory);
+        foregroundController.speakTurnAfterPreview(hint, timeSeconds, preparatory, previewRecent);
     }
 
     @Override

@@ -215,7 +215,7 @@ final class NavigationRouteEvaluator {
 
         var roadMatch = geometryState.matchContinuity().resolveRoadMatch(
                 geometryState.route(), geometryState.polylineIndex(), filtered, match, accuracyMeters,
-                directGuidanceEvaluator.minimumRouteSegmentIndex());
+                directGuidanceEvaluator.minimumRouteSegmentIndex(), actualBearingDegrees);
         return evaluateRoadProgress(filtered, roadMatch, likelyStationary, confirmedMoving, accuracyMeters,
                 smoothedAccuracyMeters, actualBearingDegrees, nowMs, fastChecksUntilMs, recoveryTurnTiming,
                 singleInstructionMode);

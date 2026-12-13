@@ -303,7 +303,8 @@ public class NavigationRoadOrientationCueTest extends NavigationSessionRouteStat
         assertCueBearing(0f, state, approaching, false);
         assertFalse(routedDisplay(state, approaching).routeStatus.compassState.orientationCue.showTurnArc);
 
-        NavigationLocation atEntry = location(0, 0.00096, 3_000L);
+        // The last fix before entry can still be beyond the speed-scaled lookahead.
+        NavigationLocation atEntry = location(0, 0.00089, 3_000L);
         evaluate(state, atEntry);
         NavCompassState entryCompass = routedDisplay(state, atEntry).routeStatus.compassState;
         assertTrue(entryCompass.orientationCue.showTurnArc);

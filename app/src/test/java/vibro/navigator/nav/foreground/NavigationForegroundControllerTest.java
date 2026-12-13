@@ -2,6 +2,7 @@ package vibro.navigator.nav.foreground;
 
 
 import vibro.navigator.nav.guidance.NavigationRerouteNotice;
+import vibro.navigator.nav.guidance.NavigationTurnPreview;
 import vibro.navigator.nav.guidance.NavigationWrongDirectionNotice;
 import vibro.navigator.nav.guidance.RouteDeviationPolicy;
 import vibro.navigator.nav.service.NavigationService;
@@ -51,6 +52,27 @@ import vibro.navigator.nav.model.NavigationRequest;
 public class NavigationForegroundControllerTest {
 
     private static final String ANDROID_XML_NAMESPACE = "http://schemas.android.com/apk/res/android";
+
+    @Test
+    @Config(qualifiers = "en")
+    public void previewKeepsTheFirstDirectionVisibleAndDoesNotVibrateForAnOpposingFollowUp() {
+        ServiceController<TestService> serviceController = Robolectric.buildService(TestService.class).create();
+        TestService service = serviceController.get();
+        AppNotificationSettings.setNavigationNotificationsEnabled(service, true);
+        var controller = new AndroidNavigationForegroundController(service);
+        controller.ensureChannels();
+        var left = new VoiceHint(0, 2, 0, 12, -90);
+        var roundabout = new VoiceHint(1, 13, 2, 100, -90);
+        controller.sendImminentTurnNotification(left, 15, 3);
+        controller.sendTurnPreviewNotification(new NavigationTurnPreview(left, 6, 1, roundabout, 4, false));
+
+        var manager = service.getSystemService(NotificationManager.class);
+        var notification = lastPostedNotification(manager);
+        assertEquals(NavigationService.CHANNEL_ID_ALERT, notification.getChannelId());
+        assertTrue(notification.extras.getCharSequence(Notification.EXTRA_TITLE).toString().contains("Turn left"));
+        assertEquals("Then roundabout, exit 2.", notification.extras.getCharSequence(Notification.EXTRA_TEXT).toString());
+        serviceController.destroy();
+    }
 
     @Test
     public void foregroundNotificationRequestsImmediateDisplay() {

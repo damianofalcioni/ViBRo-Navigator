@@ -4,6 +4,7 @@ import java.util.Objects;
 
 import androidx.annotation.Nullable;
 
+import vibro.navigator.geo.GeoMath;
 import vibro.navigator.geo.LatLon;
 import vibro.navigator.nav.guidance.NavigationAcquisitionQuality;
 import vibro.navigator.nav.location.NavigationLocation;
@@ -12,6 +13,7 @@ import vibro.navigator.nav.location.NavigationLocation;
 public final class NavigationRouteMatchContinuity {
     private static final long MAX_GAP_MS = 5_000L;
     private static final double MAX_NEARBY_MATCH_METERS = 12.0;
+    private static final double POSITION_ADVANTAGE_METERS = 3.0;
     @Nullable private NavigationLocation previousFix;
     @Nullable private PolylineIndex.Match previousMatch;
     @Nullable private RetainedMatch retainedMatch;
@@ -38,10 +40,14 @@ public final class NavigationRouteMatchContinuity {
     }
 
     public PolylineIndex.Match resolveRoadMatch(GeoJsonRoute route, PolylineIndex index, NavigationLocation fix,
-            PolylineIndex.Match nearest, float accuracyMeters, int minimumSegmentIndex) {
+            PolylineIndex.Match nearest, float accuracyMeters, int minimumSegmentIndex, @Nullable Double actualBearing) {
         var local = Float.isFinite(accuracyMeters) && accuracyMeters >= 0f
                 ? resolve(route.track.size(), index, fix, nearest, accuracyMeters, Math.max(0, minimumSegmentIndex))
                 : nearest;
+        if (courseFavorsNearest(nearest, local, actualBearing)) {
+            retainedMatch = null;
+            return nearest;
+        }
         retainedMatch = local == nearest ? null : new RetainedMatch(fix, local);
         return local;
     }
@@ -62,6 +68,14 @@ public final class NavigationRouteMatchContinuity {
         var local = matchNearProgress(pointCount, index, fix, window, minimumSegmentIndex);
         return local != null && local.distanceToTrackMeters <= nearbyMeters
                 && window.contains(local) ? local : nearest;
+    }
+
+    private static boolean courseFavorsNearest(PolylineIndex.Match nearest, PolylineIndex.Match local,
+            @Nullable Double actualBearing) {
+        return actualBearing != null
+                && nearest.distanceToTrackMeters + POSITION_ADVANTAGE_METERS < local.distanceToTrackMeters
+                && NavigationRouteBearingAmbiguity.headingMatches(actualBearing, nearest.segmentBearingDegrees)
+                && GeoMath.angularDiffDegrees(actualBearing, local.segmentBearingDegrees) >= 90.0;
     }
 
     @Nullable

@@ -18,6 +18,7 @@ final class RoundaboutOrientationCue {
     private static final double LOCAL_LOOKAHEAD_SECONDS = 1.5;
     private static final double EXIT_LOOKAHEAD_METERS = 10.0;
     private static final double MIN_BEARING_BASELINE_METERS = 1.0;
+    private static final double MIN_ENTRY_BEND_DEGREES = 5.0;
 
     private RoundaboutOrientationCue() {
     }
@@ -47,17 +48,22 @@ final class RoundaboutOrientationCue {
         float segmentBearing = (float) match.segmentBearingDegrees;
         double exit = index.distanceAtPointIndex(maneuver.roundaboutExitTrackIndex);
         if (RoundaboutTraversal.isLong(exit - entry)) {
-            double approachTarget = match.alongTrackMeters + localLookaheadMeters(speedMps);
-            if (moving && entry - match.alongTrackMeters <= MAX_LOCAL_LOOKAHEAD_METERS) {
-                double target = Math.min(approachTarget, entry + MIN_LOCAL_LOOKAHEAD_METERS);
-                return CompassOrientationCue.forLocalRoute(segmentBearing,
-                        bearingAlongRoute(index, match.alongTrackMeters, target, segmentBearing));
-            }
-            return CompassOrientationCue.forExitBearing(
-                    bearingAlongRoute(index, exit, exit + EXIT_LOOKAHEAD_METERS, segmentBearing));
+            return previewLongTraversal(index, match, entry, exit, moving, segmentBearing);
         }
         return moving ? approachCue(maneuver, index, match, speedMps, entry, routeDisplayBearing)
                 : CompassOrientationCue.forStationaryApproach(segmentBearing);
+    }
+
+    private static CompassOrientationCue previewLongTraversal(PolylineIndex index, PolylineIndex.Match match,
+            double entry, double exit, boolean moving, float segmentBearing) {
+        if (moving && entry - match.alongTrackMeters <= MAX_LOCAL_LOOKAHEAD_METERS) {
+            float entryBearing = bearingAlongRoute(index, entry, entry + MIN_LOCAL_LOOKAHEAD_METERS, segmentBearing);
+            if (GeoMath.angularDiffDegrees(segmentBearing, entryBearing) >= MIN_ENTRY_BEND_DEGREES) {
+                return CompassOrientationCue.forLocalRoute(segmentBearing, entryBearing);
+            }
+        }
+        return CompassOrientationCue.forExitBearing(
+                bearingAlongRoute(index, exit, exit + EXIT_LOOKAHEAD_METERS, segmentBearing));
     }
 
     private static CompassOrientationCue approachCue(VoiceHint roundabout, PolylineIndex index,

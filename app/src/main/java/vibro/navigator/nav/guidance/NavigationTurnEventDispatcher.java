@@ -8,6 +8,7 @@ import vibro.navigator.nav.route.VoiceHint;
 import vibro.navigator.logging.AppLogger;
 
 import java.util.List;
+import java.util.Objects;
 
 public final class NavigationTurnEventDispatcher {
 
@@ -21,26 +22,11 @@ public final class NavigationTurnEventDispatcher {
             sendImminentTurnNotification(hint, distanceMeters, timeSeconds);
         }
 
-        default void speakTurnPreview(@NonNull VoiceHint hint, double timeSeconds) {
+        default void sendTurnPreviewNotification(@NonNull NavigationTurnPreview preview) {
         }
 
-        default void sendRoundaboutPreviewNotification(@NonNull VoiceHint hint, double distanceMeters,
-                double timeSeconds) {
-            sendImminentTurnNotification(hint, distanceMeters, timeSeconds);
-            speakTurnPreview(hint, timeSeconds);
-        }
-
-        default void speakTurnAfterRoundaboutPreview(@NonNull VoiceHint hint, double timeSeconds,
+        default void speakTurnAfterPreview(@NonNull VoiceHint hint, double timeSeconds,
                 boolean preparatory, boolean previewRecent) {
-        }
-
-        default void sendTurnNotificationAfterPreview(@NonNull VoiceHint hint, double distanceMeters,
-                double timeSeconds, boolean preparatory) {
-            if (preparatory) {
-                sendPreparatoryTurnNotification(hint, distanceMeters, timeSeconds);
-            } else {
-                sendImminentTurnNotification(hint, distanceMeters, timeSeconds);
-            }
         }
     }
 
@@ -79,14 +65,10 @@ public final class NavigationTurnEventDispatcher {
                 + " distanceMeters=" + event.distanceMeters
                 + " timeSeconds=" + event.timeSeconds);
         switch (event.delivery) {
-            case SPEECH_ONLY -> notificationSink.speakTurnPreview(hint, event.timeSeconds);
-            case ROUNDABOUT_PREVIEW ->
-                    notificationSink.sendRoundaboutPreviewNotification(hint, event.distanceMeters, event.timeSeconds);
-            case AFTER_PREVIEW -> notificationSink.sendTurnNotificationAfterPreview(
-                    hint, event.distanceMeters, event.timeSeconds, event.preparatory);
-            case SPEECH_AFTER_ROUNDABOUT_PREVIEW, SPEECH_AFTER_EXPIRED_ROUNDABOUT_PREVIEW ->
-                    notificationSink.speakTurnAfterRoundaboutPreview(hint, event.timeSeconds, event.preparatory,
-                            event.delivery == NavigationTurnEvent.Delivery.SPEECH_AFTER_ROUNDABOUT_PREVIEW);
+            case PREVIEW -> notificationSink.sendTurnPreviewNotification(Objects.requireNonNull(event.preview));
+            case SPEECH_AFTER_PREVIEW, SPEECH_AFTER_EXPIRED_PREVIEW ->
+                    notificationSink.speakTurnAfterPreview(hint, event.timeSeconds, event.preparatory,
+                            event.delivery == NavigationTurnEvent.Delivery.SPEECH_AFTER_PREVIEW);
             case STANDARD -> notifyStandardTurn(event);
         }
     }

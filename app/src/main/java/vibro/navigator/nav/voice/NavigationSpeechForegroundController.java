@@ -4,6 +4,7 @@ import androidx.annotation.NonNull;
 
 import vibro.navigator.nav.foreground.NavigationForegroundController;
 import vibro.navigator.nav.guidance.NavigationRerouteNotice;
+import vibro.navigator.nav.guidance.NavigationTurnPreview;
 import vibro.navigator.nav.guidance.NavigationWrongDirectionNotice;
 import vibro.navigator.nav.model.NavigationRequest;
 import vibro.navigator.nav.orientation.StationaryOrientationAdvisor;
@@ -60,18 +61,16 @@ public final class NavigationSpeechForegroundController implements NavigationFor
     }
 
     @Override
-    public void speakTurnPreview(@NonNull VoiceHint hint, double timeSeconds) {
-        speaker.speakTurnPreview(hint, timeSeconds);
+    public void sendTurnPreviewNotification(@NonNull NavigationTurnPreview preview) {
+        delegate.sendTurnPreviewNotification(preview);
+        if (preview.firstAlertDue()) {
+            speaker.speakTurn(preview.first(), preview.firstTimeSeconds());
+        }
+        speaker.speakTurnPreview(preview.followUp(), preview.followUpTimeSeconds());
     }
 
     @Override
-    public void sendRoundaboutPreviewNotification(@NonNull VoiceHint hint, double distanceMeters, double timeSeconds) {
-        delegate.sendRoundaboutPreviewNotification(hint, distanceMeters, timeSeconds);
-        speaker.speakTurnPreview(hint, timeSeconds);
-    }
-
-    @Override
-    public void speakTurnAfterRoundaboutPreview(@NonNull VoiceHint hint, double timeSeconds,
+    public void speakTurnAfterPreview(@NonNull VoiceHint hint, double timeSeconds,
             boolean preparatory, boolean previewRecent) {
         if (previewRecent) {
             speaker.speakTurnUnlessPreviewFinished(hint, timeSeconds, preparatory);
@@ -80,13 +79,6 @@ public final class NavigationSpeechForegroundController implements NavigationFor
         } else {
             speaker.speakTurn(hint, timeSeconds);
         }
-    }
-
-    @Override
-    public void sendTurnNotificationAfterPreview(@NonNull VoiceHint hint, double distanceMeters,
-            double timeSeconds, boolean preparatory) {
-        delegate.sendTurnNotificationAfterPreview(hint, distanceMeters, timeSeconds, preparatory);
-        speaker.speakTurnUnlessPreviewFinished(hint, timeSeconds, preparatory);
     }
 
     @Override

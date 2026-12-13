@@ -3,6 +3,7 @@ package vibro.navigator.nav.foreground;
 import androidx.annotation.NonNull;
 
 import vibro.navigator.nav.guidance.NavigationRerouteNotice;
+import vibro.navigator.nav.guidance.NavigationTurnPreview;
 import vibro.navigator.nav.guidance.NavigationWrongDirectionNotice;
 import vibro.navigator.nav.model.NavigationRequest;
 import vibro.navigator.nav.orientation.StationaryOrientationAdvisor;
@@ -24,24 +25,11 @@ public interface NavigationForegroundController {
         sendImminentTurnNotification(hint, distanceMeters, timeSeconds);
     }
 
-    default void speakTurnPreview(@NonNull VoiceHint hint, double timeSeconds) {
+    default void sendTurnPreviewNotification(@NonNull NavigationTurnPreview preview) {
     }
 
-    default void sendRoundaboutPreviewNotification(@NonNull VoiceHint hint, double distanceMeters, double timeSeconds) {
-        sendImminentTurnNotification(hint, distanceMeters, timeSeconds);
-    }
-
-    default void speakTurnAfterRoundaboutPreview(@NonNull VoiceHint hint, double timeSeconds,
+    default void speakTurnAfterPreview(@NonNull VoiceHint hint, double timeSeconds,
             boolean preparatory, boolean previewRecent) {
-    }
-
-    default void sendTurnNotificationAfterPreview(@NonNull VoiceHint hint, double distanceMeters,
-            double timeSeconds, boolean preparatory) {
-        if (preparatory) {
-            sendPreparatoryTurnNotification(hint, distanceMeters, timeSeconds);
-        } else {
-            sendImminentTurnNotification(hint, distanceMeters, timeSeconds);
-        }
     }
 
     default void onTurnPassed(@NonNull VoiceHint hint) {

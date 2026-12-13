@@ -89,8 +89,12 @@ final class NavigationCloseManeuvers {
     private void appendFollowUpPreview(List<NavigationTurnEvent> events, NavigationGuidanceHintSequence sequence,
             Travel travel, long nowMs) {
         int next = sequence.nextIndex();
-        if (preview != null || !travel.isClosePair(sequence, next)
-                || travel.secondsTo(sequence.hintAlongTrackMeters().get(next)) > FOLLOW_UP_LEAD_SECONDS) {
+        if (preview != null || !travel.isClosePair(sequence, next)) {
+            return;
+        }
+        double firstAlong = sequence.hintAlongTrackMeters().get(next);
+        double firstSeconds = travel.secondsTo(firstAlong);
+        if (firstSeconds > FOLLOW_UP_LEAD_SECONDS) {
             return;
         }
         double target = sequence.hintAlongTrackMeters().get(next + 1);
@@ -101,22 +105,21 @@ final class NavigationCloseManeuvers {
             return;
         }
         var hint = sequence.hints().get(next + 1);
-        // Keep the first maneuver's notification when both instructions become due on this fix.
-        boolean notificationPreviewed = hint.isRoundabout() && !NavigationTurnSignalEvents.containsImminent(events);
-        preview = new Preview(next + 1, hint, nowMs + PREVIEW_VALIDITY_MS, notificationPreviewed);
-        events.add(NavigationTurnEvent.imminent(hint, distance, seconds, false,
-                notificationPreviewed ? NavigationTurnEvent.Delivery.ROUNDABOUT_PREVIEW
-                        : NavigationTurnEvent.Delivery.SPEECH_ONLY));
+        var first = sequence.hints().get(next);
+        // Post one ordered notification even when both maneuvers become due on this fix.
+        boolean firstAlertDue = NavigationTurnSignalEvents.takeVisualAlert(events, first);
+        preview = new Preview(next + 1, hint, nowMs + PREVIEW_VALIDITY_MS);
+        events.add(NavigationTurnEvent.preview(new NavigationTurnPreview(
+                first, firstAlong - travel.along, firstSeconds, hint, seconds, firstAlertDue), distance));
     }
 
-    private record Preview(int hintIndex, VoiceHint hint, long expiresAtMs, boolean notificationPreviewed) {
+    private record Preview(int hintIndex, VoiceHint hint, long expiresAtMs) {
         NavigationTurnEvent.Delivery delivery(long nowMs, boolean singleInstructionMode) {
             if (nowMs < expiresAtMs) {
-                return notificationPreviewed ? NavigationTurnEvent.Delivery.SPEECH_AFTER_ROUNDABOUT_PREVIEW
-                        : NavigationTurnEvent.Delivery.AFTER_PREVIEW;
+                return NavigationTurnEvent.Delivery.SPEECH_AFTER_PREVIEW;
             }
-            return notificationPreviewed && singleInstructionMode
-                    ? NavigationTurnEvent.Delivery.SPEECH_AFTER_EXPIRED_ROUNDABOUT_PREVIEW
+            return singleInstructionMode
+                    ? NavigationTurnEvent.Delivery.SPEECH_AFTER_EXPIRED_PREVIEW
                     : NavigationTurnEvent.Delivery.STANDARD;
         }
     }

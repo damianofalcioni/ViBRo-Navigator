@@ -9,6 +9,7 @@ import java.util.Locale;
 import vibro.navigator.R;
 import vibro.navigator.nav.format.AndroidNavigationTextResources;
 import vibro.navigator.nav.format.NavigationOrientationDegreeFormatter;
+import vibro.navigator.nav.format.NavigationTurnFollowUpText;
 import vibro.navigator.nav.format.NavigationTextResources;
 import vibro.navigator.nav.directions.DirectionInfo;
 import vibro.navigator.nav.directions.VoiceHintMapper;
@@ -36,9 +37,7 @@ public final class NavigationManeuverSpeechFormatter {
 
     @NonNull
     static String formatTurnPreview(@NonNull Context context, @NonNull VoiceHint hint) {
-        var resources = new AndroidNavigationTextResources(context);
-        String direction = firstCharLowercase(formatDirectionText(resources, VoiceHintMapper.toDirection(hint)));
-        return resources.getString(R.string.format_turn_preview_speech, direction);
+        return NavigationTurnFollowUpText.format(context, hint);
     }
 
     @NonNull

@@ -34,7 +34,8 @@ public class NavigationTurnStateTest {
         var followUp = state.evaluate(route, index, first - 5, 0, 5f, 4_000L, 0L);
         assertEquals(1, followUp.turnEvents.size());
         assertEquals(route.voiceHints.get(1), followUp.turnEvents.get(0).hint);
-        assertEquals(NavigationTurnEvent.Delivery.SPEECH_ONLY, followUp.turnEvents.get(0).delivery);
+        assertEquals(NavigationTurnEvent.Delivery.PREVIEW, followUp.turnEvents.get(0).delivery);
+        assertEquals(route.voiceHints.get(0), followUp.turnEvents.get(0).preview.first());
         assertEquals(route.voiceHints.get(0), state.maneuverCueHint(false, index, first - 5));
 
         var between = state.evaluate(route, index, first + 4, 1, 5f, 6_000L, 0L);
@@ -43,7 +44,7 @@ public class NavigationTurnStateTest {
         assertEquals(route.voiceHints.get(0), between.turnEvents.get(0).hint);
         assertEquals(NavigationTurnEvent.Type.PASSED, between.turnEvents.get(0).type);
         assertEquals(route.voiceHints.get(1), between.turnEvents.get(1).hint);
-        assertEquals(NavigationTurnEvent.Delivery.AFTER_PREVIEW, between.turnEvents.get(1).delivery);
+        assertEquals(NavigationTurnEvent.Delivery.SPEECH_AFTER_PREVIEW, between.turnEvents.get(1).delivery);
         assertEquals(route.voiceHints.get(1), state.maneuverCueHint(false, index, first + 4));
 
         var passed = state.evaluate(route, index, first + 10, 2, 5f, 7_000L, 0L);
@@ -51,6 +52,31 @@ public class NavigationTurnStateTest {
         assertEquals(route.voiceHints.get(1), passed.turnEvents.get(0).hint);
         assertEquals(NavigationTurnEvent.Type.PASSED, passed.turnEvents.get(0).type);
         assertEquals(3_000L, passed.suggestedUpdateIntervalMs);
+    }
+
+    @Test
+    public void aFixCanAlertForBothTurnsBeforeTheNextFixPassesThem() {
+        var firstTurn = new VoiceHint(1, 5, 0, 8, 90);
+        var secondTurn = new VoiceHint(2, 5, 0, 200, 90);
+        var route = new GeoJsonRoute(
+                Arrays.asList(new LatLon(0, 0), new LatLon(0, .001), new LatLon(-.00007, .001),
+                        new LatLon(-.00007, -.001)), Arrays.asList(firstTurn, secondTurn), 68, 333);
+        var index = new PolylineIndex(route.track);
+        var state = new NavigationTurnState();
+        state.onRouteApplied(route, index, Collections.emptyList(), null, 6f, 4f);
+        double approach = index.distanceAtPointIndex(1) - 6;
+
+        var alert = state.evaluate(route, index, approach, 0, 6f, 1_000L, 0L).turnEvents;
+        assertEquals(1, alert.size());
+        var pair = alert.get(0).preview;
+        assertEquals(firstTurn, pair.first());
+        assertEquals(secondTurn, pair.followUp());
+        assertTrue(pair.firstAlertDue());
+        assertEquals(firstTurn, state.maneuverCueHint(false, index, approach));
+
+        var passed = state.evaluate(route, index, index.distanceAtPointIndex(2) + 6, 2, 6f, 3_000L, 0L).turnEvents;
+        assertEquals(2, passed.size());
+        assertTrue(passed.stream().allMatch(event -> event.type == NavigationTurnEvent.Type.PASSED));
     }
 
     @Test
@@ -68,7 +94,7 @@ public class NavigationTurnStateTest {
         assertEquals(1_000L, state.evaluate(route, index, first - 22, 0, 6f, 1_000L, 0L)
                 .suggestedUpdateIntervalMs);
         var preview = state.evaluate(route, index, first - 6, 0, 6f, 4_000L, 0L);
-        assertEquals(NavigationTurnEvent.Delivery.SPEECH_ONLY, preview.turnEvents.get(0).delivery);
+        assertEquals(NavigationTurnEvent.Delivery.PREVIEW, preview.turnEvents.get(0).delivery);
         var braking = state.evaluate(route, index, first - 1, 0, 4f, 5_000L, 0L);
         assertEquals(1_000L, braking.suggestedUpdateIntervalMs);
 
