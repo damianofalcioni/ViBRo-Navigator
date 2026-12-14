@@ -390,7 +390,9 @@ public final class TurnEventPlanner {
 
         boolean updatedNotified20 = cursor.notified20;
         boolean updatedNotified5 = cursor.notified5;
-        if (!cursor.notified5 && notificationPlan.isClosestAlertDue(timeToNextSeconds)) {
+        boolean closestDue = notificationPlan.isClosestAlertDue(next, timeToNextSeconds, distanceToNextMeters,
+                motionEstimate.speedMps);
+        if (!cursor.notified5 && closestDue) {
             updatedNotified20 = true;
             updatedNotified5 = true;
             signals.add(TurnSignal.imminent(next, distanceToNextMeters, timeToNextSeconds));
@@ -404,7 +406,7 @@ public final class TurnEventPlanner {
             );
         }
         NavigationGuidanceDecision.Reason reason = NavigationGuidanceDecision.pendingAlertReason(
-                notificationPlan.isClosestAlertDue(timeToNextSeconds), notificationPlan.isPreparatoryAlertDue(timeToNextSeconds),
+                closestDue, notificationPlan.isPreparatoryAlertDue(timeToNextSeconds),
                 cursor.notified5, cursor.notified20);
         if (!cursor.notified20 && notificationPlan.isPreparatoryAlertDue(timeToNextSeconds)) {
             updatedNotified20 = true;

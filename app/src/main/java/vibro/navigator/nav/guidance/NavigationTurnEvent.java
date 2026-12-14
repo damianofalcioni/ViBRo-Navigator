@@ -16,11 +16,16 @@ public final class NavigationTurnEvent {
     enum Delivery {
         STANDARD,
         PREVIEW,
+        ALERT_AFTER_PREVIEW,
         SPEECH_AFTER_PREVIEW,
         SPEECH_AFTER_EXPIRED_PREVIEW;
 
         boolean playsSpeechOnly() {
             return this == SPEECH_AFTER_PREVIEW || this == SPEECH_AFTER_EXPIRED_PREVIEW;
+        }
+
+        Delivery afterPreviewFor(boolean preparatory) {
+            return preparatory && this == ALERT_AFTER_PREVIEW ? SPEECH_AFTER_PREVIEW : this;
         }
     }
 

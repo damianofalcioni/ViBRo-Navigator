@@ -16,6 +16,9 @@ public final class NavigationRouteBearingAmbiguity {
     private static final double MAX_GPS_ALLOWANCE_METERS = 12.0;
     private static final double MATCH_POSITION_SLACK_METERS = 3.0;
     private static final double OPPOSING_COURSE_POSITION_SLACK_METERS = 2.0;
+    private static final double SAME_LEG_REVERSAL_POSITION_SLACK_METERS = 1.0;
+    private static final double STRONG_COURSE_POSITION_ADVANTAGE_METERS = 1.0;
+    private static final double STRONG_COURSE_ALIGNMENT_DEGREES = 30.0;
     private static final double REVERSE_COURSE_DEGREES = 135.0;
     private static final double FORWARD_BEARING_TOLERANCE_DEGREES = 60.0;
 
@@ -63,21 +66,34 @@ public final class NavigationRouteBearingAmbiguity {
         // Require stronger position evidence for that alternate than for a bend in the trusted course.
         boolean reversesTrustedCourse = GeoMath.angularDiffDegrees(actualBearing,
                 window.anchor().segmentBearingDegrees) >= REVERSE_COURSE_DEGREES;
-        double positionSlack = reversesTrustedCourse ? OPPOSING_COURSE_POSITION_SLACK_METERS : MATCH_POSITION_SLACK_METERS;
+        boolean retracesTrustedLeg = reversesTrustedCourse
+                && headingMatches(match.segmentBearingDegrees, window.anchor().segmentBearingDegrees);
+        double positionSlack = alternativePositionSlack(reversesTrustedCourse, retracesTrustedLeg);
         double maximumDistance = Math.min(allowance, match.distanceToTrackMeters + positionSlack);
         for (int i = first; i < route.track.size() - 1 && index.distanceAtPointIndex(i) <= end; i++) {
             var alternative = index.findBestMatchInRange(position, i, i);
-            if (isPlausibleForwardLeg(alternative, match, actualBearing, maximumDistance, window)) {
+            if (isPlausibleForwardLeg(alternative, match, actualBearing, maximumDistance, window,
+                    retracesTrustedLeg)) {
                 return true;
             }
         }
         return false;
     }
 
+    private static double alternativePositionSlack(boolean reversesTrustedCourse, boolean retracesTrustedLeg) {
+        if (retracesTrustedLeg) {
+            return SAME_LEG_REVERSAL_POSITION_SLACK_METERS;
+        }
+        return reversesTrustedCourse ? OPPOSING_COURSE_POSITION_SLACK_METERS : MATCH_POSITION_SLACK_METERS;
+    }
+
     private static boolean isPlausibleForwardLeg(@Nullable PolylineIndex.Match alternative, PolylineIndex.Match match,
-            double actualBearing, double maximumDistance, NavigationRouteMatchContinuity.ProgressWindow window) {
+            double actualBearing, double maximumDistance, NavigationRouteMatchContinuity.ProgressWindow window,
+            boolean retracesTrustedLeg) {
         return alternative != null && alternative.distanceToTrackMeters <= maximumDistance
                 && window.contains(alternative)
+                // An earlier leg cannot explain forward travel after a reversal on the same road.
+                && (!retracesTrustedLeg || alternative.alongTrackMeters >= window.anchor().alongTrackMeters)
                 && isNearbyAlongRoute(alternative, match)
                 && !headingMatches(alternative.segmentBearingDegrees, match.segmentBearingDegrees)
                 && headingMatches(actualBearing, alternative.segmentBearingDegrees);
@@ -90,5 +106,18 @@ public final class NavigationRouteBearingAmbiguity {
 
     static boolean headingMatches(double first, double second) {
         return GeoMath.angularDiffDegrees(first, second) <= FORWARD_BEARING_TOLERANCE_DEGREES;
+    }
+
+    static boolean courseFavorsNearest(PolylineIndex.Match nearest, PolylineIndex.Match local,
+            @Nullable Double actualBearing) {
+        if (nearest == local || actualBearing == null) {
+            return false;
+        }
+        double opposition = GeoMath.angularDiffDegrees(actualBearing, local.segmentBearingDegrees);
+        double alignment = GeoMath.angularDiffDegrees(actualBearing, nearest.segmentBearingDegrees);
+        boolean strongCourse = opposition >= REVERSE_COURSE_DEGREES && alignment <= STRONG_COURSE_ALIGNMENT_DEGREES;
+        double advantage = strongCourse ? STRONG_COURSE_POSITION_ADVANTAGE_METERS : MATCH_POSITION_SLACK_METERS;
+        return nearest.distanceToTrackMeters + advantage < local.distanceToTrackMeters
+                && alignment <= FORWARD_BEARING_TOLERANCE_DEGREES && opposition >= 90.0;
     }
 }

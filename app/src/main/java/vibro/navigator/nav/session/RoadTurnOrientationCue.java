@@ -39,11 +39,11 @@ final class RoadTurnOrientationCue {
             heading = bearing(index.pointAtDistance(start),
                     index.pointAtDistance(Math.min(turn, start + OUTBOUND_LOOKAHEAD_METERS)), heading);
         }
-        return outboundCue(index, turn, end, heading, moving);
+        return outboundCue(index, start, turn, end, heading, moving);
     }
 
     @Nullable
-    private static CompassOrientationCue outboundCue(PolylineIndex index, double turn, double end,
+    private static CompassOrientationCue outboundCue(PolylineIndex index, double start, double turn, double end,
             float heading, boolean moving) {
         LatLon from = index.pointAtDistance(turn);
         LatLon to = index.pointAtDistance(Math.min(turn + OUTBOUND_LOOKAHEAD_METERS, end));
@@ -51,7 +51,14 @@ final class RoadTurnOrientationCue {
         if (!Float.isFinite(target)) {
             return null;
         }
-        return moving ? CompassOrientationCue.forLocalRoute(heading, target) : new CompassOrientationCue(target);
+        if (!moving) {
+            return new CompassOrientationCue(target);
+        }
+        float approach = bearing(index.pointAtDistance(Math.max(start, turn - OUTBOUND_LOOKAHEAD_METERS)),
+                from, heading);
+        // A bend in the connector can put the outgoing road on the wrong side of the current heading.
+        boolean reversed = GeoMath.normalizeLongitude(target - heading) * GeoMath.normalizeLongitude(target - approach) < 0;
+        return CompassOrientationCue.forLocalRoute(reversed ? approach : heading, target);
     }
 
     private static float bearing(@Nullable LatLon from, @Nullable LatLon to, float fallback) {

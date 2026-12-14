@@ -51,9 +51,23 @@ public class NavigationRouteMatchContinuityTest {
         var continuity = new NavigationRouteMatchContinuity();
         continuity.remember(fix(GPS_PROVIDER, 40, 4, 1_000), index.match(point(40, 4), -1));
 
-        var corrected = fix(GPS_PROVIDER, 43, 0, 2_000);
-        var nearest = index.match(point(43, 0), -1);
+        var corrected = fix(GPS_PROVIDER, 43, 2.2, 2_000);
+        var nearest = index.match(point(43, 2.2), -1);
+        assertEquals(2, continuity.resolveRoadMatch(route, index, corrected, nearest, 5f, -1, 135.0).segmentIndex);
         assertSame(nearest, continuity.resolveRoadMatch(route, index, corrected, nearest, 5f, -1, 90.0));
+    }
+
+    @Test
+    public void earlierOutboundLegCannotExplainReversalOnTheTrustedReturnLeg() {
+        var route = hairpin();
+        var index = new PolylineIndex(route.track);
+        var continuity = new NavigationRouteMatchContinuity();
+        continuity.remember(fix(GPS_PROVIDER, 83, 6, 1_000), index.match(point(83, 6), -1));
+        var match = index.match(point(95, 3.5), -1);
+        var backward = DirectionAssessment.backward(-12);
+
+        assertSame(backward, NavigationRouteBearingAmbiguity.resolve(route, index,
+                fix(GPS_PROVIDER, 95, 3.5, 4_000), match, 5, 90.0, backward, continuity));
     }
 
     @Test

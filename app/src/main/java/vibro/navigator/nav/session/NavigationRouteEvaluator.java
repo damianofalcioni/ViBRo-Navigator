@@ -184,11 +184,15 @@ final class NavigationRouteEvaluator {
             geometryState.matchContinuity().reset();
             return directGuidance;
         }
-        if (arrivalDetector.isDestinationReached(filtered, trustedAccuracyMeters, match, nowMs)) {
+        var roadMatch = geometryState.matchContinuity().resolveRoadMatch(
+                geometryState.route(), geometryState.polylineIndex(), filtered, match, accuracyMeters,
+                directGuidanceEvaluator.minimumRouteSegmentIndex(), actualBearingDegrees);
+        var arrivalMatch = arrivalDetector.matchForRoadArrival(match, roadMatch, trustedAccuracyMeters);
+        if (arrivalDetector.isDestinationReached(filtered, trustedAccuracyMeters, arrivalMatch, nowMs)) {
             deviationHandler.clearDeviationEvidence();
             progressTracker.etaHistory().reset();
-            progressTracker.rememberAlongTrackSample(match.alongTrackMeters, nowMs);
-            routeHistory.recordProgress(match);
+            progressTracker.rememberAlongTrackSample(arrivalMatch.alongTrackMeters, nowMs);
+            routeHistory.recordProgress(arrivalMatch);
             return NavigationRouteEvaluation.keepRoute(
                     turnState.onDestinationReached(geometryState.route()),
                     NO_SUGGESTED_INTERVAL,
@@ -213,9 +217,6 @@ final class NavigationRouteEvaluator {
             );
         }
 
-        var roadMatch = geometryState.matchContinuity().resolveRoadMatch(
-                geometryState.route(), geometryState.polylineIndex(), filtered, match, accuracyMeters,
-                directGuidanceEvaluator.minimumRouteSegmentIndex(), actualBearingDegrees);
         return evaluateRoadProgress(filtered, roadMatch, likelyStationary, confirmedMoving, accuracyMeters,
                 smoothedAccuracyMeters, actualBearingDegrees, nowMs, fastChecksUntilMs, recoveryTurnTiming,
                 singleInstructionMode);

@@ -145,6 +145,21 @@ public class NavigationSpeechForegroundControllerTest {
     }
 
     @Test
+    public void missingDirectionalVibrationPostsWhileSpeechStillChecksThePreview() {
+        var foreground = new RecordingForegroundController();
+        var speaker = new RecordingAlertSpeaker();
+        var controller = new NavigationSpeechForegroundController(foreground, speaker);
+        var hint = new VoiceHint(2, 5, 0, 0, 90);
+
+        controller.sendTurnNotificationAfterPreview(hint, 12, 2);
+
+        assertEquals(1, foreground.turnNotifications);
+        assertEquals(hint, foreground.lastTurnHint);
+        assertEquals(1, speaker.conditionalSpeechCalls);
+        assertEquals(hint, speaker.lastTurnHint);
+    }
+
+    @Test
     public void closeRoundaboutEntryPostsAnEarlyDirectionalAlertAndKeepsTheBendsCue() {
         assertRoundaboutPreview(5_000L, false);
         assertRoundaboutPreview(20_000L, true);

@@ -28,6 +28,21 @@ public final class RoundaboutTraversal {
                         - index.distanceAtPointIndex(hint.indexInTrack));
     }
 
+    @Nullable
+    public static VoiceHint longTraversalAhead(List<VoiceHint> hints, PolylineIndex index, double alongTrack) {
+        for (VoiceHint hint : hints) {
+            if (hint.roundaboutExitTrackIndex == VoiceHint.UNKNOWN_ROUNDABOUT_EXIT) {
+                continue;
+            }
+            double entry = index.distanceAtPointIndex(hint.indexInTrack);
+            if (entry > alongTrack
+                    && isLong(index.distanceAtPointIndex(hint.roundaboutExitTrackIndex) - entry)) {
+                return hint;
+            }
+        }
+        return null;
+    }
+
     public static boolean isLong(double traversalMeters) {
         return traversalMeters > MAX_SHORT_TRAVERSAL_METERS;
     }

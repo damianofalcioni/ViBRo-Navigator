@@ -25,6 +25,11 @@ public final class NavigationTurnEventDispatcher {
         default void sendTurnPreviewNotification(@NonNull NavigationTurnPreview preview) {
         }
 
+        default void sendTurnNotificationAfterPreview(@NonNull VoiceHint hint, double distanceMeters,
+                double timeSeconds) {
+            sendImminentTurnNotification(hint, distanceMeters, timeSeconds);
+        }
+
         default void speakTurnAfterPreview(@NonNull VoiceHint hint, double timeSeconds,
                 boolean preparatory, boolean previewRecent) {
         }
@@ -66,6 +71,8 @@ public final class NavigationTurnEventDispatcher {
                 + " timeSeconds=" + event.timeSeconds);
         switch (event.delivery) {
             case PREVIEW -> notificationSink.sendTurnPreviewNotification(Objects.requireNonNull(event.preview));
+            case ALERT_AFTER_PREVIEW ->
+                    notificationSink.sendTurnNotificationAfterPreview(hint, event.distanceMeters, event.timeSeconds);
             case SPEECH_AFTER_PREVIEW, SPEECH_AFTER_EXPIRED_PREVIEW ->
                     notificationSink.speakTurnAfterPreview(hint, event.timeSeconds, event.preparatory,
                             event.delivery == NavigationTurnEvent.Delivery.SPEECH_AFTER_PREVIEW);

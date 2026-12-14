@@ -60,6 +60,19 @@ public class NavigationHairpinGuidanceTest extends NavigationSessionRouteStateTe
         assertEquals(50f, cue.targetHeadingDegrees, 0.1f);
     }
 
+    @Test
+    public void curvedConnectorKeepsTheNextLeftArcOnTheLeft() {
+        var index = new PolylineIndex(List.of(point(-100, 0), point(0, 0), point(10.65, 7.46),
+                point(16.45, 5.91), point(113.04, 31.79)));
+        var turn = new VoiceHint(3, 3, 0, 100, -30);
+        var hints = List.of(new VoiceHint(1, 3, 0, 19, -35), turn);
+        var cue = RoadTurnOrientationCue.resolve(turn, index, index.match(point(6.55, 4.59), -1), hints, true);
+
+        assertNotNull(cue);
+        assertEquals(105f, cue.routeReferenceHeadingDegrees, 0.2f);
+        assertEquals(75f, cue.targetHeadingDegrees, 0.2f);
+    }
+
     private static void assertWrongDirectionConfirmed(double legSpacingMeters) {
         var state = startHairpin(legSpacingMeters);
         evaluate(state, fix(83, 0, 10_000, 1.5f), 90.0);

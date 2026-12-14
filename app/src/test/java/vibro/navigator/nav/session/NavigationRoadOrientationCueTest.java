@@ -299,7 +299,7 @@ public class NavigationRoadOrientationCueTest extends NavigationSessionRouteStat
     public void longerRoundaboutPreviewsTheGeometryOfTheVerifiedExit() {
         NavigationSessionRouteState state = roundaboutState(800, 14, true);
         NavigationLocation approaching = location(0, 0.00082, 2_000L);
-        assertTrue(evaluate(state, approaching).getSuggestedUpdateIntervalMs() > 1_000L);
+        assertEquals(1_000L, evaluate(state, approaching).getSuggestedUpdateIntervalMs());
         assertCueBearing(0f, state, approaching, false);
         assertFalse(routedDisplay(state, approaching).routeStatus.compassState.orientationCue.showTurnArc);
 

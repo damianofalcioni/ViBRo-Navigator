@@ -54,6 +54,10 @@ public final class NavigationTurnState {
         updateScheduler.recordLocationQuality(location, accuracy);
     }
 
+    public void onGuidancePaused() {
+        closeManeuvers.onGuidancePaused();
+    }
+
     public boolean isDestinationReached() {
         return destinationReached;
     }
@@ -155,7 +159,7 @@ public final class NavigationTurnState {
         );
         guidanceHints.advanceTo(progress.nextHintIdx);
         syncNextRouteHintIndex(route);
-        progress = closeManeuvers.reconcileProgress(progress, maneuverCueState);
+        progress = closeManeuvers.reconcileProgress(progress, maneuverCueState, singleInstructionMode);
         notified20 = progress.notified20;
         notified5 = progress.notified5;
         if (canAdvance) {

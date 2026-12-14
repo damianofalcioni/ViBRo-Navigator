@@ -9,6 +9,7 @@ import vibro.navigator.nav.location.NavigationLocationUpdateResult;
 import vibro.navigator.nav.model.NavigationRequest;
 import vibro.navigator.nav.model.NavigationRoutingMode;
 import vibro.navigator.nav.route.GeoJsonRoute;
+import vibro.navigator.nav.route.PolylineIndex;
 import vibro.navigator.nav.route.VoiceHint;
 import static org.junit.Assert.*;
 
@@ -75,6 +76,28 @@ public class NavigationArrivalLifecycleTest extends NavigationSessionRouteStateT
         assertTrue(evaluate(state, 8_000).turnEvents.isEmpty());
         assertTrue(state.isBeelineGuidanceActive());
         assertEquals(100, evaluate(state, 11_000).turnEvents.get(0).hint.command);
+    }
+
+    @Test
+    public void overlappingStartMatchDoesNotHideTheContinuouslyMatchedRoundTripFinish() {
+        var origin = new LatLon(0, 0);
+        var junction = new LatLon(0, .001);
+        var apex = new LatLon(.001, .002);
+        var route = new GeoJsonRoute(Arrays.asList(origin, junction, apex, junction, origin),
+                Collections.emptyList(), 500, 500);
+        var components = new NavigationSessionRouteState().components;
+        components.geometryState.loadRoute(route, true);
+        var index = components.geometryState.polylineIndex();
+        var finish = new PolylineIndex.Match(0, index.totalLengthMeters(), 270, 3);
+        var start = index.match(origin, -1);
+        assertSame(start, components.arrivalDetector.matchForRoadArrival(start, finish, 5));
+
+        assertFalse(components.arrivalDetector.isDestinationReached(
+                location(apex.lat, apex.lon, 1_000), 5, index.match(apex, -1), 1_000));
+        var arrivalMatch = components.arrivalDetector.matchForRoadArrival(start, finish, 5);
+        assertSame(finish, arrivalMatch);
+        assertFalse(components.arrivalDetector.isDestinationReached(location(0, 0, 3_000), 5, arrivalMatch, 3_000));
+        assertTrue(components.arrivalDetector.isDestinationReached(location(0, 0, 6_000), 5, arrivalMatch, 6_000));
     }
 
     private static void checkStraightLinePause(boolean intermediate) {

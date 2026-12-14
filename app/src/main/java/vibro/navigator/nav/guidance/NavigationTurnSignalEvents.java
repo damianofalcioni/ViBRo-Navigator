@@ -37,16 +37,17 @@ final class NavigationTurnSignalEvents {
         return false;
     }
 
-    static boolean takeVisualAlert(List<NavigationTurnEvent> events, VoiceHint hint) {
+    @Nullable
+    static NavigationTurnEvent takeVisualAlert(List<NavigationTurnEvent> events, VoiceHint hint) {
         var candidates = events.iterator();
         while (candidates.hasNext()) {
             var event = candidates.next();
             if (event.hint == hint && isVisualAlert(event)) {
                 candidates.remove();
-                return true;
+                return event;
             }
         }
-        return false;
+        return null;
     }
 
     private static boolean isVisualAlert(NavigationTurnEvent event) {
@@ -68,7 +69,8 @@ final class NavigationTurnSignalEvents {
             case IMMINENT:
                 events.add(NavigationTurnEvent.imminent(
                         signal.hint, signal.distanceMeters, signal.timeSeconds, signal.preparatory,
-                        signal.hint == previewed ? previewDelivery : NavigationTurnEvent.Delivery.STANDARD));
+                        signal.hint == previewed ? previewDelivery.afterPreviewFor(signal.preparatory)
+                                : NavigationTurnEvent.Delivery.STANDARD));
                 break;
         }
     }

@@ -1,5 +1,7 @@
 package vibro.navigator.nav.guidance;
 
+import vibro.navigator.nav.location.NavigationLocationController;
+
 public final class TurnDistanceReliability {
     private static final double MIN_TRUSTED_TURN_DISTANCE_METERS = 5.0;
     private static final double MIN_SLOW_SPEED_TURN_DISTANCE_METERS = 0.75;
@@ -28,6 +30,12 @@ public final class TurnDistanceReliability {
                 distanceToNextMeters,
                 timeToNextSeconds
         );
+    }
+
+    static boolean normalFixCouldMissNoticeDistance(double distanceMeters, float speedMps, double timeSeconds) {
+        double noticeFloor = minimumTrustedImminentDistanceMeters(speedMps, distanceMeters, timeSeconds);
+        double travelBeforeNextFix = speedMps * (NavigationLocationController.DEFAULT_UPDATE_INTERVAL_MS / 1000.0);
+        return distanceMeters > noticeFloor && distanceMeters - travelBeforeNextFix <= noticeFloor;
     }
 
     private static double minimumTrustedImminentDistanceMeters(

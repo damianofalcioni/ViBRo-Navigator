@@ -23,9 +23,9 @@ final class NavigationTurnManeuverCueState {
         return activeHint;
     }
 
-    void update(@NonNull List<TurnEventPlanner.TurnSignal> signals) {
+    void update(@NonNull List<TurnEventPlanner.TurnSignal> signals, boolean singleInstructionMode) {
         for (TurnEventPlanner.TurnSignal signal : signals) {
-            update(signal);
+            update(signal, singleInstructionMode);
         }
     }
 
@@ -45,19 +45,21 @@ final class NavigationTurnManeuverCueState {
         return NavigationArrivalTurnEvents.intermediateArrival(trackIndex);
     }
 
-    private void update(@NonNull TurnEventPlanner.TurnSignal signal) {
+    private void update(@NonNull TurnEventPlanner.TurnSignal signal, boolean singleInstructionMode) {
         if (signal.type == TurnEventPlanner.TurnSignal.Type.PASSED) {
             clear();
             return;
         }
-        if (isClosestTurnNotification(signal)) {
+        if (isClosestTurnNotification(signal, singleInstructionMode)) {
             activeHint = signal.hint;
         }
     }
 
-    private static boolean isClosestTurnNotification(@NonNull TurnEventPlanner.TurnSignal signal) {
+    private static boolean isClosestTurnNotification(@NonNull TurnEventPlanner.TurnSignal signal,
+            boolean singleInstructionMode) {
         return signal.type == TurnEventPlanner.TurnSignal.Type.IMMINENT
-                && signal.timeSeconds <= TURN_CUE_NOTIFICATION_THRESHOLD_SECONDS
+                && !signal.preparatory
+                && (!singleInstructionMode || signal.timeSeconds <= TURN_CUE_NOTIFICATION_THRESHOLD_SECONDS)
                 && Double.isFinite(signal.timeSeconds)
                 && !isSyntheticArrivalHint(signal.hint);
     }

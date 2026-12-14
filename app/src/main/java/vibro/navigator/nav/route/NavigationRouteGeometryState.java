@@ -129,6 +129,10 @@ public final class NavigationRouteGeometryState {
         return NavigationArrivalConfirmation.radiusMeters(accuracyMeters);
     }
 
+    public boolean hasObservedRoundTripDeparture() {
+        return roundTripDepartureObserved;
+    }
+
     public boolean isWithinDestinationReachedRadius(
             @NonNull NavigationLocation location,
             float accuracyMeters,
@@ -159,7 +163,7 @@ public final class NavigationRouteGeometryState {
                 route.track.get(route.track.size() - 1), nowMs);
     }
 
-    private boolean isNearRouteEnd(@Nullable PolylineIndex.Match match, double destinationReachedRadiusMeters) {
+    public boolean isNearRouteEnd(@Nullable PolylineIndex.Match match, double destinationReachedRadiusMeters) {
         // Both callers have already established a loaded route.
         if (match == null) {
             return false;
@@ -179,7 +183,7 @@ public final class NavigationRouteGeometryState {
             float accuracyMeters,
             double destinationReachedRadiusMeters
     ) {
-        if (!roundTripRoute || roundTripDepartureObserved || match == null) {
+        if (!shouldUseRoundTripStartMatch() || match == null) {
             return;
         }
         double routeStartAnchorWindowMeters =

@@ -1,5 +1,8 @@
 package vibro.navigator.nav.guidance;
 
+import vibro.navigator.nav.location.NavigationLocationController;
+import vibro.navigator.nav.route.VoiceHint;
+
 final class TurnNotificationPlan {
     private static final double PREPARATORY_IMMINENT_THRESHOLD_SECONDS = 20.0;
     private static final double SINGLE_INSTRUCTION_THRESHOLD_SECONDS = 10.0;
@@ -26,11 +29,16 @@ final class TurnNotificationPlan {
         return singleInstructionMode ? SINGLE_INSTRUCTION : DEFAULT;
     }
 
-    boolean isClosestAlertDue(double timeToNextSeconds) {
-        return timeToNextSeconds <= closestAlertThresholdSeconds;
+    boolean isClosestAlertDue(VoiceHint hint, double timeToNextSeconds, double distanceMeters, float liveSpeedMps) {
+        double normalFixSeconds = NavigationLocationController.DEFAULT_UPDATE_INTERVAL_MS / 1000.0;
+        return timeToNextSeconds <= closestAlertThresholdSeconds
+                || (hint.isRoadManeuver() && timeToNextSeconds <= closestAlertThresholdSeconds + normalFixSeconds
+                        && TurnDistanceReliability.normalFixCouldMissNoticeDistance(distanceMeters, liveSpeedMps,
+                                timeToNextSeconds));
     }
 
     boolean isPreparatoryAlertDue(double timeToNextSeconds) {
         return timeToNextSeconds <= preparatoryAlertThresholdSeconds;
     }
+
 }

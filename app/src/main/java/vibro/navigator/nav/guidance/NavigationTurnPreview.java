@@ -6,10 +6,23 @@ import vibro.navigator.nav.route.VoiceHint;
 
 /** An ordered alert for two maneuvers when a separate second alert could arrive too late. */
 public record NavigationTurnPreview(VoiceHint first, double firstDistanceMeters, double firstTimeSeconds,
-        VoiceHint followUp, double followUpTimeSeconds, boolean firstAlertDue) {
+        VoiceHint followUp, double followUpTimeSeconds, boolean firstAlertDue, boolean firstPreviewRecent) {
+    public NavigationTurnPreview(VoiceHint first, double firstDistanceMeters, double firstTimeSeconds,
+            VoiceHint followUp, double followUpTimeSeconds, boolean firstAlertDue) {
+        this(first, firstDistanceMeters, firstTimeSeconds, followUp, followUpTimeSeconds, firstAlertDue, false);
+    }
+
     public DirectionKind vibrationDirection() {
         var firstDirection = VoiceHintMapper.toDirection(first).kind;
         var followUpDirection = VoiceHintMapper.toDirection(followUp).kind;
         return firstAlertDue || firstDirection == followUpDirection ? firstDirection : DirectionKind.OTHER;
+    }
+
+    boolean conveysFollowUpDirection() {
+        var direction = VoiceHintMapper.toDirection(followUp).kind;
+        return switch (direction) {
+            case LEFT, RIGHT -> vibrationDirection() == direction;
+            default -> true;
+        };
     }
 }

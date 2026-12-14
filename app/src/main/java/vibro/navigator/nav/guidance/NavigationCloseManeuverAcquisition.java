@@ -5,7 +5,7 @@ import androidx.annotation.Nullable;
 import vibro.navigator.nav.guidance.NavigationCloseManeuvers.Travel;
 import vibro.navigator.nav.route.VoiceHint;
 
-/** Keeps enough fixes to deliver alerts through a close pair and its immediate follow-up. */
+/** Keeps enough fixes to cover the actionable alert window. */
 final class NavigationCloseManeuverAcquisition {
     private static final double APPROACH_SECONDS = 8.0;
     private int fastThroughHintIndex = -1;
@@ -18,9 +18,10 @@ final class NavigationCloseManeuverAcquisition {
     String intervalReason(NavigationGuidanceHintSequence sequence, Travel travel, TurnEventPlanner.Progress progress,
             double earliestApproachSeconds) {
         boolean closePair = shouldPollFast(sequence, travel);
-        if (NavigationRoundaboutAcquisition.shouldPollFast(travel.route(), travel.index(), travel.along(),
-                travel.segment(), travel.motion().speedMps, travel.motion().accelerationMps2)) {
-            return "short_roundabout";
+        String roundabout = NavigationRoundaboutAcquisition.intervalReason(travel.route(), travel.index(),
+                travel.along(), travel.segment(), travel.motion());
+        if (roundabout != null) {
+            return roundabout;
         }
         if (closePair) {
             return "close_maneuvers";

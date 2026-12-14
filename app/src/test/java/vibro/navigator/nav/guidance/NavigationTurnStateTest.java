@@ -44,7 +44,7 @@ public class NavigationTurnStateTest {
         assertEquals(route.voiceHints.get(0), between.turnEvents.get(0).hint);
         assertEquals(NavigationTurnEvent.Type.PASSED, between.turnEvents.get(0).type);
         assertEquals(route.voiceHints.get(1), between.turnEvents.get(1).hint);
-        assertEquals(NavigationTurnEvent.Delivery.SPEECH_AFTER_PREVIEW, between.turnEvents.get(1).delivery);
+        assertEquals(NavigationTurnEvent.Delivery.ALERT_AFTER_PREVIEW, between.turnEvents.get(1).delivery);
         assertEquals(route.voiceHints.get(1), state.maneuverCueHint(false, index, first + 4));
 
         var passed = state.evaluate(route, index, first + 10, 2, 5f, 7_000L, 0L);
@@ -52,6 +52,48 @@ public class NavigationTurnStateTest {
         assertEquals(route.voiceHints.get(1), passed.turnEvents.get(0).hint);
         assertEquals(NavigationTurnEvent.Type.PASSED, passed.turnEvents.get(0).type);
         assertEquals(3_000L, passed.suggestedUpdateIntervalMs);
+    }
+
+    @Test
+    public void pauseRevokesTheSuppressionFromASameDirectionPreviewInSingleInstructionMode() {
+        var first = new VoiceHint(1, 2, 0, 13, -60);
+        var second = new VoiceHint(2, 2, 0, 100, -60);
+        var route = new GeoJsonRoute(
+                Arrays.asList(location(0.0, 0.0), location(0.0, .001), location(.00012, .001),
+                        location(.00012, 0.0)), Arrays.asList(first, second), 48, 240);
+        var index = new PolylineIndex(route.track);
+        var state = new NavigationTurnState();
+        double turn = index.distanceAtPointIndex(1);
+        state.onRouteApplied(route, index, Collections.emptyList(), null, 5f, 4f);
+        state.evaluate(route, index, turn - 20, 0, 5f, 1_000L, 0L, true);
+        var preview = state.evaluate(route, index, turn - 5, 0, 5f, 4_000L, 0L, true);
+        assertEquals(NavigationTurnEvent.Delivery.PREVIEW, preview.turnEvents.get(0).delivery);
+
+        state.onGuidancePaused();
+        var resumed = state.evaluate(route, index, turn + 3, 1, 5f, 35_000L, 0L, true);
+        assertEquals(second, resumed.turnEvents.get(1).hint);
+        assertEquals(NavigationTurnEvent.Delivery.STANDARD, resumed.turnEvents.get(1).delivery);
+    }
+
+    @Test
+    public void isolatedTurnAlertsOnTheCurrentFixIfTheNextOneCouldBeTooClose() {
+        var turnHint = new VoiceHint(2, 2, 0, 100, -90);
+        var route = new GeoJsonRoute(
+                Arrays.asList(location(0, 0), location(0, .001), location(0, .00109), location(.00191, .00109)),
+                Collections.singletonList(turnHint), 111, 333);
+        var index = new PolylineIndex(route.track);
+        var state = new NavigationTurnState();
+        double turn = index.distanceAtPointIndex(2);
+        state.onRouteApplied(route, index, Collections.emptyList(), null, 7f, 3f);
+
+        var approach = state.evaluate(route, index, turn - 25, 0, 7f, 1_000L, 0L);
+        assertEquals(1, approach.turnEvents.size());
+        var alert = approach.turnEvents.get(0);
+        assertEquals(turnHint, alert.hint);
+        assertTrue(alert.timeSeconds > 5.0);
+        assertEquals(turnHint, state.maneuverCueHint(false, index, turn - 25));
+        assertEquals(3_000L, approach.suggestedUpdateIntervalMs);
+        assertTrue(state.evaluate(route, index, turn - 18, 0, 7f, 2_000L, 0L).turnEvents.isEmpty());
     }
 
     @Test

@@ -31,6 +31,17 @@ final class NavigationArrivalDetector {
                 && geometryState.isWithinDestinationReachedRadius(location, accuracyMeters, match, nowMs);
     }
 
+    @NonNull
+    PolylineIndex.Match matchForRoadArrival(@NonNull PolylineIndex.Match nearest,
+            @NonNull PolylineIndex.Match roadMatch, float accuracyMeters) {
+        double radius = NavigationRouteGeometryState.resolveDestinationReachedRadiusMeters(accuracyMeters);
+        if (geometryState.hasObservedRoundTripDeparture() && roadMatch != nearest
+                && !geometryState.isNearRouteEnd(nearest, radius) && geometryState.isNearRouteEnd(roadMatch, radius)) {
+            return roadMatch;
+        }
+        return nearest;
+    }
+
     boolean verifyBeelineTarget(NavigationLocation location, float accuracy, LatLon target,
             PolylineIndex.Match match, long nowMs) {
         if (geometryState.isRouteUnavailable()) {

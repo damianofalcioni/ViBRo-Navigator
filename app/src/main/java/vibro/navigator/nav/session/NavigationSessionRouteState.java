@@ -30,6 +30,7 @@ public final class NavigationSessionRouteState {
 
     void clearMotionEvidence(boolean preserveRecoveryAnchor) {
         if (preserveRecoveryAnchor) {
+            components.turnState.onGuidancePaused();
             components.progressTracker.etaHistory().preserveRecoveryAnchor();
         }
         components.deviationHandler.reset();
