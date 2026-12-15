@@ -18,6 +18,83 @@ public class NavigationRouteMatchContinuityTest {
     private static final String GPS_PROVIDER = "gps";
 
     @Test
+    public void plannedTurnaroundUsesTheReachableReturnOnTheSameRoad() {
+        var route = retracedRoad();
+        var index = new PolylineIndex(route.track);
+        var continuity = new NavigationRouteMatchContinuity();
+        continuity.remember(fix(GPS_PROVIDER, 96, 0, 1_000), index.match(point(96, 0), -1));
+        for (int step = 1; step <= 3; step++) {
+            double east = 100 - 5 * step;
+            var report = fix(GPS_PROVIDER, east, 0, 1_000L + step * 1_000L);
+            // Either projection can win the nearest-distance tie. Exercise the outbound choice.
+            var nearest = index.findBestMatchInRange(point(east, 0), 0, 0);
+            var returnMatch = continuity.resolveRoadMatch(route, index, report, nearest, 5f, -1, 270.0);
+            assertEquals(1, returnMatch.segmentIndex);
+            assertSame(returnMatch, continuity.retainedRoadMatch(report));
+            continuity.remember(report, returnMatch);
+        }
+    }
+
+    @Test
+    public void outboundCourseResolvesSameRoadTieAfterAnEightSecondFixInterval() {
+        var route = retracedRoad();
+        var index = new PolylineIndex(route.track);
+        var continuity = new NavigationRouteMatchContinuity();
+        continuity.remember(fix(GPS_PROVIDER, 30, 0, 1_000), index.findBestMatchInRange(point(30, 0), 0, 0));
+
+        var nearest = index.findBestMatchInRange(point(54, 2), 1, 1);
+        var report = fix(GPS_PROVIDER, 54, 2, 9_000);
+        assertEquals(0, continuity.resolveRoadMatch(route, index, report, nearest, 5f, -1, 90.0).segmentIndex);
+        assertSame(nearest, continuity.resolveRoadMatch(route, index, fix("network", 54, 2, 9_000),
+                nearest, 5f, -1, 90.0));
+    }
+
+    @Test
+    public void reversingBeforeTheTurnaroundDoesNotJumpToTheReturnLeg() {
+        var route = retracedRoad();
+        var index = new PolylineIndex(route.track);
+        var continuity = new NavigationRouteMatchContinuity();
+        continuity.remember(fix(GPS_PROVIDER, 40, 0, 1_000), index.findBestMatchInRange(point(40, 0), 0, 0));
+
+        var nearest = index.findBestMatchInRange(point(33, 0), 0, 0);
+        var report = fix(GPS_PROVIDER, 33, 0, 2_000);
+        assertSame(nearest, continuity.resolveRoadMatch(route, index, report, nearest, 5f, -1, 270.0));
+    }
+
+    @Test
+    public void observedApproachSpeedBridgesTheTurnaroundWithoutNativeSpeedAccuracy() {
+        var route = retracedRoad();
+        var index = new PolylineIndex(route.track);
+        var continuity = new NavigationRouteMatchContinuity();
+        var before = fix(GPS_PROVIDER, 72, 0, 1_000);
+        var approach = fix(GPS_PROVIDER, 90, 0, 4_000);
+        var after = fix(GPS_PROVIDER, 89, 0, 7_000);
+        before.setSpeedAccuracyMetersPerSecond(Float.NaN);
+        approach.setSpeedAccuracyMetersPerSecond(Float.NaN);
+        after.setSpeedAccuracyMetersPerSecond(Float.NaN);
+        continuity.remember(before, index.findBestMatchInRange(point(72, 0), 0, 0));
+        continuity.remember(approach, index.findBestMatchInRange(point(90, 0), 0, 0));
+
+        var nearest = index.findBestMatchInRange(point(89, 0), 0, 0);
+        assertEquals(1, continuity.resolveRoadMatch(route, index, after, nearest, 5f, -1, 270.0).segmentIndex);
+        var nearestReturn = index.findBestMatchInRange(point(89, 0), 1, 1);
+        assertSame(nearestReturn, continuity.resolveRoadMatch(route, index, after, nearestReturn, 5f, -1, 270.0));
+    }
+
+    @Test
+    public void reachableMatchWinsWhenClosestSegmentExtendsBeyondTravelWindow() {
+        var route = hairpin();
+        var index = new PolylineIndex(route.track);
+        var continuity = new NavigationRouteMatchContinuity();
+        continuity.remember(fix(GPS_PROVIDER, 90, 0, 1_000), index.match(point(90, 0), -1));
+
+        var nearest = index.match(point(75, 4), -1);
+        assertEquals(2, nearest.segmentIndex);
+        var report = fix(GPS_PROVIDER, 75, 4, 2_000);
+        assertEquals(0, continuity.resolveRoadMatch(route, index, report, nearest, 5f, -1, null).segmentIndex);
+    }
+
+    @Test
     public void nearbyReturnLegCannotSeedAnImpossibleProgressJump() {
         var route = hairpin();
         var index = new PolylineIndex(route.track);
@@ -109,6 +186,11 @@ public class NavigationRouteMatchContinuityTest {
     private static GeoJsonRoute hairpin() {
         return new GeoJsonRoute(List.of(point(0, 0), point(100, 0), point(100, 6), point(0, 6)),
                 List.of(), 40, 206);
+    }
+
+    private static GeoJsonRoute retracedRoad() {
+        return new GeoJsonRoute(List.of(point(0, 0), point(100, 0), point(0, 0), point(0, 30)),
+                List.of(new VoiceHint(1, 15, 0, 100, 180)), 40, 230);
     }
 
     private static NavigationLocation fix(String provider, double east, double north, long time) {

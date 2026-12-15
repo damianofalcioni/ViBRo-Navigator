@@ -8,17 +8,21 @@ import vibro.navigator.nav.route.VoiceHint;
 /** Keeps enough fixes to cover the actionable alert window. */
 final class NavigationCloseManeuverAcquisition {
     private static final double APPROACH_SECONDS = 8.0;
+    private final NavigationRoundaboutAcquisition roundabouts = new NavigationRoundaboutAcquisition();
     private int fastThroughHintIndex = -1;
+    private int verifyingHintIndex = -1;
 
     void reset() {
+        roundabouts.reset();
         fastThroughHintIndex = -1;
+        verifyingHintIndex = -1;
     }
 
     @Nullable
     String intervalReason(NavigationGuidanceHintSequence sequence, Travel travel, TurnEventPlanner.Progress progress,
-            double earliestApproachSeconds) {
+            double earliestApproachSeconds, TurnNotificationPlan notificationPlan) {
         boolean closePair = shouldPollFast(sequence, travel);
-        String roundabout = NavigationRoundaboutAcquisition.intervalReason(travel.route(), travel.index(),
+        String roundabout = roundabouts.intervalReason(travel.route(), travel.index(),
                 travel.along(), travel.segment(), travel.motion());
         if (roundabout != null) {
             return roundabout;
@@ -26,13 +30,32 @@ final class NavigationCloseManeuverAcquisition {
         if (closePair) {
             return "close_maneuvers";
         }
-        return isApproachingTurnAfterPair(sequence, progress, earliestApproachSeconds) ? "post_pair_approach" : null;
+        if (isApproachingTurnAfterPair(sequence, progress, earliestApproachSeconds)) {
+            return "post_pair_approach";
+        }
+        return verifyClosestAlert(sequence, progress, earliestApproachSeconds, notificationPlan)
+                ? "turn_notice_window" : null;
+    }
+
+    private boolean verifyClosestAlert(NavigationGuidanceHintSequence sequence, TurnEventPlanner.Progress progress,
+            double earliestApproachSeconds, TurnNotificationPlan notificationPlan) {
+        VoiceHint next = sequence.nextHint();
+        if (progress.notified5 || next == null || !next.isRoadManeuver()) {
+            verifyingHintIndex = -1;
+            return false;
+        }
+        // A projection just beyond the turn can still need another fix to confirm passage.
+        if (progress.decision.distanceMeters > 0.0
+                && notificationPlan.shouldVerifyBeforeNextFix(progress.decision.timeSeconds, earliestApproachSeconds)) {
+            verifyingHintIndex = sequence.nextIndex();
+        }
+        return verifyingHintIndex == sequence.nextIndex();
     }
 
     private boolean shouldPollFast(NavigationGuidanceHintSequence sequence, Travel travel) {
         int next = sequence.nextIndex();
-        int last = travel.isClosePair(sequence, next) ? next + 1
-                : travel.isClosePair(sequence, next - 1) ? next : -1;
+        int last = travel.needsClosePairAcquisition(sequence, next) ? next + 1
+                : travel.needsClosePairAcquisition(sequence, next - 1) ? next : -1;
         if (last >= 0 && travel.secondsTo(sequence.hintAlongTrackMeters().get(next)) <= APPROACH_SECONDS) {
             fastThroughHintIndex = Math.max(last, fastThroughHintIndex);
         }

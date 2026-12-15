@@ -397,7 +397,7 @@ public class NavigationRoadOrientationCueTest extends NavigationSessionRouteStat
                 """);
     }
 
-    private static GeoJsonRoute closelySpacedRoundaboutRoute() {
+    static GeoJsonRoute closelySpacedRoundaboutRoute() {
         return GeoJsonRouteParser.parse("""
                 {"features":[{"properties":{
                   "track-length":"225",
@@ -422,7 +422,7 @@ public class NavigationRoadOrientationCueTest extends NavigationSessionRouteStat
         return routeState(route);
     }
 
-    private static NavigationSessionRouteState routeState(GeoJsonRoute route) {
+    static NavigationSessionRouteState routeState(GeoJsonRoute route) {
         NavigationSessionRouteState state = new NavigationSessionRouteState();
         NavigationRequest request = new NavigationRequest(TREKKING_PROFILE, DESTINATION,
                 route.track.get(route.track.size() - 1), Collections.emptyList());
@@ -431,7 +431,7 @@ public class NavigationRoadOrientationCueTest extends NavigationSessionRouteStat
         return state;
     }
 
-    private static NavigationRouteEvaluation evaluate(NavigationSessionRouteState state,
+    static NavigationRouteEvaluation evaluate(NavigationSessionRouteState state,
             NavigationLocation location) {
         return state.evaluateLocation(location, 5f, false, 5f, null, location.getTime(), 0L);
     }

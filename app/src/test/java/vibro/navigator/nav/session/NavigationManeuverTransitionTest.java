@@ -1,0 +1,75 @@
+package vibro.navigator.nav.session;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertTrue;
+import static vibro.navigator.nav.session.NavigationRoadOrientationCueTest.closelySpacedRoundaboutRoute;
+import static vibro.navigator.nav.session.NavigationRoadOrientationCueTest.evaluate;
+import static vibro.navigator.nav.session.NavigationRoadOrientationCueTest.routeState;
+
+import java.util.Arrays;
+
+import org.junit.Test;
+
+import vibro.navigator.geo.LatLon;
+import vibro.navigator.nav.format.TestNavigationTextResources;
+import vibro.navigator.nav.guidance.NavigationTurnEvent;
+import vibro.navigator.nav.model.NavState;
+import vibro.navigator.nav.orientation.NavigationHeadingSource;
+import vibro.navigator.nav.presentation.NavStateCompassHeadingComposer;
+import vibro.navigator.nav.route.GeoJsonRoute;
+import vibro.navigator.nav.route.VoiceHint;
+
+public class NavigationManeuverTransitionTest extends NavigationSessionRouteStateTestSupport {
+    @Test
+    public void shortRoundaboutKeepsFastFixesWhenTheApproachEtaGrows() {
+        var route = closelySpacedRoundaboutRoute();
+        var state = routeState(route);
+        var turns = state.components.turnState;
+        var index = state.components.geometryState.polylineIndex();
+        double entry = index.distanceAtPointIndex(route.voiceHints.get(1).indexInTrack);
+        double firstTurn = index.distanceAtPointIndex(route.voiceHints.get(0).indexInTrack);
+
+        assertEquals(1_000L, turns.evaluate(route, index, firstTurn - 22, 0, 5f, 2_000L, 0L)
+                .suggestedUpdateIntervalMs);
+        assertEquals(1_000L, turns.evaluate(route, index, firstTurn - 20, 0, 1.2f, 3_000L, 0L)
+                .suggestedUpdateIntervalMs);
+        var entryFix = turns.evaluate(route, index, entry - 6, 1, 3f, 11_000L, 0L);
+        assertTrue(entryFix.turnEvents.stream().anyMatch(event ->
+                event.type == NavigationTurnEvent.Type.IMMINENT && event.hint.isRoundabout()));
+    }
+
+    @Test
+    public void stoppingAndTurningThePhoneKeepsTheAnnouncedLeftArc() {
+        var first = new LatLon(0, 0);
+        var bend = project(first, 15, 55);
+        var left = project(bend, 4, 105);
+        var route = new GeoJsonRoute(Arrays.asList(project(first, 100, 270), first, bend, left,
+                project(left, 150, 85)),
+                Arrays.asList(new VoiceHint(1, 3, 0, 19, -35), new VoiceHint(3, 3, 0, 150, -20)), 65, 269);
+        var state = routeState(route);
+        var before = project(first, 6, 270);
+        evaluate(state, location(before.lat, before.lon, 2_000L));
+        var between = project(first, 8, 55);
+        var fix = location(between.lat, between.lon, 4_000L);
+        assertTrue(evaluate(state, fix).turnEvents.stream().anyMatch(event ->
+                event.type == NavigationTurnEvent.Type.IMMINENT && event.hint.indexInTrack == 3));
+        var stopped = state.advanceDisplayState(NavigationDisplaySnapshot.builder(TestNavigationTextResources.metric())
+                .location(fix, 0f, true, fix.getAccuracy())
+                .heading(75.0, 0f, NavigationHeadingSource.ROUTE)
+                .timing(NavState.NO_DEADLINE, 5_000L)
+                .build());
+        for (double heading : new double[]{75, 95, 55, 80}) {
+            var source = heading == 75 ? NavigationHeadingSource.ROUTE : NavigationHeadingSource.COMPASS;
+            stopped = NavStateCompassHeadingComposer.withHeading(stopped, heading, 7f, source);
+            var compass = stopped.routeStatus.compassState;
+            float arc = (compass.orientationCue.targetHeadingDegrees - compass.displayMode.headingDegrees + 540) % 360 - 180;
+            assertTrue("The active left instruction must keep a left arc", arc < 0);
+        }
+    }
+
+    private static LatLon project(LatLon point, double distance, double bearing) {
+        double radians = Math.toRadians(bearing);
+        return new LatLon(point.lat + distance * Math.cos(radians) / 111_195,
+                point.lon + distance * Math.sin(radians) / 111_195);
+    }
+}

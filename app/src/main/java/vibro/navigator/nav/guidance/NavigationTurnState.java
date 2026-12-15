@@ -141,6 +141,7 @@ public final class NavigationTurnState {
             long fastChecksUntilMs,
             boolean singleInstructionMode
     ) {
+        var notificationPlan = TurnNotificationPlan.from(singleInstructionMode);
         var progress = turnEventPlanner.advance(
                 route,
                 polylineIndex,
@@ -155,7 +156,7 @@ public final class NavigationTurnState {
                 accelerationMps2,
                 canAdvance,
                 canAnnounce,
-                TurnNotificationPlan.from(singleInstructionMode)
+                notificationPlan
         );
         guidanceHints.advanceTo(progress.nextHintIdx);
         syncNextRouteHintIndex(route);
@@ -193,10 +194,11 @@ public final class NavigationTurnState {
                 nowMs,
                 closeManeuvers.fastIntervalReason(guidanceHints, route, polylineIndex, alongTrackMeters,
                         currentSegmentIndex, RouteMotionEstimate.withAcceleration(speedMps, accelerationMps2), progress,
-                        updateScheduler.earliestApproachSeconds(progress.decision.distanceMeters, speedMps, nowMs))
+                        updateScheduler.earliestApproachSeconds(progress.decision.distanceMeters, speedMps, nowMs),
+                        notificationPlan)
         );
         var events = closeManeuvers.turnEvents(progress, guidanceHints, route, polylineIndex, alongTrackMeters,
-                currentSegmentIndex, speedMps, canAdvance && canAnnounce, nowMs, singleInstructionMode);
+                currentSegmentIndex, speedMps, canAdvance && canAnnounce, nowMs);
         diagnostics.record(progress.decision, suggestedUpdateIntervalMs, updateScheduler.intervalReason(),
                 canAnnounce, events.size(), nowMs);
         return new Progress(events, suggestedUpdateIntervalMs);

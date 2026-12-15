@@ -15,7 +15,8 @@ import vibro.navigator.nav.guidance.RouteDeviationPolicy;
 
 public final class NavigationRouteGeometryState {
     private final NavigationArrivalConfirmation arrivalConfirmation = new NavigationArrivalConfirmation();
-    private final NavigationRouteMatchContinuity matchContinuity = new NavigationRouteMatchContinuity();
+    private final NavigationRoundTripFinishApproach finishApproach = new NavigationRoundTripFinishApproach();
+    private NavigationRouteMatchContinuity matchContinuity = new NavigationRouteMatchContinuity();
 
     @Nullable
     private GeoJsonRoute route;
@@ -28,8 +29,7 @@ public final class NavigationRouteGeometryState {
     private boolean roundTripDepartureObserved;
 
     public void reset() {
-        arrivalConfirmation.reset();
-        matchContinuity.reset();
+        clearArrivalEvidence();
         route = null;
         polylineIndex = null;
         displayHeadingResolver = null;
@@ -41,6 +41,7 @@ public final class NavigationRouteGeometryState {
     public void clearArrivalEvidence() {
         arrivalConfirmation.reset();
         matchContinuity.reset();
+        finishApproach.reset();
     }
 
     public boolean hasActiveRoute() {
@@ -52,14 +53,14 @@ public final class NavigationRouteGeometryState {
     }
 
     public void loadRoute(@NonNull GeoJsonRoute newRoute, boolean roundTripRoute) {
-        arrivalConfirmation.reset();
-        matchContinuity.reset();
+        clearArrivalEvidence();
         route = newRoute;
         polylineIndex = new PolylineIndex(newRoute.track);
         displayHeadingResolver = new NavigationRouteDisplayHeadingResolver(newRoute, polylineIndex);
         lastSegmentIndex = -1;
         this.roundTripRoute = roundTripRoute;
         roundTripDepartureObserved = false;
+        matchContinuity = NavigationRouteMatchContinuity.forRoute(roundTripRoute);
     }
 
     @Nullable
@@ -129,8 +130,15 @@ public final class NavigationRouteGeometryState {
         return NavigationArrivalConfirmation.radiusMeters(accuracyMeters);
     }
 
-    public boolean hasObservedRoundTripDeparture() {
-        return roundTripDepartureObserved;
+    public PolylineIndex.Match matchForRoadArrival(NavigationLocation location, PolylineIndex.Match nearest,
+            PolylineIndex.Match roadMatch, float accuracyMeters, long nowMs) {
+        if (!roundTripDepartureObserved) {
+            return nearest;
+        }
+        double finishStart = NavigationRouteGeometryMetrics.roundTripFinishStartMeters(
+                route, polylineIndex, resolveDestinationReachedRadiusMeters(accuracyMeters));
+        return finishApproach.arrivalMatch(matchContinuity, location, nearest, roadMatch, accuracyMeters, nowMs,
+                finishStart);
     }
 
     public boolean isWithinDestinationReachedRadius(
@@ -163,15 +171,9 @@ public final class NavigationRouteGeometryState {
                 route.track.get(route.track.size() - 1), nowMs);
     }
 
-    public boolean isNearRouteEnd(@Nullable PolylineIndex.Match match, double destinationReachedRadiusMeters) {
-        // Both callers have already established a loaded route.
-        if (match == null) {
-            return false;
-        }
-        double routeLengthMeters = NavigationRouteGeometryMetrics.routeLengthMeters(route, polylineIndex);
-        double endThresholdMeters = Math.max(destinationReachedRadiusMeters, 25.0);
-        return routeLengthMeters <= endThresholdMeters
-                || match.alongTrackMeters >= routeLengthMeters - endThresholdMeters;
+    private boolean isNearRouteEnd(@Nullable PolylineIndex.Match match, double destinationReachedRadiusMeters) {
+        return match != null && match.alongTrackMeters >= NavigationRouteGeometryMetrics.roundTripFinishStartMeters(
+                route, polylineIndex, destinationReachedRadiusMeters);
     }
 
     private boolean shouldUseRoundTripStartMatch() {

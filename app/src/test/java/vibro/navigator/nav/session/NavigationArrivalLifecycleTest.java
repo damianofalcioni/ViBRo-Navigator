@@ -84,20 +84,94 @@ public class NavigationArrivalLifecycleTest extends NavigationSessionRouteStateT
         var junction = new LatLon(0, .001);
         var apex = new LatLon(.001, .002);
         var route = new GeoJsonRoute(Arrays.asList(origin, junction, apex, junction, origin),
-                Collections.emptyList(), 500, 500);
+                Collections.emptyList(), 500, Double.NaN);
         var components = new NavigationSessionRouteState().components;
-        components.geometryState.loadRoute(route, true);
-        var index = components.geometryState.polylineIndex();
+        var geometry = components.geometryState;
+        geometry.loadRoute(route, true);
+        var index = geometry.polylineIndex();
         var finish = new PolylineIndex.Match(0, index.totalLengthMeters(), 270, 3);
         var start = index.match(origin, -1);
-        assertSame(start, components.arrivalDetector.matchForRoadArrival(start, finish, 5));
+        var originFix = location(0, 0, 1_000);
+        assertSame(start, geometry.matchForRoadArrival(originFix, start, finish, 5, 1_000));
 
         assertFalse(components.arrivalDetector.isDestinationReached(
                 location(apex.lat, apex.lon, 1_000), 5, index.match(apex, -1), 1_000));
-        var arrivalMatch = components.arrivalDetector.matchForRoadArrival(start, finish, 5);
-        assertSame(finish, arrivalMatch);
-        assertFalse(components.arrivalDetector.isDestinationReached(location(0, 0, 3_000), 5, arrivalMatch, 3_000));
-        assertTrue(components.arrivalDetector.isDestinationReached(location(0, 0, 6_000), 5, arrivalMatch, 6_000));
+        assertFalse(observeFinalLeg(components, finish, 42, 3_000));
+        assertFalse(observeFinalLeg(components, finish, 32, 6_000));
+        assertFalse(observeFinalLeg(components, finish, 22, 9_000));
+        assertFalse(observeFinalLeg(components, finish, 12, 12_000));
+        assertTrue(observeFinalLeg(components, finish, 4, 15_000));
+    }
+
+    @Test
+    public void aSingleFinishMatchCannotEndARoundTripAtAnEarlierPassByTheStart() {
+        var origin = new LatLon(0, 0);
+        var junction = new LatLon(0, .001);
+        var apex = new LatLon(.001, .002);
+        var route = new GeoJsonRoute(Arrays.asList(origin, junction, apex, junction, origin),
+                Collections.emptyList(), 500, Double.NaN);
+        var components = new NavigationSessionRouteState().components;
+        var geometry = components.geometryState;
+        geometry.loadRoute(route, true);
+        var index = geometry.polylineIndex();
+        var apexMatch = index.match(apex, -1);
+        assertFalse(components.arrivalDetector.isDestinationReached(
+                location(apex.lat, apex.lon, 1_000), 5, apexMatch, 1_000));
+        geometry.matchContinuity().rememberIfTrusted(location(apex.lat, apex.lon, 1_000), apexMatch, true, true);
+
+        var finish = new PolylineIndex.Match(0, index.totalLengthMeters(), 270, 3);
+        var noisy = location(0, 8.0 / 111_195, 7_000);
+        var firstFinishMatch = new PolylineIndex.Match(0, finish.alongTrackMeters - 8, 270, 3);
+        assertFalse(components.arrivalDetector.isDestinationReached(noisy, 5, firstFinishMatch, 7_000));
+        geometry.matchContinuity().rememberIfTrusted(noisy, firstFinishMatch, true, true);
+
+        var corrected = location(0, 1.0 / 111_195, 10_000);
+        var outbound = index.match(new LatLon(corrected.getLatitude(), corrected.getLongitude()), -1);
+        var arrivalMatch = geometry.matchForRoadArrival(corrected, outbound, finish, 5, 10_000);
+        assertSame(outbound, arrivalMatch);
+        assertFalse(components.arrivalDetector.isDestinationReached(corrected, 5, arrivalMatch, 10_000));
+    }
+
+    @Test
+    public void aReachableEarlierLegWinsOverRepeatedNearestFinishProjections() {
+        var origin = new LatLon(0, 0);
+        var junction = new LatLon(0, .001);
+        var apex = new LatLon(.001, .002);
+        var route = new GeoJsonRoute(Arrays.asList(origin, junction, apex, junction, origin),
+                Collections.emptyList(), 500, Double.NaN);
+        var components = new NavigationSessionRouteState().components;
+        var geometry = components.geometryState;
+        geometry.loadRoute(route, true);
+        var index = geometry.polylineIndex();
+        var apexMatch = index.match(apex, -1);
+        assertFalse(components.arrivalDetector.isDestinationReached(
+                location(apex.lat, apex.lon, 1_000), 5, apexMatch, 1_000));
+
+        for (int step = 0; step < 4; step++) {
+            double distance = 6 + step * 2;
+            long time = 30_000L + step * 3_000L;
+            var fix = location(0, distance / 111_195, time);
+            var outbound = new PolylineIndex.Match(0, distance, 90, 0);
+            var nearestFinish = new PolylineIndex.Match(0, index.totalLengthMeters() - distance, 270, 3);
+            var match = step < 2 ? outbound : geometry.matchForRoadArrival(fix, nearestFinish, outbound, 5, time);
+            assertSame(outbound, match);
+            assertFalse(components.arrivalDetector.isDestinationReached(fix, 5, match, time));
+            geometry.matchContinuity().rememberIfTrusted(fix, outbound, true, true);
+        }
+    }
+
+    private static boolean observeFinalLeg(NavigationSessionRouteComponents components,
+            PolylineIndex.Match finish, double remainingMeters, long nowMs) {
+        var geometry = components.geometryState;
+        var index = geometry.polylineIndex();
+        var position = index.pointAtDistance(finish.alongTrackMeters - remainingMeters);
+        var fix = locationWithSpeed(position.lat, position.lon, nowMs, 4f);
+        var roadMatch = new PolylineIndex.Match(0, finish.alongTrackMeters - remainingMeters, 270, 3);
+        var nearest = index.match(position, -1);
+        var arrivalMatch = geometry.matchForRoadArrival(fix, nearest, roadMatch, 5, nowMs);
+        boolean arrived = components.arrivalDetector.isDestinationReached(fix, 5, arrivalMatch, nowMs);
+        geometry.matchContinuity().rememberIfTrusted(fix, roadMatch, true, true);
+        return arrived;
     }
 
     private static void checkStraightLinePause(boolean intermediate) {

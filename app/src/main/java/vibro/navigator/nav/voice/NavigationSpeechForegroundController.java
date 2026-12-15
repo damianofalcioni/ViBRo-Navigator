@@ -78,15 +78,8 @@ public final class NavigationSpeechForegroundController implements NavigationFor
     }
 
     @Override
-    public void speakTurnAfterPreview(@NonNull VoiceHint hint, double timeSeconds,
-            boolean preparatory, boolean previewRecent) {
-        if (previewRecent) {
-            speaker.speakTurnUnlessPreviewFinished(hint, timeSeconds, preparatory);
-        } else if (preparatory) {
-            speaker.speakPreparatoryTurn(hint, timeSeconds);
-        } else {
-            speaker.speakTurn(hint, timeSeconds);
-        }
+    public void speakTurnAfterPreview(@NonNull VoiceHint hint, double timeSeconds, boolean preparatory) {
+        speaker.speakTurnUnlessPreviewFinished(hint, timeSeconds, preparatory);
     }
 
     @Override

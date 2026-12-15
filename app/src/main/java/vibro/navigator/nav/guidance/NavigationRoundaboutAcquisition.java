@@ -11,21 +11,36 @@ final class NavigationRoundaboutAcquisition {
     private static final double APPROACH_WINDOW_SECONDS = 8.0;
     private static final double EXIT_CONFIRMATION_METERS = 25.0;
 
-    private NavigationRoundaboutAcquisition() {
+    private double fastUntilAlongTrackMeters = -1;
+    @Nullable private String activeReason;
+
+    void reset() {
+        fastUntilAlongTrackMeters = -1;
+        activeReason = null;
     }
 
     @Nullable
-    static String intervalReason(GeoJsonRoute route, PolylineIndex index,
+    String intervalReason(GeoJsonRoute route, PolylineIndex index,
             double alongTrackMeters, int currentSegmentIndex, RouteMotionEstimate motion) {
+        if (alongTrackMeters < fastUntilAlongTrackMeters) {
+            return activeReason;
+        }
         // A wrong exit can project onto the exit road while it is still within the GPS corridor.
         VoiceHint roundabout = RoundaboutTraversal.shortTraversalAtOrAhead(
                 route.voiceHints, index, alongTrackMeters - EXIT_CONFIRMATION_METERS);
         if (isNearEntry(route, index, alongTrackMeters, currentSegmentIndex, motion, roundabout)) {
-            return "short_roundabout";
+            return holdUntil(index.distanceAtPointIndex(roundabout.roundaboutExitTrackIndex)
+                    + EXIT_CONFIRMATION_METERS, "short_roundabout");
         }
         VoiceHint longTraversal = RoundaboutTraversal.longTraversalAhead(route.voiceHints, index, alongTrackMeters);
         return isNearEntry(route, index, alongTrackMeters, currentSegmentIndex, motion, longTraversal)
-                ? "roundabout_approach" : null;
+                ? holdUntil(index.distanceAtPointIndex(longTraversal.indexInTrack), "roundabout_approach") : null;
+    }
+
+    private String holdUntil(double untilAlongTrackMeters, String reason) {
+        fastUntilAlongTrackMeters = untilAlongTrackMeters;
+        activeReason = reason;
+        return reason;
     }
 
     private static boolean isNearEntry(GeoJsonRoute route, PolylineIndex index, double alongTrackMeters,

@@ -136,7 +136,7 @@ public class NavigationSpeechForegroundControllerTest {
         var controller = new NavigationSpeechForegroundController(foreground, speaker);
         var hint = new VoiceHint(2, 5, 0, 0, 90);
 
-        controller.speakTurnAfterPreview(hint, 2, false, true);
+        controller.speakTurnAfterPreview(hint, 2, false);
 
         assertEquals(0, foreground.turnNotifications);
         assertEquals(1, speaker.conditionalSpeechCalls);
@@ -190,7 +190,7 @@ public class NavigationSpeechForegroundControllerTest {
 
         dispatcher.dispatch(state.evaluate(route, index, first + 3, 1, 6f, passageTimeMs, 0L,
                 singleInstructionMode).turnEvents);
-        assertEquals(2, foreground.turnNotifications);
+        assertEquals(passageTimeMs - 3_000L >= 5_000L ? 3 : 2, foreground.turnNotifications);
         assertEquals(roundabout, state.maneuverCueHint(false, index, first + 3));
         assertEquals(singleInstructionMode ? 0 : 1, speaker.conditionalSpeechCalls);
         assertEquals(singleInstructionMode ? 2 : 1, speaker.turnSpeechCalls);

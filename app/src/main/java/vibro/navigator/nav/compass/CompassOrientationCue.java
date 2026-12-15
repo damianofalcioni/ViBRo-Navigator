@@ -11,39 +11,51 @@ public final class CompassOrientationCue {
     public final Float routeReferenceHeadingDegrees;
     @Nullable
     private final Float stationaryApproachBearingDegrees;
+    @Nullable
+    private final RoadTurn roadTurn;
 
     public CompassOrientationCue(float targetHeadingDegrees) {
-        this(targetHeadingDegrees, null, null, true);
+        this(targetHeadingDegrees, null, null, true, null);
     }
 
     private CompassOrientationCue(float targetHeadingDegrees, @Nullable Float routeReferenceHeadingDegrees,
-            @Nullable Float stationaryApproachBearingDegrees, boolean showTurnArc) {
+            @Nullable Float stationaryApproachBearingDegrees, boolean showTurnArc, @Nullable RoadTurn roadTurn) {
         this.targetHeadingDegrees = normalizeHeading(targetHeadingDegrees);
         this.routeReferenceHeadingDegrees = routeReferenceHeadingDegrees;
         this.stationaryApproachBearingDegrees = stationaryApproachBearingDegrees;
         this.showTurnArc = showTurnArc;
+        this.roadTurn = roadTurn;
     }
 
     public static CompassOrientationCue forExitBearing(float targetHeadingDegrees) {
-        return new CompassOrientationCue(targetHeadingDegrees, null, null, false);
+        return new CompassOrientationCue(targetHeadingDegrees, null, null, false, null);
     }
 
     public static CompassOrientationCue forLocalRoute(float routeHeadingDegrees, float targetHeadingDegrees) {
-        return new CompassOrientationCue(targetHeadingDegrees, normalizeHeading(routeHeadingDegrees), null, true);
+        return new CompassOrientationCue(targetHeadingDegrees, normalizeHeading(routeHeadingDegrees), null, true, null);
+    }
+
+    public static CompassOrientationCue forCloseRoadTurn(@Nullable Float routeHeadingDegrees,
+            float targetHeadingDegrees, int turnDegrees) {
+        return new CompassOrientationCue(targetHeadingDegrees, routeHeadingDegrees, null, true,
+                new RoadTurn(targetHeadingDegrees, normalizeSignedDegrees(turnDegrees)));
     }
 
     public static CompassOrientationCue forStationaryApproach(float approachBearingDegrees) {
-        return new CompassOrientationCue(approachBearingDegrees, null, normalizeHeading(approachBearingDegrees), true);
+        return new CompassOrientationCue(approachBearingDegrees, null, normalizeHeading(approachBearingDegrees),
+                true, null);
     }
 
     CompassOrientationCue withDisplayHeading(float headingDegrees, NavigationHeadingSource source) {
-        if (stationaryApproachBearingDegrees == null) {
+        if (stationaryApproachBearingDegrees == null && roadTurn == null) {
             return this;
         }
-        // While the heading is held, the approach cue points straight ahead. A live compass uses the route bearing.
-        float target = source == NavigationHeadingSource.ROUTE ? headingDegrees : stationaryApproachBearingDegrees;
+        float target = roadTurn == null
+                ? (source == NavigationHeadingSource.ROUTE ? headingDegrees : stationaryApproachBearingDegrees)
+                : roadTurn.targetFrom(headingDegrees);
         return Float.compare(targetHeadingDegrees, target) == 0 ? this
-                : new CompassOrientationCue(target, null, stationaryApproachBearingDegrees, showTurnArc);
+                : new CompassOrientationCue(target, routeReferenceHeadingDegrees, stationaryApproachBearingDegrees,
+                        showTurnArc, roadTurn);
     }
 
     public static CompassOrientationCue fromRelativeTurn(float currentHeadingDegrees, float turnDegrees) {
@@ -61,5 +73,13 @@ public final class CompassOrientationCue {
             normalized += 360f;
         }
         return normalized;
+    }
+
+    private record RoadTurn(float target, float turnDegrees) {
+        float targetFrom(float heading) {
+            float arc = normalizeSignedDegrees(target - heading);
+            // A live or held heading on a curved connector can put the outgoing road on the wrong side.
+            return turnDegrees != 0f && arc * turnDegrees <= 0f ? normalizeHeading(heading + turnDegrees) : target;
+        }
     }
 }

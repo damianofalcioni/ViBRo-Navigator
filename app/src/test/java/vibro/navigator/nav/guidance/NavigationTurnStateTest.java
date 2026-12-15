@@ -1,9 +1,11 @@
 package vibro.navigator.nav.guidance;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
 import vibro.navigator.geo.LatLon;
+import vibro.navigator.nav.location.NavigationLocation;
 import vibro.navigator.nav.route.GeoJsonRoute;
 import vibro.navigator.nav.route.PolylineIndex;
 import vibro.navigator.nav.route.VoiceHint;
@@ -56,6 +58,17 @@ public class NavigationTurnStateTest {
 
     @Test
     public void pauseRevokesTheSuppressionFromASameDirectionPreviewInSingleInstructionMode() {
+        verifySameDirectionFollowUpAfterWait(1_000L, true);
+    }
+
+    @Test
+    public void singleInstructionFollowUpUsesTheLifetimeOfTheCombinedNotification() {
+        verifySameDirectionFollowUpAfterWait(4_999L, false);
+        verifySameDirectionFollowUpAfterWait(5_000L, false);
+        verifySameDirectionFollowUpAfterWait(30_000L, false);
+    }
+
+    private static void verifySameDirectionFollowUpAfterWait(long waitMs, boolean pauseGuidance) {
         var first = new VoiceHint(1, 2, 0, 13, -60);
         var second = new VoiceHint(2, 2, 0, 100, -60);
         var route = new GeoJsonRoute(
@@ -69,10 +82,84 @@ public class NavigationTurnStateTest {
         var preview = state.evaluate(route, index, turn - 5, 0, 5f, 4_000L, 0L, true);
         assertEquals(NavigationTurnEvent.Delivery.PREVIEW, preview.turnEvents.get(0).delivery);
 
-        state.onGuidancePaused();
-        var resumed = state.evaluate(route, index, turn + 3, 1, 5f, 35_000L, 0L, true);
+        if (pauseGuidance) {
+            state.onGuidancePaused();
+        }
+        var resumed = state.evaluate(route, index, turn + 3, 1, 5f, 4_000L + waitMs, 0L, true);
         assertEquals(second, resumed.turnEvents.get(1).hint);
-        assertEquals(NavigationTurnEvent.Delivery.STANDARD, resumed.turnEvents.get(1).delivery);
+        assertEquals(pauseGuidance || waitMs >= 5_000L
+                        ? NavigationTurnEvent.Delivery.STANDARD : NavigationTurnEvent.Delivery.SPEECH_AFTER_PREVIEW,
+                resumed.turnEvents.get(1).delivery);
+    }
+
+    @Test
+    public void ordinaryTurnVerifiesWhenFixUncertaintyCouldHideItsClosestAlert() {
+        var hint = new VoiceHint(1, 2, 0, 100, -90);
+        var route = new GeoJsonRoute(Arrays.asList(location(0, 0), location(0, .001), location(.001, .001)),
+                Collections.singletonList(hint), 110, 222);
+        var index = new PolylineIndex(route.track);
+        double turn = index.distanceAtPointIndex(1);
+        var fix = new NavigationLocation("gps");
+        fix.setTime(1_000L, 1_000L);
+        fix.setAccuracy(3f);
+
+        for (double distance : new double[]{10, 11, 12}) {
+            var state = new NavigationTurnState();
+            state.onRouteApplied(route, index, Collections.emptyList(), null, 1.8f, 3f);
+            state.recordLocationQuality(fix, 3f);
+            var approach = state.evaluate(route, index, turn - distance, 0, 1.8f, 1_000L, 0L);
+            assertEquals(1_000L, approach.suggestedUpdateIntervalMs);
+            assertTrue(approach.turnEvents.get(0).preparatory);
+            var closer = state.evaluate(route, index, turn - distance + 3.6, 0, 1.8f, 3_000L, 0L);
+            assertEquals(hint, closer.turnEvents.get(0).hint);
+            assertFalse(closer.turnEvents.get(0).preparatory);
+        }
+    }
+
+    @Test
+    public void verificationContinuesUntilSlightOvershootBecomesConfirmedPassage() {
+        var state = new NavigationTurnState();
+        var route = routeWithTwoTurnHints();
+        var index = new PolylineIndex(route.track);
+        double turn = index.distanceAtPointIndex(1);
+        var fix = new NavigationLocation("gps");
+        fix.setTime(1_000L, 1_000L);
+        state.onRouteApplied(route, index, Collections.emptyList(), null, 1.8f, 3f);
+        state.recordLocationQuality(fix, 3f);
+
+        assertEquals(1_000L, state.evaluate(route, index, turn - 11, 0, 1.8f, 1_000L, 0L)
+                .suggestedUpdateIntervalMs);
+        var inconclusive = state.evaluate(route, index, turn + 1, 1, 1.8f, 2_000L, 0L);
+        assertTrue(inconclusive.turnEvents.isEmpty());
+        assertEquals(1_000L, inconclusive.suggestedUpdateIntervalMs);
+
+        var passed = state.evaluate(route, index, turn + 6, 1, 1.8f, 3_000L, 0L);
+        assertEquals(NavigationTurnEvent.Type.PASSED, passed.turnEvents.get(0).type);
+        assertEquals(3_000L, passed.suggestedUpdateIntervalMs);
+    }
+
+    @Test
+    public void rapidFixesProtectTheNextAlertWhenTheTurnsAreTooFarApartForAPreview() {
+        var first = new VoiceHint(1, 2, 0, 20, -90);
+        var second = new VoiceHint(2, 5, 0, 100, 90);
+        var route = new GeoJsonRoute(Arrays.asList(location(0, 0), location(0, .001), location(.00018, .001),
+                location(.00018, .002)), Arrays.asList(first, second), 48, 242);
+        var index = new PolylineIndex(route.track);
+        var state = new NavigationTurnState();
+        var turn = index.distanceAtPointIndex(1);
+        state.onRouteApplied(route, index, Collections.emptyList(), null, 5f, 4f);
+
+        var approach = state.evaluate(route, index, turn - 20, 0, 5f, 1_000L, 0L, true);
+        assertEquals(first, approach.turnEvents.get(0).hint);
+        assertEquals(1_000L, approach.suggestedUpdateIntervalMs);
+        var beforeTurn = state.evaluate(route, index, turn - 4, 0, 5f, 4_000L, 0L, true);
+        assertTrue(beforeTurn.turnEvents.isEmpty());
+        assertEquals(1_000L, beforeTurn.suggestedUpdateIntervalMs);
+
+        var between = state.evaluate(route, index, turn + 6, 1, 5f, 6_000L, 0L, true);
+        assertEquals(second, between.turnEvents.get(1).hint);
+        assertEquals(NavigationTurnEvent.Delivery.STANDARD, between.turnEvents.get(1).delivery);
+        assertEquals(1_000L, between.suggestedUpdateIntervalMs);
     }
 
     @Test

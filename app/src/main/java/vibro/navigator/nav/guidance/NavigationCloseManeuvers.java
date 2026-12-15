@@ -66,19 +66,18 @@ final class NavigationCloseManeuvers {
     @Nullable
     String fastIntervalReason(NavigationGuidanceHintSequence sequence, GeoJsonRoute route, PolylineIndex index,
             double along, int segment, RouteMotionEstimate motion, TurnEventPlanner.Progress progress,
-            double earliestApproachSeconds) {
+            double earliestApproachSeconds, TurnNotificationPlan notificationPlan) {
         return acquisition.intervalReason(sequence, new Travel(route, index, along, segment, motion), progress,
-                earliestApproachSeconds);
+                earliestApproachSeconds, notificationPlan);
     }
 
     List<NavigationTurnEvent> turnEvents(TurnEventPlanner.Progress progress,
             NavigationGuidanceHintSequence sequence, GeoJsonRoute route, PolylineIndex index,
-            double along, int segment, float speed, boolean trustworthyProgress, long nowMs,
-            boolean singleInstructionMode) {
+            double along, int segment, float speed, boolean trustworthyProgress, long nowMs) {
         Preview current = previewForCurrentHint(progress);
         var events = current != null
                 ? NavigationTurnSignalEvents.convert(progress.signals, current.hint,
-                        current.delivery(nowMs, singleInstructionMode))
+                        current.delivery(nowMs))
                 : NavigationTurnSignalEvents.convert(progress.signals, null, NavigationTurnEvent.Delivery.STANDARD);
         if (progress.notified5) {
             if (preview != null && progress.nextHintIdx == preview.hintIndex) {
@@ -123,19 +122,25 @@ final class NavigationCloseManeuvers {
     }
 
     private record Preview(int hintIndex, VoiceHint hint, long expiresAtMs, boolean conveyedDirection) {
-        NavigationTurnEvent.Delivery delivery(long nowMs, boolean singleInstructionMode) {
+        NavigationTurnEvent.Delivery delivery(long nowMs) {
             if (nowMs < expiresAtMs) {
                 return conveyedDirection ? NavigationTurnEvent.Delivery.SPEECH_AFTER_PREVIEW
                         : NavigationTurnEvent.Delivery.ALERT_AFTER_PREVIEW;
             }
-            return singleInstructionMode && conveyedDirection
-                    ? NavigationTurnEvent.Delivery.SPEECH_AFTER_EXPIRED_PREVIEW
-                    : NavigationTurnEvent.Delivery.STANDARD;
+            return NavigationTurnEvent.Delivery.STANDARD;
         }
     }
 
     record Travel(GeoJsonRoute route, PolylineIndex index, double along, int segment, RouteMotionEstimate motion) {
         boolean isClosePair(NavigationGuidanceHintSequence sequence, int first) {
+            return pairWithin(sequence, first, NORMAL_FIX_SECONDS);
+        }
+
+        boolean needsClosePairAcquisition(NavigationGuidanceHintSequence sequence, int first) {
+            return pairWithin(sequence, first, NORMAL_FIX_SECONDS + TurnDistanceReliability.MIN_ACTIONABLE_NOTICE_SECONDS);
+        }
+
+        private boolean pairWithin(NavigationGuidanceHintSequence sequence, int first, double spacingSeconds) {
             int second = first + 1;
             if (first < 0 || second >= sequence.hints().size()
                     || !sequence.hints().get(first).isRoadManeuver() || !sequence.hints().get(second).isRoadManeuver()) {
@@ -143,7 +148,7 @@ final class NavigationCloseManeuvers {
             }
             double start = sequence.hintAlongTrackMeters().get(first);
             double end = sequence.hintAlongTrackMeters().get(second);
-            return end > start && secondsBetween(start, end) <= NORMAL_FIX_SECONDS;
+            return end > start && secondsBetween(start, end) <= spacingSeconds;
         }
 
         double secondsTo(double target) {

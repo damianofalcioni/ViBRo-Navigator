@@ -187,7 +187,7 @@ final class NavigationRouteEvaluator {
         var roadMatch = geometryState.matchContinuity().resolveRoadMatch(
                 geometryState.route(), geometryState.polylineIndex(), filtered, match, accuracyMeters,
                 directGuidanceEvaluator.minimumRouteSegmentIndex(), actualBearingDegrees);
-        var arrivalMatch = arrivalDetector.matchForRoadArrival(match, roadMatch, trustedAccuracyMeters);
+        var arrivalMatch = geometryState.matchForRoadArrival(filtered, match, roadMatch, trustedAccuracyMeters, nowMs);
         if (arrivalDetector.isDestinationReached(filtered, trustedAccuracyMeters, arrivalMatch, nowMs)) {
             deviationHandler.clearDeviationEvidence();
             progressTracker.etaHistory().reset();

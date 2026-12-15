@@ -17,11 +17,10 @@ public final class NavigationTurnEvent {
         STANDARD,
         PREVIEW,
         ALERT_AFTER_PREVIEW,
-        SPEECH_AFTER_PREVIEW,
-        SPEECH_AFTER_EXPIRED_PREVIEW;
+        SPEECH_AFTER_PREVIEW;
 
         boolean playsSpeechOnly() {
-            return this == SPEECH_AFTER_PREVIEW || this == SPEECH_AFTER_EXPIRED_PREVIEW;
+            return this == SPEECH_AFTER_PREVIEW;
         }
 
         Delivery afterPreviewFor(boolean preparatory) {
