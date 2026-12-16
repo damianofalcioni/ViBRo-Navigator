@@ -70,6 +70,8 @@ java -cp "$pollProbe;$replayCp" vibro.navigator.nav.session.SlowReverseCadenceRe
 java -cp "$pollProbe;$replayCp" vibro.navigator.nav.session.ArrivalAcquisitionReplay $route0 81 8 12 3 0 true
 ```
 
+A follow-up on `f151ff4f` found no additional high-impact regressions. All 576 simulated intermediate driveway stops completed before navigation continued to the destination on both builds. A moving-compass comparison on six saved routes checked 1,920 comparable observations and found no new large wrong-side arcs or heading errors. Among 5,760 close-turn speech replays, four of five late French prompts reproduced the already tracked interruption for the same turn. The remaining prompt was late in a single fix phase. The replay sources and output are in `%TEMP%\vibro-regression-review-f151ff4f`. Audio timing was simulated. All replay commands finished.
+
 ## Completed work and prior validation
 
 Replayed the attached route with the production GeoJSON parser and cue resolver. The approach cue is 152.33° and the traversal is 15.18 m. The focused `NavigationRoadOrientationCueTest`, `BRouterRouterTest`, and `complexityCheck` passed. ADB reports no attached device.
