@@ -13,24 +13,17 @@ import vibro.navigator.nav.location.NavigationLocation;
 public final class NavigationRouteMatchContinuity {
     private static final double MAX_NEARBY_MATCH_METERS = 12.0;
     private final long maximumGapMs;
+    private final boolean roundTrip;
     @Nullable private NavigationLocation previousFix;
     @Nullable private PolylineIndex.Match previousMatch;
     @Nullable private RetainedMatch retainedMatch;
     private boolean previousProgressConnected;
     private double previousProgressSpeedMps;
+    private boolean correctedParallelMatch;
 
-    NavigationRouteMatchContinuity() {
-        this(5_000L);
-    }
-
-    private NavigationRouteMatchContinuity(long maximumGapMs) {
-        this.maximumGapMs = maximumGapMs;
-    }
-
-    static NavigationRouteMatchContinuity forRoute(boolean roundTrip) {
-        return roundTrip
-                ? new NavigationRouteMatchContinuity(NavigationRouteProgressTracker.MAX_DIRECTION_PROGRESS_SAMPLE_AGE_MS)
-                : new NavigationRouteMatchContinuity();
+    NavigationRouteMatchContinuity(boolean roundTrip) {
+        this.roundTrip = roundTrip;
+        maximumGapMs = roundTrip ? NavigationRouteProgressTracker.MAX_DIRECTION_PROGRESS_SAMPLE_AGE_MS : 5_000L;
     }
 
     public void reset() {
@@ -39,6 +32,7 @@ public final class NavigationRouteMatchContinuity {
         retainedMatch = null;
         previousProgressConnected = false;
         previousProgressSpeedMps = 0.0;
+        correctedParallelMatch = false;
     }
 
     public void rememberIfTrusted(NavigationLocation fix, PolylineIndex.Match match, boolean fresh,
@@ -60,15 +54,29 @@ public final class NavigationRouteMatchContinuity {
 
     public PolylineIndex.Match resolveRoadMatch(GeoJsonRoute route, PolylineIndex index, NavigationLocation fix,
             PolylineIndex.Match nearest, float accuracyMeters, int minimumSegmentIndex, @Nullable Double actualBearing) {
+        return resolveRoadMatch(route, index, fix, nearest, accuracyMeters, minimumSegmentIndex,
+                route.track.size() - 2, actualBearing);
+    }
+
+    public PolylineIndex.Match resolveRoadMatch(GeoJsonRoute route, PolylineIndex index, NavigationLocation fix,
+            PolylineIndex.Match nearest, float accuracyMeters, int minimumSegmentIndex, int maximumSegmentIndex,
+            @Nullable Double actualBearing) {
+        var bounds = new SegmentBounds(Math.max(0, minimumSegmentIndex),
+                Math.min(maximumSegmentIndex, route.track.size() - 2));
+        var eligible = bounds.eligibleNearest(index, fix, nearest);
         var local = Float.isFinite(accuracyMeters) && accuracyMeters >= 0f
-                ? resolve(route, index, fix, nearest, accuracyMeters, Math.max(0, minimumSegmentIndex), actualBearing)
-                : nearest;
-        if (NavigationRouteBearingAmbiguity.courseFavorsNearest(nearest, local, actualBearing)) {
-            retainedMatch = null;
-            return nearest;
-        }
-        retainedMatch = local == nearest ? null : new RetainedMatch(fix, local);
-        return local;
+                ? resolve(route, index, fix, eligible, accuracyMeters, bounds, actualBearing) : eligible;
+        correctedParallelMatch = !roundTrip && NavigationRouteBearingAmbiguity.hasClearCoDirectedProjection(
+                eligible, local, accuracyMeters);
+        boolean correctMatch = correctedParallelMatch
+                || NavigationRouteBearingAmbiguity.courseFavorsNearest(eligible, local, actualBearing);
+        var resolved = correctMatch ? eligible : local;
+        retainedMatch = resolved == nearest ? null : new RetainedMatch(fix, resolved);
+        return resolved;
+    }
+
+    public boolean correctedParallelMatch() {
+        return correctedParallelMatch;
     }
 
     @Nullable
@@ -78,7 +86,7 @@ public final class NavigationRouteMatchContinuity {
     }
 
     private PolylineIndex.Match resolve(GeoJsonRoute route, PolylineIndex index, NavigationLocation fix,
-            PolylineIndex.Match nearest, float accuracyMeters, int minimumSegmentIndex,
+            PolylineIndex.Match nearest, float accuracyMeters, SegmentBounds bounds,
             @Nullable Double actualBearing) {
         double nearbyMeters = Math.min(MAX_NEARBY_MATCH_METERS, Math.max(5.0, accuracyMeters + 3.0));
         if (nearest.distanceToTrackMeters > nearbyMeters) {
@@ -90,13 +98,13 @@ public final class NavigationRouteMatchContinuity {
         var retraceWindow = recentProgressWindow(fix, retraceAllowance,
                 NavigationRouteProgressTracker.MAX_DIRECTION_PROGRESS_SAMPLE_AGE_MS, previousProgressSpeedMps);
         var retrace = NavigationRouteRetraceMatch.find(route, index, position, nearest, retraceWindow,
-                minimumSegmentIndex, actualBearing);
+                bounds, actualBearing);
         if (retrace != null) {
             return retrace;
         }
         var window = recentProgressWindow(fix, nearbyMeters, maximumGapMs);
         var local = window == null || window.contains(nearest) ? nearest
-                : window.retainLocalMatch(route, index, position, nearest, minimumSegmentIndex, nearbyMeters);
+                : window.retainLocalMatch(index, position, nearest, bounds, nearbyMeters);
         return NavigationRouteRetraceMatch.prefersNearest(route, index, nearest, local, retraceWindow, actualBearing)
                 ? nearest : local;
     }
@@ -157,20 +165,20 @@ public final class NavigationRouteMatchContinuity {
             return first;
         }
 
-        int lastSegment(GeoJsonRoute route, PolylineIndex index, int minimumSegmentIndex) {
+        int lastSegment(PolylineIndex index, SegmentBounds bounds) {
             double maximum = anchor.alongTrackMeters + travelMeters;
-            int last = Math.max(anchor.segmentIndex, minimumSegmentIndex);
-            while (last < route.track.size() - 2 && index.distanceAtPointIndex(last + 1) <= maximum) {
+            int last = Math.min(Math.max(anchor.segmentIndex, bounds.first), bounds.last);
+            while (last < bounds.last && index.distanceAtPointIndex(last + 1) <= maximum) {
                 last++;
             }
             return last;
         }
 
-        private PolylineIndex.Match retainLocalMatch(GeoJsonRoute route, PolylineIndex index, LatLon position,
-                PolylineIndex.Match nearest, int minimumSegmentIndex, double nearbyMeters) {
+        private PolylineIndex.Match retainLocalMatch(PolylineIndex index, LatLon position,
+                PolylineIndex.Match nearest, SegmentBounds bounds, double nearbyMeters) {
             PolylineIndex.Match local = null;
-            int last = lastSegment(route, index, minimumSegmentIndex);
-            for (int i = firstSegment(index, minimumSegmentIndex); i <= last; i++) {
+            int last = lastSegment(index, bounds);
+            for (int i = firstSegment(index, bounds.first); i <= last; i++) {
                 var candidate = index.findBestMatchInRange(position, i, i);
                 if (candidate != null && contains(candidate) && isCloser(candidate, local)) {
                     local = candidate;
@@ -181,6 +189,17 @@ public final class NavigationRouteMatchContinuity {
 
         private static boolean isCloser(PolylineIndex.Match candidate, @Nullable PolylineIndex.Match best) {
             return best == null || candidate.distanceToTrackMeters < best.distanceToTrackMeters;
+        }
+    }
+
+    record SegmentBounds(int first, int last) {
+        private PolylineIndex.Match eligibleNearest(PolylineIndex index, NavigationLocation fix,
+                PolylineIndex.Match nearest) {
+            if (nearest.segmentIndex <= last) {
+                return nearest;
+            }
+            var bounded = index.findBestMatchInRange(new LatLon(fix.getLatitude(), fix.getLongitude()), first, last);
+            return bounded != null ? bounded : nearest;
         }
     }
 

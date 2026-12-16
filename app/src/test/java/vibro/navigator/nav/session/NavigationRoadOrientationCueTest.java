@@ -311,7 +311,7 @@ public class NavigationRoadOrientationCueTest extends NavigationSessionRouteStat
         assertTrue(entryCompass.orientationCue.targetHeadingDegrees > entryCompass.displayMode.headingDegrees);
 
         NavigationLocation inside = location(-0.00015, 0.001, 4_000L);
-        evaluate(state, inside);
+        assertEquals(1_000L, evaluate(state, inside).getSuggestedUpdateIntervalMs());
         assertNull(compass(state, inside, false, false, 90).orientationCue);
     }
 
@@ -330,6 +330,19 @@ public class NavigationRoadOrientationCueTest extends NavigationSessionRouteStat
         assertNotNull(compass.orientationCue);
         assertEquals(90f, compass.displayMode.headingDegrees, 0.1f);
         assertEquals(120f, compass.orientationCue.targetHeadingDegrees, 0.1f);
+
+        float exitBearing = compass.orientationCue.targetHeadingDegrees;
+        var display = state.advanceDisplayState(NavigationDisplaySnapshot.builder(TestNavigationTextResources.metric())
+                .location(between, 0f, true, between.getAccuracy())
+                .heading(exitBearing - 1.0, 5f, NavigationHeadingSource.COMPASS)
+                .timing(NavState.NO_DEADLINE, between.getTime())
+                .build());
+        for (double heading : new double[]{exitBearing - 1.0, exitBearing, exitBearing + 1.0, exitBearing - 1.0}) {
+            display = NavStateCompassHeadingComposer.withHeading(display, heading, 5f, NavigationHeadingSource.COMPASS);
+            var cue = display.routeStatus.compassState.orientationCue;
+            assertEquals(exitBearing, cue.targetHeadingDegrees, .01f);
+            assertEquals(heading < exitBearing, cue.showTurnArc);
+        }
     }
 
     @Test

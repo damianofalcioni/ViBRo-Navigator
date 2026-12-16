@@ -27,34 +27,40 @@ public final class NavigationRouteBearingAmbiguity {
     public static DirectionAssessment resolve(GeoJsonRoute route, PolylineIndex index, NavigationLocation fix,
             PolylineIndex.Match match, double accuracy, @Nullable Double actualBearing, DirectionAssessment direction,
             NavigationRouteMatchContinuity continuity) {
+        return resolve(index, fix, match, accuracy, actualBearing, direction, continuity, route.track.size() - 2);
+    }
+
+    public static DirectionAssessment resolve(PolylineIndex index, NavigationLocation fix,
+            PolylineIndex.Match match, double accuracy, @Nullable Double actualBearing, DirectionAssessment direction,
+            NavigationRouteMatchContinuity continuity, int lastEligibleSegment) {
         if (direction.status != DirectionStatus.BACKWARD || actualBearing == null) {
             return direction;
         }
         double allowance = Math.min(MAX_GPS_ALLOWANCE_METERS, Math.max(5.0, accuracy + MATCH_POSITION_SLACK_METERS));
         var window = continuity.recentProgressWindow(fix, allowance,
                 NavigationRouteProgressTracker.MAX_DIRECTION_PROGRESS_SAMPLE_AGE_MS);
-        if (match.distanceToTrackMeters <= allowance && supportsForwardTravel(route, index, fix, match,
-                actualBearing, allowance, window)) {
+        if (match.distanceToTrackMeters <= allowance && supportsForwardTravel(index, fix, match,
+                actualBearing, allowance, window, lastEligibleSegment)) {
             return DirectionAssessment.unknown();
         }
         return direction;
     }
 
-    private static boolean supportsForwardTravel(GeoJsonRoute route, PolylineIndex index, NavigationLocation fix,
+    private static boolean supportsForwardTravel(PolylineIndex index, NavigationLocation fix,
             PolylineIndex.Match match, double actualBearing, double allowance,
-            @Nullable NavigationRouteMatchContinuity.ProgressWindow window) {
+            @Nullable NavigationRouteMatchContinuity.ProgressWindow window, int lastEligibleSegment) {
         if (headingMatches(actualBearing, match.segmentBearingDegrees)) {
             return true;
         }
         if (window == null) {
             return false;
         }
-        return hasPlausibleForwardLeg(route, index, fix, match, actualBearing, allowance, window);
+        return hasPlausibleForwardLeg(index, fix, match, actualBearing, allowance, window, lastEligibleSegment);
     }
 
-    private static boolean hasPlausibleForwardLeg(GeoJsonRoute route, PolylineIndex index, NavigationLocation fix,
+    private static boolean hasPlausibleForwardLeg(PolylineIndex index, NavigationLocation fix,
             PolylineIndex.Match match, double actualBearing, double allowance,
-            NavigationRouteMatchContinuity.ProgressWindow window) {
+            NavigationRouteMatchContinuity.ProgressWindow window, int lastEligibleSegment) {
         double start = match.alongTrackMeters - MAX_ALTERNATE_ROUTE_DISTANCE_METERS;
         double end = match.alongTrackMeters + MAX_ALTERNATE_ROUTE_DISTANCE_METERS;
         int first = match.segmentIndex;
@@ -70,7 +76,7 @@ public final class NavigationRouteBearingAmbiguity {
                 && headingMatches(match.segmentBearingDegrees, window.anchor().segmentBearingDegrees);
         double positionSlack = alternativePositionSlack(reversesTrustedCourse, retracesTrustedLeg);
         double maximumDistance = Math.min(allowance, match.distanceToTrackMeters + positionSlack);
-        for (int i = first; i < route.track.size() - 1 && index.distanceAtPointIndex(i) <= end; i++) {
+        for (int i = first; i <= lastEligibleSegment && index.distanceAtPointIndex(i) <= end; i++) {
             var alternative = index.findBestMatchInRange(position, i, i);
             if (isPlausibleForwardLeg(alternative, match, actualBearing, maximumDistance, window,
                     retracesTrustedLeg)) {
@@ -96,9 +102,18 @@ public final class NavigationRouteBearingAmbiguity {
                 && (!retracesTrustedLeg || alternative.alongTrackMeters >= window.anchor().alongTrackMeters)
                 && isNearbyAlongRoute(alternative, match)
                 && !headingMatches(alternative.segmentBearingDegrees, match.segmentBearingDegrees)
-                && headingMatches(actualBearing, alternative.segmentBearingDegrees);
+                && courseSupportsAlternative(actualBearing, match, alternative);
     }
 
+    private static boolean courseSupportsAlternative(double course, PolylineIndex.Match match,
+            PolylineIndex.Match alternative) {
+        // A course directly back down the matched road is stronger evidence than a loose
+        // heading agreement with another leg at a sharp bend.
+        double opposition = GeoMath.angularDiffDegrees(course, match.segmentBearingDegrees);
+        double tolerance = opposition >= 180.0 - STRONG_COURSE_ALIGNMENT_DEGREES
+                ? STRONG_COURSE_ALIGNMENT_DEGREES : FORWARD_BEARING_TOLERANCE_DEGREES;
+        return GeoMath.angularDiffDegrees(course, alternative.segmentBearingDegrees) <= tolerance;
+    }
     private static boolean isNearbyAlongRoute(PolylineIndex.Match alternative, PolylineIndex.Match match) {
         double separation = Math.abs(alternative.alongTrackMeters - match.alongTrackMeters);
         return separation >= MIN_ALTERNATE_ROUTE_DISTANCE_METERS && separation <= MAX_ALTERNATE_ROUTE_DISTANCE_METERS;
@@ -117,7 +132,19 @@ public final class NavigationRouteBearingAmbiguity {
         double alignment = GeoMath.angularDiffDegrees(actualBearing, nearest.segmentBearingDegrees);
         boolean strongCourse = opposition >= REVERSE_COURSE_DEGREES && alignment <= STRONG_COURSE_ALIGNMENT_DEGREES;
         double advantage = strongCourse ? STRONG_COURSE_POSITION_ADVANTAGE_METERS : MATCH_POSITION_SLACK_METERS;
-        return nearest.distanceToTrackMeters + advantage < local.distanceToTrackMeters
-                && alignment <= FORWARD_BEARING_TOLERANCE_DEGREES && opposition >= 90.0;
+        if (nearest.distanceToTrackMeters + advantage >= local.distanceToTrackMeters) {
+            return false;
+        }
+        return alignment <= FORWARD_BEARING_TOLERANCE_DEGREES && opposition >= 90.0;
+    }
+
+    static boolean hasClearCoDirectedProjection(PolylineIndex.Match nearest, PolylineIndex.Match local,
+            float accuracyMeters) {
+        // A position correction between parallel legs can temporarily skew the inferred course.
+        return accuracyMeters <= MAX_GPS_ALLOWANCE_METERS
+                && nearest.distanceToTrackMeters <= Math.min(MATCH_POSITION_SLACK_METERS, accuracyMeters / 2.0)
+                && nearest.distanceToTrackMeters + MATCH_POSITION_SLACK_METERS < local.distanceToTrackMeters
+                && GeoMath.angularDiffDegrees(nearest.segmentBearingDegrees, local.segmentBearingDegrees)
+                        <= STRONG_COURSE_ALIGNMENT_DEGREES;
     }
 }

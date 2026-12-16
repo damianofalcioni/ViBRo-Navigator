@@ -47,7 +47,9 @@ final class NavigationIntermediateArrivalTracker {
             double alongTrackMeters = stopDistances.get(i);
             destinations.add(new IntermediateDestination(
                     stops.get(i),
-                    trackIndexAtOrAfter(polylineIndex, route.track.size(), alongTrackMeters),
+                    trackIndexAtOrAfter(polylineIndex, route.track.size(),
+                            alongTrackMeters - TRACK_INDEX_TOLERANCE_METERS),
+                    Math.max(0, trackIndexAtOrAfter(polylineIndex, route.track.size(), alongTrackMeters) - 1),
                     alongTrackMeters
             ));
         }
@@ -76,6 +78,11 @@ final class NavigationIntermediateArrivalTracker {
 
     boolean hasRemainingDestinations() {
         return nextDestinationIndex < destinations.size();
+    }
+
+    int lastEligibleRoadSegment(int finalSegmentIndex) {
+        return hasRemainingDestinations()
+                ? destinations.get(nextDestinationIndex).lastApproachSegmentIndex : finalSegmentIndex;
     }
 
     boolean verifyBeelineTarget(NavigationLocation location, float accuracy, LatLon target, long nowMs) {
@@ -124,7 +131,7 @@ final class NavigationIntermediateArrivalTracker {
     ) {
         int lastTrackIndex = Math.max(0, trackSize - 1);
         for (int i = 0; i <= lastTrackIndex; i++) {
-            if (polylineIndex.distanceAtPointIndex(i) + TRACK_INDEX_TOLERANCE_METERS >= alongTrackMeters) {
+            if (polylineIndex.distanceAtPointIndex(i) >= alongTrackMeters) {
                 return i;
             }
         }
@@ -135,11 +142,14 @@ final class NavigationIntermediateArrivalTracker {
         @NonNull
         final LatLon location;
         final int trackIndex;
+        final int lastApproachSegmentIndex;
         final NavigationSimulationBarrier simulationBarrier;
 
-        IntermediateDestination(@NonNull LatLon location, int trackIndex, double alongTrackMeters) {
+        IntermediateDestination(@NonNull LatLon location, int trackIndex, int lastApproachSegmentIndex,
+                double alongTrackMeters) {
             this.location = location;
             this.trackIndex = trackIndex;
+            this.lastApproachSegmentIndex = lastApproachSegmentIndex;
             simulationBarrier = new NavigationSimulationBarrier(location, alongTrackMeters);
         }
     }

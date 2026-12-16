@@ -85,6 +85,18 @@ public final class NavigationRouteEtaHistory {
     public GuidanceTiming resolveForGuidance(NavigationLocation location, PolylineIndex.Match match, float accuracy,
             boolean confirmedMoving, @Nullable Double actualBearingDegrees, long nowMs, boolean recoveryEligible,
             NavigationRouteDeviationHandler.Decision deviation) {
+        return resolveForGuidance(location, match, accuracy, confirmedMoving, actualBearingDegrees, nowMs,
+                recoveryEligible, deviation, false);
+    }
+
+    public GuidanceTiming resolveForGuidance(NavigationLocation location, PolylineIndex.Match match, float accuracy,
+            boolean confirmedMoving, @Nullable Double actualBearingDegrees, long nowMs, boolean recoveryEligible,
+            NavigationRouteDeviationHandler.Decision deviation, boolean correctedParallelMatch) {
+        if (correctedParallelMatch) {
+            boolean stable = deviation.isStableOnRouteSample();
+            return new GuidanceTiming(RouteMotionEstimate.speedOnly(
+                    NavigationAcquisitionQuality.trustworthyNativeSpeedMps(location)), stable, stable);
+        }
         var estimate = resolve(location, match.alongTrackMeters, accuracy, confirmedMoving, nowMs);
         boolean stable = deviation.isStableOnRouteSample();
         boolean bearingHold = deviation.isBearingDirectionPending();

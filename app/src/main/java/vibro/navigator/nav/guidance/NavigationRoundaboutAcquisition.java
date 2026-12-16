@@ -26,15 +26,14 @@ final class NavigationRoundaboutAcquisition {
             return activeReason;
         }
         // A wrong exit can project onto the exit road while it is still within the GPS corridor.
-        VoiceHint roundabout = RoundaboutTraversal.shortTraversalAtOrAhead(
+        VoiceHint roundabout = RoundaboutTraversal.verifiedTraversalAtOrAhead(
                 route.voiceHints, index, alongTrackMeters - EXIT_CONFIRMATION_METERS);
-        if (isNearEntry(route, index, alongTrackMeters, currentSegmentIndex, motion, roundabout)) {
-            return holdUntil(index.distanceAtPointIndex(roundabout.roundaboutExitTrackIndex)
-                    + EXIT_CONFIRMATION_METERS, "short_roundabout");
+        if (!isNearEntry(route, index, alongTrackMeters, currentSegmentIndex, motion, roundabout)) {
+            return null;
         }
-        VoiceHint longTraversal = RoundaboutTraversal.longTraversalAhead(route.voiceHints, index, alongTrackMeters);
-        return isNearEntry(route, index, alongTrackMeters, currentSegmentIndex, motion, longTraversal)
-                ? holdUntil(index.distanceAtPointIndex(longTraversal.indexInTrack), "roundabout_approach") : null;
+        String reason = RoundaboutTraversal.isShortTraversal(roundabout, index) ? "short_roundabout" : "long_roundabout";
+        return holdUntil(index.distanceAtPointIndex(roundabout.roundaboutExitTrackIndex)
+                + EXIT_CONFIRMATION_METERS, reason);
     }
 
     private String holdUntil(double untilAlongTrackMeters, String reason) {

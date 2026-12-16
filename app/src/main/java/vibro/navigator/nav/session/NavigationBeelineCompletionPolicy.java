@@ -66,7 +66,7 @@ final class NavigationBeelineCompletionPolicy {
                     !state.isRouteBeelineActive());
         }
         if (arrival.isDestinationReached(location, accuracy, completed.match, nowMs)) {
-            return NavigationRouteEvaluation.keepRoute(turnState.onDestinationReached(route), -1L, true);
+            return NavigationRouteEvaluation.destinationReached(turnState.onDestinationReached(route), true);
         }
         Integer reached = intermediate.reachedTrackIndex(location, accuracy, nowMs);
         return reached == null ? null : NavigationRouteEvaluation.keepRoute(

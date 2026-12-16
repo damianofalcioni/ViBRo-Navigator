@@ -75,7 +75,9 @@ public class NavigationArrivalLifecycleTest extends NavigationSessionRouteStateT
         assertTrue(session.resume());
         assertTrue(evaluate(state, 8_000).turnEvents.isEmpty());
         assertTrue(state.isBeelineGuidanceActive());
-        assertEquals(100, evaluate(state, 11_000).turnEvents.get(0).hint.command);
+        var arrived = evaluate(state, 11_000);
+        assertEquals(100, arrived.turnEvents.get(0).hint.command);
+        assertEquals(3_000L, arrived.getSuggestedUpdateIntervalMs());
     }
 
     @Test
@@ -130,6 +132,38 @@ public class NavigationArrivalLifecycleTest extends NavigationSessionRouteStateT
         var arrivalMatch = geometry.matchForRoadArrival(corrected, outbound, finish, 5, 10_000);
         assertSame(outbound, arrivalMatch);
         assertFalse(components.arrivalDetector.isDestinationReached(corrected, 5, arrivalMatch, 10_000));
+    }
+
+    @Test
+    public void roundTripCanConfirmTheFinishWhenAGapReanchorsRoadGuidanceToTheStart() {
+        var origin = new LatLon(0, 0);
+        var junction = new LatLon(0, .001);
+        var apex = new LatLon(.001, .002);
+        var route = new GeoJsonRoute(Arrays.asList(origin, junction, apex, junction, origin),
+                Collections.emptyList(), 500, Double.NaN);
+        var components = new NavigationSessionRouteState().components;
+        var geometry = components.geometryState;
+        geometry.loadRoute(route, true);
+        var index = geometry.polylineIndex();
+        assertFalse(components.arrivalDetector.isDestinationReached(
+                location(apex.lat, apex.lon, 1_000), 5, index.match(apex, -1), 1_000));
+        var finish = new PolylineIndex.Match(0, index.totalLengthMeters(), 270, 3);
+        assertFalse(observeFinalLeg(components, finish, 46, 3_000));
+        assertFalse(observeFinalLeg(components, finish, 32, 6_000));
+
+        var startMatch = index.match(origin, -1);
+        var firstAfterGap = location(0, 0, 17_000);
+        assertFalse(components.arrivalDetector.isDestinationReached(firstAfterGap, 5,
+                geometry.matchForRoadArrival(firstAfterGap, startMatch, startMatch, 5, 17_000), 17_000));
+        geometry.matchContinuity().rememberIfTrusted(firstAfterGap, startMatch, true, true);
+        for (long time : new long[]{20_000, 23_000}) {
+            var fix = location(0, 0, time);
+            var nearest = time == 20_000 ? finish : startMatch;
+            var arrivalMatch = geometry.matchForRoadArrival(fix, nearest, startMatch, 5, time);
+            assertEquals(finish.alongTrackMeters, arrivalMatch.alongTrackMeters, .01);
+            assertEquals(time == 23_000, components.arrivalDetector.isDestinationReached(fix, 5, arrivalMatch, time));
+            geometry.matchContinuity().rememberIfTrusted(fix, startMatch, true, true);
+        }
     }
 
     @Test

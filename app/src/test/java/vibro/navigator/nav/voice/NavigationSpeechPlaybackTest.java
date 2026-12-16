@@ -85,6 +85,25 @@ public class NavigationSpeechPlaybackTest {
     }
 
     @Test
+    public void closestAlertLetsThePreparatoryDirectionForThatTurnFinish() {
+        Context context = RuntimeEnvironment.getApplication();
+        AudioManager audio = (AudioManager) context.getSystemService(Context.AUDIO_SERVICE);
+        shadowOf(audio).setNextFocusRequestResponse(AudioManager.AUDIOFOCUS_REQUEST_GRANTED);
+        var playback = new NavigationSpeechPlayback(context);
+        var tts = new TextToSpeech(context, status -> { });
+        var turn = new VoiceHint(1, 5, 0, 20, 90);
+        var preparatory = Utterance.roadInstruction("In eight seconds, turn right", Kind.PREPARATORY, turn, 8);
+
+        playback.speak(tts, preparatory);
+        playback.speak(tts, Utterance.roadInstruction(TURN_RIGHT, Kind.IMMEDIATE, turn, 2));
+        assertEquals(preparatory.text(), shadowOf(tts).getLastSpokenText());
+        playback.finish(FIRST_UTTERANCE, true);
+        assertEquals(preparatory.text(), shadowOf(tts).getLastSpokenText());
+        assertNotNull(shadowOf(audio).getLastAbandonedAudioFocusRequest());
+        tts.shutdown();
+    }
+
+    @Test
     public void imminentFollowUpWaitsForExitAndSupersedesItsPreparatorySpeech() {
         Context context = RuntimeEnvironment.getApplication();
         AudioManager audio = (AudioManager) context.getSystemService(Context.AUDIO_SERVICE);

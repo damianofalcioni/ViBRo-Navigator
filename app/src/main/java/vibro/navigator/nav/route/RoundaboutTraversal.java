@@ -29,14 +29,10 @@ public final class RoundaboutTraversal {
     }
 
     @Nullable
-    public static VoiceHint longTraversalAhead(List<VoiceHint> hints, PolylineIndex index, double alongTrack) {
+    public static VoiceHint verifiedTraversalAtOrAhead(List<VoiceHint> hints, PolylineIndex index, double alongTrack) {
         for (VoiceHint hint : hints) {
-            if (hint.roundaboutExitTrackIndex == VoiceHint.UNKNOWN_ROUNDABOUT_EXIT) {
-                continue;
-            }
-            double entry = index.distanceAtPointIndex(hint.indexInTrack);
-            if (entry > alongTrack
-                    && isLong(index.distanceAtPointIndex(hint.roundaboutExitTrackIndex) - entry)) {
+            if (hint.roundaboutExitTrackIndex != VoiceHint.UNKNOWN_ROUNDABOUT_EXIT
+                    && index.distanceAtPointIndex(hint.roundaboutExitTrackIndex) > alongTrack) {
                 return hint;
             }
         }

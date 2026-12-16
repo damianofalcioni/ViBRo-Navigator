@@ -103,22 +103,21 @@ final class NavigationSpeechPlayback {
         if (!utteranceId.equals(lastUtteranceId)) {
             return;
         }
-        if (completed && activeUtterance != null && activeUtterance.kind == Kind.FOLLOW_UP) {
-            completedPreview = activeUtterance.maneuver;
-        }
+        Utterance finished = completed ? activeUtterance : null;
+        completedPreview = Utterance.finishedPreview(finished, completedPreview);
         DeferredTurn next = deferredTurn;
         clearDeferredTurn();
-        playDeferredIfNeeded(next);
+        playDeferredIfNeeded(next, finished);
         if (utteranceId.equals(lastUtteranceId)) {
             clearActiveSpeech();
         }
     }
 
-    private void playDeferredIfNeeded(@Nullable DeferredTurn next) {
+    private void playDeferredIfNeeded(@Nullable DeferredTurn next, @Nullable Utterance finished) {
         if (next == null || previewAlreadyFinished(next.utterance)) {
             return;
         }
-        Utterance updated = next.forPlayback(context);
+        Utterance updated = next.forPlayback(context, finished);
         if (updated != null) {
             play(next.engine, updated);
         }
@@ -203,9 +202,24 @@ final class NavigationSpeechPlayback {
 
         static boolean shouldFinishBefore(@Nullable Utterance active, Utterance next) {
             return active != null && (next.isPreparatory()
-                    || (!active.isPreparatory() && active.maneuver != null && next.maneuver != null
-                            && (active.maneuver != next.maneuver
-                                    || (active.kind == Kind.FOLLOW_UP && next.unlessPreviewFinished))));
+                    || (active.maneuver != null && next.maneuver != null && active.protectsDirectionFrom(next)));
+        }
+
+        private boolean protectsDirectionFrom(Utterance next) {
+            if (maneuver != next.maneuver) {
+                return !isPreparatory();
+            }
+            return isPreparatory() || (kind == Kind.FOLLOW_UP && next.unlessPreviewFinished);
+        }
+
+        private boolean repeatsPreparatoryDirection(@Nullable Utterance active) {
+            return kind == Kind.IMMEDIATE && maneuver != null && active != null
+                    && active.isPreparatory() && maneuver == active.maneuver;
+        }
+
+        @Nullable
+        private static VoiceHint finishedPreview(@Nullable Utterance finished, @Nullable VoiceHint previous) {
+            return finished != null && finished.kind == Kind.FOLLOW_UP ? finished.maneuver : previous;
         }
 
         boolean canReplace(@Nullable Utterance pending) {
@@ -225,7 +239,10 @@ final class NavigationSpeechPlayback {
         }
 
         @Nullable
-        Utterance forPlayback(Context context) {
+        Utterance forPlayback(Context context, @Nullable Utterance finished) {
+            if (utterance.repeatsPreparatoryDirection(finished)) {
+                return null;
+            }
             if (utterance.maneuver == null) {
                 return utterance;
             }

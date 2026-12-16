@@ -7,6 +7,7 @@ import static org.junit.Assert.assertTrue;
 import vibro.navigator.geo.LatLon;
 import vibro.navigator.nav.location.NavigationLocation;
 import vibro.navigator.nav.route.GeoJsonRoute;
+import vibro.navigator.nav.route.GeoJsonRouteParser;
 import vibro.navigator.nav.route.PolylineIndex;
 import vibro.navigator.nav.route.VoiceHint;
 
@@ -54,6 +55,44 @@ public class NavigationTurnStateTest {
         assertEquals(route.voiceHints.get(1), passed.turnEvents.get(0).hint);
         assertEquals(NavigationTurnEvent.Type.PASSED, passed.turnEvents.get(0).type);
         assertEquals(3_000L, passed.suggestedUpdateIntervalMs);
+    }
+
+    @Test
+    public void aRoundaboutPreviewPreservesItsOwnVibrationAndCanPreviewTheTurnAtItsExit() {
+        var route = GeoJsonRouteParser.parse("""
+                {"features":[{"properties":{
+                  "track-length":"237","total-time":"47",
+                  "voicehints":[[1,6,0,9,20],[2,13,1,20,45],[5,5,0,107,90]],
+                  "messages":[
+                    ["Longitude","Latitude","WayTags"],
+                    ["1000","0","highway=residential"],
+                    ["1120","-40","highway=residential junction=roundabout"],
+                    ["1170","-1000","highway=residential"]
+                  ]
+                },"geometry":{"type":"LineString","coordinates":[
+                  [0,0],[0.00092,0],[0.001,0],[0.00106,-0.00004],[0.00112,-0.00004],
+                  [0.00117,-0.00004],[0.00117,-0.001]
+                ]}}]}
+                """);
+        var index = new PolylineIndex(route.track);
+        var state = new NavigationTurnState();
+        state.onRouteApplied(route, index, Collections.emptyList(), null, 3f, 4f);
+        double beforeRoundabout = index.distanceAtPointIndex(1) - 5.5;
+        var first = state.evaluate(route, index, beforeRoundabout, 0, 3f, 1_000L, 0L, true);
+        var roundabout = route.voiceHints.get(1);
+        assertTrue(first.turnEvents.stream().anyMatch(event ->
+                event.delivery == NavigationTurnEvent.Delivery.PREVIEW && event.hint == roundabout));
+
+        double justBeforeEntry = index.distanceAtPointIndex(2) - 5;
+        var second = state.evaluate(route, index, justBeforeEntry, 1, 3f, 4_000L, 0L, true);
+        var followUp = route.voiceHints.get(2);
+        assertTrue(second.turnEvents.stream().anyMatch(event -> event.delivery == NavigationTurnEvent.Delivery.PREVIEW
+                && event.preview.first() == roundabout && event.preview.firstAlertDue() && event.hint == followUp));
+
+        double beforeTurn = index.distanceAtPointIndex(5) - 3;
+        var third = state.evaluate(route, index, beforeTurn, 4, 3f, 7_000L, 0L, true);
+        assertTrue(third.turnEvents.stream().anyMatch(event ->
+                event.delivery == NavigationTurnEvent.Delivery.ALERT_AFTER_PREVIEW && event.hint == followUp));
     }
 
     @Test

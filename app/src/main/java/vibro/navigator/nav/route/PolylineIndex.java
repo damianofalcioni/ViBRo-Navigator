@@ -133,7 +133,7 @@ public final class PolylineIndex {
     }
 
     @Nullable
-    private Match matchAtOrAfterDistance(@NonNull LatLon point, double minimumAlongTrackMeters) {
+    Match matchAtOrAfterDistance(@NonNull LatLon point, double minimumAlongTrackMeters) {
         Match best = null;
         for (int i = 0; i < pts.size() - 1; i++) {
             double end = distanceAtPointIndex(i + 1);

@@ -5,15 +5,19 @@ import androidx.annotation.Nullable;
 import java.util.ArrayList;
 import java.util.List;
 
+import vibro.navigator.nav.location.NavigationLocationController;
 import vibro.navigator.nav.route.GeoJsonRoute;
 import vibro.navigator.nav.route.PolylineIndex;
+import vibro.navigator.nav.route.RoundaboutTraversal;
 import vibro.navigator.nav.route.VoiceHint;
 
 /** Allows a second instruction to be heard before two nearby turns exhaust its notice window. */
 final class NavigationCloseManeuvers {
-    private static final double NORMAL_FIX_SECONDS = 3.0;
+    private static final double NORMAL_FIX_SECONDS =
+            NavigationLocationController.DEFAULT_UPDATE_INTERVAL_MS / 1000.0;
     private static final double FOLLOW_UP_LEAD_SECONDS = 2.0;
     private static final double FOLLOW_UP_MAX_SECONDS = 5.0;
+    private static final double SHORT_ROUNDABOUT_FOLLOW_UP_MAX_SECONDS = 10.0;
     private static final long PREVIEW_VALIDITY_MS = (long) (FOLLOW_UP_MAX_SECONDS * 1000);
 
     private final NavigationCloseManeuverAcquisition acquisition = new NavigationCloseManeuverAcquisition();
@@ -99,18 +103,16 @@ final class NavigationCloseManeuvers {
         }
         double firstAlong = sequence.hintAlongTrackMeters().get(next);
         double firstSeconds = travel.secondsTo(firstAlong);
-        if (firstSeconds > FOLLOW_UP_LEAD_SECONDS) {
-            return;
-        }
+        var first = sequence.hints().get(next);
+        boolean afterShortRoundabout = RoundaboutTraversal.isShortTraversal(first, travel.index);
         double target = sequence.hintAlongTrackMeters().get(next + 1);
         double distance = target - travel.along;
         double seconds = travel.secondsTo(target);
-        if (seconds > FOLLOW_UP_MAX_SECONDS
+        if (!isInPreviewWindow(firstSeconds, seconds, afterShortRoundabout)
                 || !TurnDistanceReliability.isImminentReliable(distance, travel.motion.speedMps, seconds)) {
             return;
         }
         var hint = sequence.hints().get(next + 1);
-        var first = sequence.hints().get(next);
         // Post one ordered notification even when both maneuvers become due on this fix.
         var firstAlert = NavigationTurnSignalEvents.takeVisualAlert(events, first);
         boolean firstPreviewRecent = firstAlert != null
@@ -119,6 +121,12 @@ final class NavigationCloseManeuvers {
                 firstAlert != null, firstPreviewRecent);
         preview = new Preview(next + 1, hint, nowMs + PREVIEW_VALIDITY_MS, combined.conveysFollowUpDirection());
         events.add(NavigationTurnEvent.preview(combined, distance));
+    }
+
+    private static boolean isInPreviewWindow(double firstSeconds, double followUpSeconds, boolean afterShortRoundabout) {
+        return afterShortRoundabout
+                ? firstSeconds <= FOLLOW_UP_MAX_SECONDS && followUpSeconds <= SHORT_ROUNDABOUT_FOLLOW_UP_MAX_SECONDS
+                : firstSeconds <= FOLLOW_UP_LEAD_SECONDS && followUpSeconds <= FOLLOW_UP_MAX_SECONDS;
     }
 
     private record Preview(int hintIndex, VoiceHint hint, long expiresAtMs, boolean conveyedDirection) {
@@ -146,7 +154,12 @@ final class NavigationCloseManeuvers {
                     || !sequence.hints().get(first).isRoadManeuver() || !sequence.hints().get(second).isRoadManeuver()) {
                 return false;
             }
-            double start = sequence.hintAlongTrackMeters().get(first);
+            var firstHint = sequence.hints().get(first);
+            // A roundabout occupies a stretch of road. The next turn can be close to the exit
+            // even when a provider delivers its last approach fix just before the entry.
+            double start = firstHint.roundaboutExitTrackIndex != VoiceHint.UNKNOWN_ROUNDABOUT_EXIT
+                    ? index.distanceAtPointIndex(firstHint.roundaboutExitTrackIndex)
+                    : sequence.hintAlongTrackMeters().get(first);
             double end = sequence.hintAlongTrackMeters().get(second);
             return end > start && secondsBetween(start, end) <= spacingSeconds;
         }

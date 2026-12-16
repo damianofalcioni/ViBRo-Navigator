@@ -190,7 +190,8 @@ public class NavigationSpeechForegroundControllerTest {
 
         dispatcher.dispatch(state.evaluate(route, index, first + 3, 1, 6f, passageTimeMs, 0L,
                 singleInstructionMode).turnEvents);
-        assertEquals(passageTimeMs - 3_000L >= 5_000L ? 3 : 2, foreground.turnNotifications);
+        assertEquals(3, foreground.turnNotifications);
+        assertEquals(roundabout, foreground.lastTurnHint);
         assertEquals(roundabout, state.maneuverCueHint(false, index, first + 3));
         assertEquals(singleInstructionMode ? 0 : 1, speaker.conditionalSpeechCalls);
         assertEquals(singleInstructionMode ? 2 : 1, speaker.turnSpeechCalls);

@@ -19,6 +19,9 @@ public record NavigationTurnPreview(VoiceHint first, double firstDistanceMeters,
     }
 
     boolean conveysFollowUpDirection() {
+        if (first.isRoundabout() || followUp.isRoundabout()) {
+            return false;
+        }
         var direction = VoiceHintMapper.toDirection(followUp).kind;
         return switch (direction) {
             case LEFT, RIGHT -> vibrationDirection() == direction;

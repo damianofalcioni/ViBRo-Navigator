@@ -1,5 +1,7 @@
 package vibro.navigator.nav.session;
 
+import static vibro.navigator.nav.location.NavigationLocationController.DEFAULT_UPDATE_INTERVAL_MS;
+
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
@@ -131,6 +133,10 @@ public final class NavigationRouteEvaluation {
 
     public boolean shouldRecalculateRoute() {
         return shouldRecalculateRoute;
+    }
+
+    static NavigationRouteEvaluation destinationReached(List<NavigationTurnEvent> events, boolean stable) {
+        return keepRoute(events, DEFAULT_UPDATE_INTERVAL_MS, stable);
     }
 
     @NonNull

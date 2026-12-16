@@ -5,6 +5,7 @@ import androidx.annotation.Nullable;
 import vibro.navigator.geo.GeoMath;
 import vibro.navigator.geo.LatLon;
 import vibro.navigator.nav.route.NavigationRouteMatchContinuity.ProgressWindow;
+import vibro.navigator.nav.route.NavigationRouteMatchContinuity.SegmentBounds;
 
 /** Disambiguates the two directions of a road that the route deliberately retraces. */
 final class NavigationRouteRetraceMatch {
@@ -25,13 +26,13 @@ final class NavigationRouteRetraceMatch {
 
     @Nullable
     static PolylineIndex.Match find(GeoJsonRoute route, PolylineIndex index, LatLon position,
-            PolylineIndex.Match nearest, @Nullable ProgressWindow window, int minimumSegmentIndex, @Nullable Double course) {
+            PolylineIndex.Match nearest, @Nullable ProgressWindow window, SegmentBounds bounds, @Nullable Double course) {
         if (course == null || window == null
                 || GeoMath.angularDiffDegrees(course, nearest.segmentBearingDegrees) <= CORNER_COURSE_DEGREES) {
             return null;
         }
-        int first = window.firstSegment(index, minimumSegmentIndex);
-        int last = window.lastSegment(route, index, minimumSegmentIndex);
+        int first = window.firstSegment(index, bounds.first());
+        int last = window.lastSegment(index, bounds);
         for (int i = first; i <= last; i++) {
             var candidate = index.findBestMatchInRange(position, i, i);
             if (isForwardMatch(nearest, window, course, candidate)

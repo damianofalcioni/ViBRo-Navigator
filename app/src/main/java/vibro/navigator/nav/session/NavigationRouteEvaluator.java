@@ -17,7 +17,6 @@ import vibro.navigator.nav.guidance.RouteMotionEstimate;
 import vibro.navigator.nav.location.NavigationLocationController;
 import vibro.navigator.nav.startup.NavigationStartupLocationSelector;
 import vibro.navigator.nav.route.NavigationRouteGeometryState;
-import vibro.navigator.nav.route.NavigationRouteBearingAmbiguity;
 import vibro.navigator.nav.route.PolylineIndex;
 import vibro.navigator.nav.route.RouteStartApproach;
 import vibro.navigator.nav.routing.NavigationRouteRecalculationReason;
@@ -186,18 +185,15 @@ final class NavigationRouteEvaluator {
         }
         var roadMatch = geometryState.matchContinuity().resolveRoadMatch(
                 geometryState.route(), geometryState.polylineIndex(), filtered, match, accuracyMeters,
-                directGuidanceEvaluator.minimumRouteSegmentIndex(), actualBearingDegrees);
+                directGuidanceEvaluator.minimumRouteSegmentIndex(), lastEligibleRoadSegment(), actualBearingDegrees);
         var arrivalMatch = geometryState.matchForRoadArrival(filtered, match, roadMatch, trustedAccuracyMeters, nowMs);
         if (arrivalDetector.isDestinationReached(filtered, trustedAccuracyMeters, arrivalMatch, nowMs)) {
             deviationHandler.clearDeviationEvidence();
             progressTracker.etaHistory().reset();
             progressTracker.rememberAlongTrackSample(arrivalMatch.alongTrackMeters, nowMs);
             routeHistory.recordProgress(arrivalMatch);
-            return NavigationRouteEvaluation.keepRoute(
-                    turnState.onDestinationReached(geometryState.route()),
-                    NO_SUGGESTED_INTERVAL,
-                    true
-            );
+            return NavigationRouteEvaluation.destinationReached(turnState.onDestinationReached(geometryState.route()),
+                    true);
         }
 
         Integer reachedIntermediateTrackIndex = intermediateArrivalTracker.reachedTrackIndex(
@@ -226,9 +222,9 @@ final class NavigationRouteEvaluator {
             boolean likelyStationary, boolean confirmedMoving, float accuracyMeters, double smoothedAccuracyMeters,
             @Nullable Double actualBearingDegrees, long nowMs, long fastChecksUntilMs, boolean recoveryTurnTiming,
             boolean singleInstructionMode) {
-        var directionOfProgress = NavigationRouteBearingAmbiguity.resolve(geometryState.route(),
-                geometryState.polylineIndex(), filtered, match, smoothedAccuracyMeters, actualBearingDegrees,
-                progressTracker.assessDirection(match.alongTrackMeters, nowMs), geometryState.matchContinuity());
+        var directionOfProgress = progressTracker.assessRoadDirection(geometryState.polylineIndex(), filtered, match,
+                smoothedAccuracyMeters, actualBearingDegrees, nowMs, geometryState.matchContinuity(),
+                lastEligibleRoadSegment());
         var deviationDecision = deviationHandler.evaluateOrHold(
                 match,
                 smoothedAccuracyMeters,
@@ -263,13 +259,20 @@ final class NavigationRouteEvaluator {
         var etaHistory = progressTracker.etaHistory();
         boolean stable = deviationDecision.isStableOnRouteSample();
         boolean recoveryEligible = recoveryTurnTiming && !likelyStationary;
-        var turnTiming = etaHistory.resolveForGuidance(filtered, match, accuracyMeters,
-                confirmedMoving, actualBearingDegrees, nowMs, recoveryEligible, deviationDecision);
+        var turnTiming = etaHistory.resolveForGuidance(filtered, match, accuracyMeters, confirmedMoving,
+                actualBearingDegrees, nowMs, recoveryEligible, deviationDecision,
+                geometryState.matchContinuity().correctedParallelMatch());
         if (!deviationDecision.shouldKeepCurrentRoute()) {
             progressTracker.rememberAlongTrackSample(match.alongTrackMeters, nowMs);
         }
         etaHistory.recordTrustedProgress(filtered, match, accuracyMeters, confirmedMoving, nowMs, stable);
-        return keepCurrentRoute(filtered, match, turnTiming, nowMs, fastChecksUntilMs, singleInstructionMode, stable);
+        long fastUntil = deviationDecision.isBearingDirectionPending() ? Math.max(fastChecksUntilMs, nowMs)
+                : fastChecksUntilMs;
+        return keepCurrentRoute(filtered, match, turnTiming, nowMs, fastUntil, singleInstructionMode, stable);
+    }
+
+    private int lastEligibleRoadSegment() {
+        return intermediateArrivalTracker.lastEligibleRoadSegment(geometryState.route().track.size() - 2);
     }
 
     @NonNull
@@ -335,11 +338,8 @@ final class NavigationRouteEvaluator {
         }
         if (arrivalDetector.isDestinationReached(filtered, trustedAccuracyMeters, match, nowMs)) {
             routeHistory.recordProgress(match);
-            return NavigationRouteEvaluation.keepRoute(
-                    turnState.onDestinationReached(geometryState.route()),
-                    NO_SUGGESTED_INTERVAL,
-                    false
-            );
+            return NavigationRouteEvaluation.destinationReached(turnState.onDestinationReached(geometryState.route()),
+                    false);
         }
         Integer reachedIntermediateTrackIndex = intermediateArrivalTracker.reachedTrackIndex(
                 filtered,

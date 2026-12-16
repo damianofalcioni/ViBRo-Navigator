@@ -16,7 +16,7 @@ import vibro.navigator.nav.guidance.RouteDeviationPolicy;
 public final class NavigationRouteGeometryState {
     private final NavigationArrivalConfirmation arrivalConfirmation = new NavigationArrivalConfirmation();
     private final NavigationRoundTripFinishApproach finishApproach = new NavigationRoundTripFinishApproach();
-    private NavigationRouteMatchContinuity matchContinuity = new NavigationRouteMatchContinuity();
+    private NavigationRouteMatchContinuity matchContinuity = new NavigationRouteMatchContinuity(false);
 
     @Nullable
     private GeoJsonRoute route;
@@ -60,7 +60,7 @@ public final class NavigationRouteGeometryState {
         lastSegmentIndex = -1;
         this.roundTripRoute = roundTripRoute;
         roundTripDepartureObserved = false;
-        matchContinuity = NavigationRouteMatchContinuity.forRoute(roundTripRoute);
+        matchContinuity = new NavigationRouteMatchContinuity(roundTripRoute);
     }
 
     @Nullable
@@ -137,8 +137,10 @@ public final class NavigationRouteGeometryState {
         }
         double finishStart = NavigationRouteGeometryMetrics.roundTripFinishStartMeters(
                 route, polylineIndex, resolveDestinationReachedRadiusMeters(accuracyMeters));
-        return finishApproach.arrivalMatch(matchContinuity, location, nearest, roadMatch, accuracyMeters, nowMs,
-                finishStart);
+        double departureWindow = NavigationRouteGeometryMetrics.routeStartAnchorWindowMeters(
+                route, polylineIndex, accuracyMeters);
+        return finishApproach.arrivalMatch(polylineIndex, matchContinuity, location, nearest, roadMatch, accuracyMeters, nowMs,
+                finishStart, departureWindow);
     }
 
     public boolean isWithinDestinationReachedRadius(

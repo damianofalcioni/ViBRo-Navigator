@@ -50,12 +50,17 @@ public final class CompassOrientationCue {
         if (stationaryApproachBearingDegrees == null && roadTurn == null) {
             return this;
         }
-        float target = roadTurn == null
-                ? (source == NavigationHeadingSource.ROUTE ? headingDegrees : stationaryApproachBearingDegrees)
-                : roadTurn.targetFrom(headingDegrees);
-        return Float.compare(targetHeadingDegrees, target) == 0 ? this
+        if (roadTurn != null) {
+            return roadTurn.forDisplayHeading(this, headingDegrees, source);
+        }
+        float target = source == NavigationHeadingSource.ROUTE ? headingDegrees : stationaryApproachBearingDegrees;
+        return withTarget(target, showTurnArc);
+    }
+
+    private CompassOrientationCue withTarget(float target, boolean showArc) {
+        return Float.compare(targetHeadingDegrees, target) == 0 && showTurnArc == showArc ? this
                 : new CompassOrientationCue(target, routeReferenceHeadingDegrees, stationaryApproachBearingDegrees,
-                        showTurnArc, roadTurn);
+                        showArc, roadTurn);
     }
 
     public static CompassOrientationCue fromRelativeTurn(float currentHeadingDegrees, float turnDegrees) {
@@ -76,10 +81,17 @@ public final class CompassOrientationCue {
     }
 
     private record RoadTurn(float target, float turnDegrees) {
-        float targetFrom(float heading) {
+        private static final float EXIT_ALIGNMENT_DEGREES = 3f;
+
+        CompassOrientationCue forDisplayHeading(CompassOrientationCue cue, float heading,
+                NavigationHeadingSource source) {
             float arc = normalizeSignedDegrees(target - heading);
+            boolean pointsAgainstTurn = arc * turnDegrees < 0f;
+            if (source != NavigationHeadingSource.ROUTE && Math.abs(arc) <= EXIT_ALIGNMENT_DEGREES) {
+                return cue.withTarget(target, !pointsAgainstTurn && arc != 0f);
+            }
             // A live or held heading on a curved connector can put the outgoing road on the wrong side.
-            return turnDegrees != 0f && arc * turnDegrees <= 0f ? normalizeHeading(heading + turnDegrees) : target;
+            return cue.withTarget(pointsAgainstTurn ? normalizeHeading(heading + turnDegrees) : target, true);
         }
     }
 }
