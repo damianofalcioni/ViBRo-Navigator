@@ -145,7 +145,7 @@ public class NavigationTurnStateTest {
         for (double distance : new double[]{10, 11, 12}) {
             var state = new NavigationTurnState();
             state.onRouteApplied(route, index, Collections.emptyList(), null, 1.8f, 3f);
-            state.recordLocationQuality(fix, 3f);
+            state.recordLocation(fix, 3f, false, true, 1_000L);
             var approach = state.evaluate(route, index, turn - distance, 0, 1.8f, 1_000L, 0L);
             assertEquals(1_000L, approach.suggestedUpdateIntervalMs);
             assertTrue(approach.turnEvents.get(0).preparatory);
@@ -164,7 +164,7 @@ public class NavigationTurnStateTest {
         var fix = new NavigationLocation("gps");
         fix.setTime(1_000L, 1_000L);
         state.onRouteApplied(route, index, Collections.emptyList(), null, 1.8f, 3f);
-        state.recordLocationQuality(fix, 3f);
+        state.recordLocation(fix, 3f, false, true, 1_000L);
 
         assertEquals(1_000L, state.evaluate(route, index, turn - 11, 0, 1.8f, 1_000L, 0L)
                 .suggestedUpdateIntervalMs);

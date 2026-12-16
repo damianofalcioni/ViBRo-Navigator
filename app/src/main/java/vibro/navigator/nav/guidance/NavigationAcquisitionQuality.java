@@ -6,6 +6,8 @@ import vibro.navigator.nav.location.NavigationLocation;
 
 /** Heuristic approach margin, not a confidence guarantee from a provider's 68% radius. */
 public final class NavigationAcquisitionQuality {
+    private static final float MAX_STOPPED_SPEED_WITH_UNCERTAINTY_MPS = 0.35f;
+
     private NavigationAcquisitionQuality() { }
 
     public static long limit(long suggestedMs, double distanceMeters, float speedMps,
@@ -45,6 +47,14 @@ public final class NavigationAcquisitionQuality {
         float uncertainty = location.getSpeedAccuracyMetersPerSecond();
         return Float.isFinite(speed) && Float.isFinite(uncertainty)
                 && uncertainty >= 0 && speed > 2.0 * uncertainty ? speed : 0;
+    }
+
+    static boolean hasReliableStoppedSpeed(NavigationLocation location) {
+        float speed = location.getSpeed();
+        float uncertainty = location.getSpeedAccuracyMetersPerSecond();
+        return location.hasSpeed() && location.hasSpeedAccuracy() && speed >= 0 && uncertainty >= 0
+                && speed + uncertainty <= MAX_STOPPED_SPEED_WITH_UNCERTAINTY_MPS
+                && trustworthyNativeSpeedMps(location) == 0f;
     }
 
     private static long floorBucket(long maximumMs) {

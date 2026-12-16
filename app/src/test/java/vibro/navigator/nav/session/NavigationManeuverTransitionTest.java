@@ -13,6 +13,7 @@ import org.junit.Test;
 import vibro.navigator.geo.LatLon;
 import vibro.navigator.nav.format.TestNavigationTextResources;
 import vibro.navigator.nav.guidance.NavigationTurnEvent;
+import vibro.navigator.nav.location.NavigationLocation;
 import vibro.navigator.nav.model.NavState;
 import vibro.navigator.nav.orientation.NavigationHeadingSource;
 import vibro.navigator.nav.presentation.NavStateCompassHeadingComposer;
@@ -36,6 +37,38 @@ public class NavigationManeuverTransitionTest extends NavigationSessionRouteStat
         var entryFix = turns.evaluate(route, index, entry - 6, 1, 3f, 11_000L, 0L);
         assertTrue(entryFix.turnEvents.stream().anyMatch(event ->
                 event.type == NavigationTurnEvent.Type.IMMINENT && event.hint.isRoundabout()));
+    }
+
+    @Test
+    public void sustainedStopBeforeRoundaboutRelaxesPollingUntilDeparture() {
+        var state = routeState(closelySpacedRoundaboutRoute());
+        assertEquals(1_000L, approachInterval(state, 0.00080, 2_000L, 5f, false, true));
+        assertEquals(1_000L, approachInterval(state, 0.00082, 3_000L, 0f, true, false));
+        assertEquals(1_000L, approachInterval(state, 0.00082, 9_000L, 0f, true, false));
+        assertEquals(3_000L, approachInterval(state, 0.00082, 11_000L, 0f, true, false));
+        assertEquals(3_000L, approachInterval(state, 0.00083, 14_000L, 0f, false, false));
+        assertEquals(3_000L, approachInterval(state, 0.00082, 17_000L, 0f, true, false));
+        assertEquals(1_000L, approachInterval(state, 0.00085, 20_000L, 1.2f, false, false));
+    }
+
+    @Test
+    public void reliableZeroSpeedRelaxesPollingAndPositionOnlyDepartureRestartsIt() {
+        var state = routeState(closelySpacedRoundaboutRoute());
+        assertEquals(1_000L, approachInterval(state, 0.00080, 2_000L, 5f, false, true));
+        assertEquals(1_000L, approachInterval(state, 0.00082, 3_000L, 0f, false, false));
+        assertEquals(3_000L, approachInterval(state, 0.00084, 11_000L, 0f, false, false));
+        assertEquals(1_000L, approachInterval(state, 0.00092, 14_000L, Float.NaN, false, false));
+    }
+
+    private static long approachInterval(NavigationSessionRouteState state, double longitude, long nowMs,
+            float speedMps, boolean stationary, boolean moving) {
+        NavigationLocation fix = location(0, longitude, nowMs);
+        if (Float.isFinite(speedMps)) {
+            fix.setSpeed(speedMps);
+            fix.setSpeedAccuracyMetersPerSecond(0.2f);
+        }
+        return state.evaluateLocation(fix, speedMps, stationary, moving, fix.getAccuracy(), null, nowMs, 0L, false)
+                .getSuggestedUpdateIntervalMs();
     }
 
     @Test

@@ -50,8 +50,9 @@ public final class NavigationTurnState {
         return nextHintIdx;
     }
 
-    public void recordLocationQuality(NavigationLocation location, float accuracy) {
+    public void recordLocation(NavigationLocation location, float accuracy, boolean stationary, boolean moving, long nowMs) {
         updateScheduler.recordLocationQuality(location, accuracy);
+        closeManeuvers.recordMotion(location, stationary, moving, nowMs);
     }
 
     public void onGuidancePaused() {

@@ -3,24 +3,38 @@ package vibro.navigator.nav.guidance;
 import androidx.annotation.Nullable;
 
 import vibro.navigator.nav.guidance.NavigationCloseManeuvers.Travel;
+import vibro.navigator.nav.location.NavigationLocation;
 import vibro.navigator.nav.route.VoiceHint;
 
 /** Keeps enough fixes to cover the actionable alert window. */
 final class NavigationCloseManeuverAcquisition {
     private static final double APPROACH_SECONDS = 8.0;
     private final NavigationRoundaboutAcquisition roundabouts = new NavigationRoundaboutAcquisition();
+    private final NavigationManeuverStop stop = new NavigationManeuverStop();
     private int fastThroughHintIndex = -1;
     private int verifyingHintIndex = -1;
 
     void reset() {
         roundabouts.reset();
+        resetStop();
         fastThroughHintIndex = -1;
         verifyingHintIndex = -1;
+    }
+
+    void resetStop() {
+        stop.reset();
+    }
+
+    void recordMotion(NavigationLocation location, boolean stationary, boolean moving, long nowMs) {
+        stop.record(location, stationary, moving, nowMs);
     }
 
     @Nullable
     String intervalReason(NavigationGuidanceHintSequence sequence, Travel travel, TurnEventPlanner.Progress progress,
             double earliestApproachSeconds, TurnNotificationPlan notificationPlan) {
+        if (stop.isSustained()) {
+            return null;
+        }
         boolean closePair = shouldPollFast(sequence, travel);
         String roundabout = roundabouts.intervalReason(travel.route(), travel.index(),
                 travel.along(), travel.segment(), travel.motion());

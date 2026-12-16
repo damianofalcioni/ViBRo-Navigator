@@ -87,7 +87,7 @@ final class NavigationRouteEvaluator {
     ) {
 
         progressTracker.beginLocation(filtered, confirmedMoving);
-        turnState.recordLocationQuality(filtered, accuracyMeters);
+        turnState.recordLocation(filtered, accuracyMeters, likelyStationary, confirmedMoving, nowMs);
         if (directGuidanceEvaluator.isDestinationManuallySkipped()) {
             return NavigationRouteEvaluation.keepRoute(
                     Collections.emptyList(),

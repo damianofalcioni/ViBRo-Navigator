@@ -29,7 +29,7 @@ public class NavigationUpdateSchedulerTest {
         location.setTime(100_000, 100_000);
         location.setSpeed(10);
         location.setSpeedAccuracyMetersPerSecond(0.1f);
-        turns.recordLocationQuality(location, 5);
+        turns.recordLocation(location, 5, false, true, 100_000L);
         NavigationTurnState.Progress decision = turns.evaluate(route, index, index.totalLengthMeters() - 100,
                 0, 1, Float.NaN, true, 100_000, 0, false);
         assertEquals(3_000, decision.suggestedUpdateIntervalMs);

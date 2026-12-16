@@ -5,6 +5,7 @@ import androidx.annotation.Nullable;
 import java.util.ArrayList;
 import java.util.List;
 
+import vibro.navigator.nav.location.NavigationLocation;
 import vibro.navigator.nav.location.NavigationLocationController;
 import vibro.navigator.nav.route.GeoJsonRoute;
 import vibro.navigator.nav.route.PolylineIndex;
@@ -29,9 +30,14 @@ final class NavigationCloseManeuvers {
     }
 
     void onGuidancePaused() {
+        acquisition.resetStop();
         if (preview != null) {
             preview = new Preview(preview.hintIndex, preview.hint, Long.MIN_VALUE, false);
         }
+    }
+
+    void recordMotion(NavigationLocation location, boolean stationary, boolean moving, long nowMs) {
+        acquisition.recordMotion(location, stationary, moving, nowMs);
     }
 
     TurnEventPlanner.Progress reconcileProgress(TurnEventPlanner.Progress progress,
