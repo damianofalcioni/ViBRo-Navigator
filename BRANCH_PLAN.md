@@ -125,6 +125,12 @@ No separate high-impact regression was established against `158e0770` in the fol
 
 The JVM sources, saved classpaths and comparison CSVs are in `%TEMP%\vibro-yield-speech-review-fc4b3a9`, `%TEMP%\vibro-premature-arrival-review-fc4b3a9` and `%TEMP%\vibro-walking-reversal-review-fc4b3a9`. Run `YieldSpeechReplay true 450` and `YieldSpeechReplay true 600` with its baseline classpath and replace `true` with `false` for the branch. Run `MidLoopArrivalReplay` and `WalkingReversalReplay` with no arguments using their respective classpaths. Each directory contains `compare.cjs`. All replay commands finished. Lint and the existing test suites were left as provided.
 
+## Higher-speed guidance review on `5f27fa4d`
+
+No additional high-impact regression was established against `158e0770` in the driving-speed workflows reviewed. Five saved BRouter road routes were replayed at 30–50 km/h cruise speeds, slowing to 15–25 km/h at maneuvers, with 4 m and 7 m reported accuracy and both instruction modes. All 1,080 dynamic-acquisition configurations and all 2,160 fixed one-second configurations per build completed without a false reroute or missed destination arrival. The fixed-cadence runs also covered native speed without speed-accuracy metadata. No previously actionable turn alert or simulated spoken direction was found to lose its usable notice window. Across 1,152 additional missed-exit configurations per build at 35–70 km/h, all baseline and branch replays rerouted, with a maximum branch delay of two seconds relative to the baseline.
+
+The JVM sources, saved classpaths and CSVs are in `%TEMP%\vibro-high-speed-review-5f27fa4`. Use `HigherSpeedGuidanceReplay true 450 sweep` with the baseline classpath and `false` with the branch classpath, followed by the five paths in `routes.txt` excluding `route-bike.json`. Run `FixedCadenceDrivingReplay` with the same arguments and `-Dcadence=1000`, and `MissedDrivingExitReplay` without arguments. The baseline uses the common branch base, and the branch uses the production code from `0af8c851`, unchanged through `5f27fa4d`. The comparison uses JVM alert dispatch and simulated speech completion. Lint and the existing test suites were left as provided. All replay commands finished.
+
 ## Completed work and prior validation
 
 Replayed the attached route with the production GeoJSON parser and cue resolver. The approach cue is 152.33° and the traversal is 15.18 m. The focused `NavigationRoadOrientationCueTest`, `BRouterRouterTest`, and `complexityCheck` passed. ADB reports no attached device.
