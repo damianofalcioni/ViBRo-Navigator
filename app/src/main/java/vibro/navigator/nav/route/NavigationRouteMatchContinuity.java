@@ -14,6 +14,7 @@ public final class NavigationRouteMatchContinuity {
     private static final double MAX_NEARBY_MATCH_METERS = 12.0;
     private final long maximumGapMs;
     private final boolean roundTrip;
+    private final NavigationRouteRetraceContinuity retraceMatch = new NavigationRouteRetraceContinuity();
     @Nullable private NavigationLocation previousFix;
     @Nullable private PolylineIndex.Match previousMatch;
     @Nullable private RetainedMatch retainedMatch;
@@ -29,6 +30,7 @@ public final class NavigationRouteMatchContinuity {
     public void reset() {
         previousFix = null;
         previousMatch = null;
+        retraceMatch.reset();
         retainedMatch = null;
         previousProgressConnected = false;
         previousProgressSpeedMps = 0.0;
@@ -49,6 +51,7 @@ public final class NavigationRouteMatchContinuity {
             previousProgressSpeedMps = previousProgressConnected ? progressSpeedMps(fix, match) : 0.0;
             previousFix = new NavigationLocation(fix);
             previousMatch = match;
+            retraceMatch.remember(previousFix, match);
         }
     }
 
@@ -71,6 +74,7 @@ public final class NavigationRouteMatchContinuity {
         boolean correctMatch = correctedParallelMatch
                 || NavigationRouteBearingAmbiguity.courseFavorsNearest(eligible, local, actualBearing);
         var resolved = correctMatch ? eligible : local;
+        retraceMatch.observeProviderHandover(fix, resolved, accuracyMeters);
         retainedMatch = resolved == nearest ? null : new RetainedMatch(fix, resolved);
         return resolved;
     }
@@ -93,20 +97,26 @@ public final class NavigationRouteMatchContinuity {
             return nearest;
         }
         var position = new LatLon(fix.getLatitude(), fix.getLongitude());
-        // An overlapping projection can place both observations on the approach side of the U-turn.
-        double retraceAllowance = nearbyMeters + Math.min(nearbyMeters, accuracyMeters);
-        var retraceWindow = recentProgressWindow(fix, retraceAllowance,
-                NavigationRouteProgressTracker.MAX_DIRECTION_PROGRESS_SAMPLE_AGE_MS, previousProgressSpeedMps);
-        var retrace = NavigationRouteRetraceMatch.find(route, index, position, nearest, retraceWindow,
-                bounds, actualBearing);
-        if (retrace != null) {
-            return retrace;
-        }
         var window = recentProgressWindow(fix, nearbyMeters, maximumGapMs);
         var local = window == null || window.contains(nearest) ? nearest
                 : window.retainLocalMatch(index, position, nearest, bounds, nearbyMeters);
-        return NavigationRouteRetraceMatch.prefersNearest(route, index, nearest, local, retraceWindow, actualBearing)
-                ? nearest : local;
+        return retraceMatch.resolve(route, index, fix, nearest, local, bounds, accuracyMeters, nearbyMeters,
+                window == null, actualBearing, this);
+    }
+
+    public PolylineIndex.Match resolveReacquiredRoadMatch(GeoJsonRoute route, PolylineIndex index, NavigationLocation fix,
+            PolylineIndex.Match nearest, float accuracyMeters, int minimumSegmentIndex, int maximumSegmentIndex) {
+        var bounds = new SegmentBounds(Math.max(0, minimumSegmentIndex),
+                Math.min(maximumSegmentIndex, route.track.size() - 2));
+        double nearbyMeters = Math.min(MAX_NEARBY_MATCH_METERS, Math.max(5.0, accuracyMeters + 3.0));
+        var eligible = bounds.eligibleNearest(index, fix, nearest);
+        var resolved = retraceMatch.retainDuringReacquisition(route, index, fix, eligible, bounds, nearbyMeters, this);
+        reset();
+        if (resolved != eligible) {
+            remember(fix, resolved);
+            retainedMatch = new RetainedMatch(fix, resolved);
+        }
+        return resolved;
     }
 
     boolean connectsToPreviousMatch(NavigationLocation fix, PolylineIndex.Match match) {
@@ -124,23 +134,14 @@ public final class NavigationRouteMatchContinuity {
     }
 
     @Nullable
-    private ProgressWindow recentProgressWindow(NavigationLocation fix, double positionAllowance, long maximumGapMs,
+    ProgressWindow recentProgressWindow(NavigationLocation fix, double positionAllowance, long maximumGapMs,
             double progressSpeedMps) {
-        if (previousFix == null || previousMatch == null || !Objects.equals(previousFix.getProvider(), fix.getProvider())) {
-            return null;
-        }
-        long gap = fix.getElapsedRealtimeOrTimeMs() - previousFix.getElapsedRealtimeOrTimeMs();
-        return gap > 0L && gap <= maximumGapMs
-                ? new ProgressWindow(previousMatch, plausibleTravelMeters(fix, gap, positionAllowance,
-                        progressSpeedMps)) : null;
+        return ProgressWindow.between(previousFix, previousMatch, fix, positionAllowance, maximumGapMs,
+                progressSpeedMps);
     }
 
-    private double plausibleTravelMeters(NavigationLocation fix, long gap, double slackMeters, double progressSpeedMps) {
-        double nativeSpeed = Math.max(NavigationAcquisitionQuality.trustworthyNativeSpeedMps(previousFix),
-                NavigationAcquisitionQuality.trustworthyNativeSpeedMps(fix));
-        double speed = Math.max(nativeSpeed, progressSpeedMps);
-        // A curved path can be longer than the displacement between fixes.
-        return Math.max(previousFix.distanceTo(fix) * 1.5, speed * gap / 1000.0) + slackMeters;
+    double previousProgressSpeedMps() {
+        return previousProgressSpeedMps;
     }
 
     private double progressSpeedMps(NavigationLocation fix, PolylineIndex.Match match) {
@@ -152,6 +153,34 @@ public final class NavigationRouteMatchContinuity {
     }
 
     record ProgressWindow(PolylineIndex.Match anchor, double travelMeters) {
+        @Nullable
+        static ProgressWindow between(@Nullable NavigationLocation previousFix, @Nullable PolylineIndex.Match previousMatch,
+                NavigationLocation fix, double allowance, long maximumGapMs, double progressSpeedMps) {
+            if (previousFix == null || previousMatch == null
+                    || !Objects.equals(previousFix.getProvider(), fix.getProvider())) {
+                return null;
+            }
+            return betweenPositions(previousFix, previousMatch, fix, allowance, maximumGapMs, progressSpeedMps);
+        }
+
+        @Nullable
+        static ProgressWindow betweenPositions(NavigationLocation previousFix, PolylineIndex.Match previousMatch,
+                NavigationLocation fix, double allowance, long maximumGapMs, double progressSpeedMps) {
+            long gap = fix.getElapsedRealtimeOrTimeMs() - previousFix.getElapsedRealtimeOrTimeMs();
+            return gap > 0 && gap <= maximumGapMs
+                    ? new ProgressWindow(previousMatch, plausibleTravelMeters(previousFix, fix, gap, allowance,
+                            progressSpeedMps)) : null;
+        }
+
+        private static double plausibleTravelMeters(NavigationLocation anchor, NavigationLocation fix, long gap,
+                double slackMeters, double progressSpeedMps) {
+            double nativeSpeed = Math.max(NavigationAcquisitionQuality.trustworthyNativeSpeedMps(anchor),
+                    NavigationAcquisitionQuality.trustworthyNativeSpeedMps(fix));
+            double speed = Math.max(nativeSpeed, progressSpeedMps);
+            // A curved path can be longer than the displacement between fixes.
+            return Math.max(anchor.distanceTo(fix) * 1.5, speed * gap / 1000.0) + slackMeters;
+        }
+
         boolean contains(PolylineIndex.Match match) {
             return Math.abs(match.alongTrackMeters - anchor.alongTrackMeters) <= travelMeters;
         }
@@ -174,7 +203,7 @@ public final class NavigationRouteMatchContinuity {
             return last;
         }
 
-        private PolylineIndex.Match retainLocalMatch(PolylineIndex index, LatLon position,
+        PolylineIndex.Match retainLocalMatch(PolylineIndex index, LatLon position,
                 PolylineIndex.Match nearest, SegmentBounds bounds, double nearbyMeters) {
             PolylineIndex.Match local = null;
             int last = lastSegment(index, bounds);

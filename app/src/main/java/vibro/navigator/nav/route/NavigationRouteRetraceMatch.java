@@ -20,7 +20,7 @@ final class NavigationRouteRetraceMatch {
             PolylineIndex.Match local, @Nullable ProgressWindow window, @Nullable Double course) {
         return nearest != local && course != null && window != null
                 && GeoMath.angularDiffDegrees(course, local.segmentBearingDegrees) > CORNER_COURSE_DEGREES
-                && isForwardMatch(local, window, course, nearest)
+                && isForwardMatch(window, course, nearest)
                 && isPlannedRetrace(route, index, local, nearest);
     }
 
@@ -35,7 +35,7 @@ final class NavigationRouteRetraceMatch {
         int last = window.lastSegment(index, bounds);
         for (int i = first; i <= last; i++) {
             var candidate = index.findBestMatchInRange(position, i, i);
-            if (isForwardMatch(nearest, window, course, candidate)
+            if (isForwardMatch(window, course, candidate)
                     && isPlannedRetrace(route, index, nearest, candidate)) {
                 return candidate;
             }
@@ -43,25 +43,29 @@ final class NavigationRouteRetraceMatch {
         return null;
     }
 
-    private static boolean isPlannedRetrace(GeoJsonRoute route, PolylineIndex index,
+    static boolean isPlannedRetrace(GeoJsonRoute route, PolylineIndex index,
             PolylineIndex.Match nearest, PolylineIndex.Match candidate) {
-        return projectionsOverlap(index, nearest, candidate)
+        return GeoMath.angularDiffDegrees(candidate.segmentBearingDegrees, nearest.segmentBearingDegrees)
+                        >= OPPOSING_COURSE_DEGREES
+                && projectionsOverlap(index, nearest, candidate)
                 && hasPlannedReversal(route, nearest.segmentIndex, candidate.segmentIndex);
     }
 
-    private static boolean isForwardMatch(PolylineIndex.Match nearest,
-            ProgressWindow window, double course, @Nullable PolylineIndex.Match candidate) {
+    private static boolean isForwardMatch(ProgressWindow window, double course, @Nullable PolylineIndex.Match candidate) {
         return candidate != null && window.contains(candidate)
                 && candidate.alongTrackMeters + MAX_SHARED_ROAD_METERS >= window.anchor().alongTrackMeters
-                && GeoMath.angularDiffDegrees(candidate.segmentBearingDegrees, nearest.segmentBearingDegrees)
-                        >= OPPOSING_COURSE_DEGREES
                 && supportsCourse(candidate, window.anchor(), course);
     }
 
     private static boolean supportsCourse(PolylineIndex.Match candidate, PolylineIndex.Match anchor, double course) {
         double alignment = GeoMath.angularDiffDegrees(course, candidate.segmentBearingDegrees);
+        // A slow movement-derived course can be noisy after the apex. A recent match on
+        // the same travel direction and forward reach support the ordinary bearing tolerance.
         // A fix at the next corner can still report the course of the road leading into it.
         return alignment <= ALIGNED_COURSE_DEGREES
+                || (NavigationRouteBearingAmbiguity.headingMatches(course, candidate.segmentBearingDegrees)
+                        && GeoMath.angularDiffDegrees(anchor.segmentBearingDegrees, candidate.segmentBearingDegrees)
+                                <= ALIGNED_COURSE_DEGREES)
                 || (alignment <= CORNER_COURSE_DEGREES && candidate.segmentIndex == anchor.segmentIndex + 1
                         && GeoMath.angularDiffDegrees(course, anchor.segmentBearingDegrees) <= ALIGNED_COURSE_DEGREES);
     }

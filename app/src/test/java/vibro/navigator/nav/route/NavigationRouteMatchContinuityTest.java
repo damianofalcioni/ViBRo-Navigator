@@ -16,6 +16,7 @@ import vibro.navigator.nav.location.NavigationLocation;
 public class NavigationRouteMatchContinuityTest {
     private static final double DEGREES_PER_METER = 0.000009;
     private static final String GPS_PROVIDER = "gps";
+    private static final String FUSED_PROVIDER = "fused";
 
     @Test
     public void plannedTurnaroundUsesTheReachableReturnOnTheSameRoad() {
@@ -47,6 +48,73 @@ public class NavigationRouteMatchContinuityTest {
         assertEquals(0, continuity.resolveRoadMatch(route, index, report, nearest, 5f, -1, 90.0).segmentIndex);
         assertSame(nearest, continuity.resolveRoadMatch(route, index, fix("network", 54, 2, 9_000),
                 nearest, 5f, -1, 90.0));
+    }
+
+    @Test
+    public void plannedRetraceKeepsTheReachableLegThroughASparseFixOrReacquisition() {
+        var route = retracedRoad();
+        var index = new PolylineIndex(route.track);
+        var continuity = new NavigationRouteMatchContinuity(false);
+        var outbound = index.findBestMatchInRange(point(25, 0), 0, 0);
+        var returning = index.findBestMatchInRange(point(37, 0), 1, 1);
+        var report = fix(GPS_PROVIDER, 37, 0, 13_000);
+        report.setSpeed(1f);
+        var anchor = fix(GPS_PROVIDER, 25, 0, 1_000);
+        anchor.setSpeed(1f);
+        continuity.remember(anchor, outbound);
+
+        assertEquals(0, continuity.resolveRoadMatch(route, index, report, returning, 5f, 0, null).segmentIndex);
+        assertEquals(0, continuity.resolveReacquiredRoadMatch(route, index, report, returning, 5f, 0, 2).segmentIndex);
+        assertEquals(0, continuity.resolveRoadMatch(route, index, fix(GPS_PROVIDER, 40, 0, 16_000),
+                index.findBestMatchInRange(point(40, 0), 1, 1), 5f, 0, null).segmentIndex);
+    }
+
+    @Test
+    public void recentReturnMatchRestoresForwardProgressWithAnUncertainWalkingCourse() {
+        var route = retracedRoad();
+        var index = new PolylineIndex(route.track);
+        var continuity = new NavigationRouteMatchContinuity(false);
+        var afterTurn = fix(GPS_PROVIDER, 98, 0, 1_000);
+        afterTurn.setSpeed(1f);
+        continuity.remember(afterTurn, index.findBestMatchInRange(point(98, 0), 1, 1));
+        var ambiguous = fix(GPS_PROVIDER, 94, 0, 4_000);
+        ambiguous.setSpeed(1f);
+        continuity.remember(ambiguous, index.findBestMatchInRange(point(94, 0), 0, 0));
+
+        var report = fix(GPS_PROVIDER, 90, 0, 7_000);
+        report.setSpeed(1f);
+        var nearest = index.findBestMatchInRange(point(90, 0), 0, 0);
+        assertEquals(1, continuity.resolveRoadMatch(route, index, report, nearest, 5f, 0, 225.0).segmentIndex);
+    }
+
+    @Test
+    public void firstReachableHandoverFixAnchorsRetraceBeforeProgressIsTrusted() {
+        var route = retracedRoad();
+        var index = new PolylineIndex(route.track);
+        var continuity = new NavigationRouteMatchContinuity(false);
+        continuity.remember(fix(GPS_PROVIDER, 25, 0, 1_000), index.findBestMatchInRange(point(25, 0), 0, 0));
+
+        var first = fix(FUSED_PROVIDER, 40, 0, 4_000);
+        var outbound = index.findBestMatchInRange(point(40, 0), 0, 0);
+        assertSame(outbound, continuity.resolveRoadMatch(route, index, first, outbound, 5f, 0, null));
+        // The first observation has not yet passed ordinary progress verification.
+        var second = fix(FUSED_PROVIDER, 50, 0, 7_000);
+        var returnProjection = index.findBestMatchInRange(point(50, 0), 1, 1);
+        assertEquals(0, continuity.resolveRoadMatch(route, index, second, returnProjection, 5f, 0, null).segmentIndex);
+    }
+
+    @Test
+    public void provisionalHandoverMatchDoesNotBlockANearbyPlannedTurnaround() {
+        var route = retracedRoad();
+        var index = new PolylineIndex(route.track);
+        var continuity = new NavigationRouteMatchContinuity(false);
+        continuity.remember(fix(GPS_PROVIDER, 80, 0, 1_000), index.findBestMatchInRange(point(80, 0), 0, 0));
+
+        var ambiguous = index.findBestMatchInRange(point(90, 0), 0, 0);
+        continuity.resolveRoadMatch(route, index, fix(FUSED_PROVIDER, 90, 0, 4_000), ambiguous, 5f, 0, null);
+        var returning = index.findBestMatchInRange(point(85, 0), 1, 1);
+        assertSame(returning, continuity.resolveRoadMatch(route, index, fix(FUSED_PROVIDER, 85, 0, 7_000),
+                returning, 5f, 0, null));
     }
 
     @Test

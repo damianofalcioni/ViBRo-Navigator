@@ -30,6 +30,7 @@ public final class NavigationRouteGeometryState {
 
     public void reset() {
         clearArrivalEvidence();
+        finishApproach.reset();
         route = null;
         polylineIndex = null;
         displayHeadingResolver = null;
@@ -41,7 +42,7 @@ public final class NavigationRouteGeometryState {
     public void clearArrivalEvidence() {
         arrivalConfirmation.reset();
         matchContinuity.reset();
-        finishApproach.reset();
+        finishApproach.interrupt();
     }
 
     public boolean hasActiveRoute() {
@@ -54,6 +55,7 @@ public final class NavigationRouteGeometryState {
 
     public void loadRoute(@NonNull GeoJsonRoute newRoute, boolean roundTripRoute) {
         clearArrivalEvidence();
+        finishApproach.reset();
         route = newRoute;
         polylineIndex = new PolylineIndex(newRoute.track);
         displayHeadingResolver = new NavigationRouteDisplayHeadingResolver(newRoute, polylineIndex);
@@ -137,10 +139,8 @@ public final class NavigationRouteGeometryState {
         }
         double finishStart = NavigationRouteGeometryMetrics.roundTripFinishStartMeters(
                 route, polylineIndex, resolveDestinationReachedRadiusMeters(accuracyMeters));
-        double departureWindow = NavigationRouteGeometryMetrics.routeStartAnchorWindowMeters(
-                route, polylineIndex, accuracyMeters);
         return finishApproach.arrivalMatch(polylineIndex, matchContinuity, location, nearest, roadMatch, accuracyMeters, nowMs,
-                finishStart, departureWindow);
+                finishStart);
     }
 
     public boolean isWithinDestinationReachedRadius(

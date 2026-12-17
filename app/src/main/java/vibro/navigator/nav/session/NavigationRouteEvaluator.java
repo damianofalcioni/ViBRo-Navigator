@@ -288,14 +288,16 @@ final class NavigationRouteEvaluator {
     ) {
         deviationHandler.clearDeviationEvidence();
         progressTracker.reset();
-        geometryState.matchContinuity().reset();
+        var roadMatch = geometryState.matchContinuity().resolveReacquiredRoadMatch(geometryState.route(),
+                geometryState.polylineIndex(), filtered, match, accuracyMeters,
+                directGuidanceEvaluator.minimumRouteSegmentIndex(), lastEligibleRoadSegment());
         double smoothedAccuracyMeters = progressTracker.rememberAndResolveSmoothedAccuracyMeters(accuracyMeters, nowMs);
         float trustedAccuracyMeters = (float) smoothedAccuracyMeters;
         displayState.rememberSmoothedAccuracyMeters(trustedAccuracyMeters);
         double offTrackThresholdMeters = RouteDeviationPolicy.resolveOffTrackThresholdMeters(trustedAccuracyMeters);
-        boolean trustedRouteMatch = rememberTrustedRouteMatchForReacquisition(match, offTrackThresholdMeters);
+        boolean trustedRouteMatch = rememberTrustedRouteMatchForReacquisition(roadMatch, offTrackThresholdMeters);
         NavigationRouteEvaluation reachedTarget =
-                reachedTargetWhileReacquiring(filtered, match, trustedAccuracyMeters, trustedRouteMatch, nowMs);
+                reachedTargetWhileReacquiring(filtered, roadMatch, trustedAccuracyMeters, trustedRouteMatch, nowMs);
         if (reachedTarget != null) {
             return reachedTarget;
         }
@@ -306,9 +308,9 @@ final class NavigationRouteEvaluator {
                     false
             );
         }
-        progressTracker.rememberAlongTrackSample(match.alongTrackMeters, nowMs);
+        progressTracker.rememberAlongTrackSample(roadMatch.alongTrackMeters, nowMs);
         var timing = new GuidanceTiming(RouteMotionEstimate.speedOnly(likelyStationary ? 0f : speedMps), false, false);
-        return keepCurrentRoute(filtered, match, timing, nowMs, fastChecksUntilMs, singleInstructionMode, false);
+        return keepCurrentRoute(filtered, roadMatch, timing, nowMs, fastChecksUntilMs, singleInstructionMode, false);
     }
 
     private boolean rememberTrustedRouteMatchForReacquisition(
