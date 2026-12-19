@@ -91,8 +91,8 @@ public final class NavigationRouteEtaHistory {
 
     public GuidanceTiming resolveForGuidance(NavigationLocation location, PolylineIndex.Match match, float accuracy,
             boolean confirmedMoving, @Nullable Double actualBearingDegrees, long nowMs, boolean recoveryEligible,
-            NavigationRouteDeviationHandler.Decision deviation, boolean correctedParallelMatch) {
-        if (correctedParallelMatch) {
+            NavigationRouteDeviationHandler.Decision deviation, boolean roadMatchReanchored) {
+        if (roadMatchReanchored) {
             boolean stable = deviation.isStableOnRouteSample();
             return new GuidanceTiming(RouteMotionEstimate.speedOnly(
                     NavigationAcquisitionQuality.trustworthyNativeSpeedMps(location)), stable, stable);

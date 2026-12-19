@@ -126,7 +126,6 @@ final class NavigationBeelineTargetSkipper {
             return;
         }
         if (skippedTarget.alongTrackMeters >= polylineIndex.totalLengthMeters()) {
-            directGuidanceState.markDestinationManuallySkipped();
             turnState.onDestinationReached(route);
             return;
         }

@@ -22,15 +22,18 @@ final class NavigationCloseManeuvers {
     private static final long PREVIEW_VALIDITY_MS = (long) (FOLLOW_UP_MAX_SECONDS * 1000);
 
     private final NavigationCloseManeuverAcquisition acquisition = new NavigationCloseManeuverAcquisition();
+    private final NavigationManeuverCadence cadence = new NavigationManeuverCadence();
     @Nullable private Preview preview;
 
     void reset() {
         preview = null;
         acquisition.reset();
+        cadence.reset();
     }
 
     void onGuidancePaused() {
         acquisition.resetStop();
+        cadence.reset();
         if (preview != null) {
             preview = new Preview(preview.hintIndex, preview.hint, Long.MIN_VALUE, false);
         }
@@ -38,6 +41,21 @@ final class NavigationCloseManeuvers {
 
     void recordMotion(NavigationLocation location, boolean stationary, boolean moving, long nowMs) {
         acquisition.recordMotion(location, stationary, moving, nowMs);
+        cadence.record(location, moving, nowMs);
+    }
+
+    float closePairSpeed(NavigationGuidanceHintSequence sequence, Travel travel, boolean canAnnounce) {
+        float speed = travel.motion.speedMps;
+        if (!canAnnounce || travel.motion.hasUsableSpeed(RouteTimeEstimator.MIN_LIVE_SPEED_METERS_PER_SECOND)
+                || cadence.nativeSpeedMps() <= 0f) {
+            return speed;
+        }
+        var measured = new Travel(travel.route, travel.index, travel.along, travel.segment,
+                RouteMotionEstimate.speedOnly(cadence.nativeSpeedMps()));
+        int next = sequence.nextIndex();
+        // Bootstrap alerts while trusted along-route velocity is still being established after route load.
+        return measured.isOrdinaryClosePair(sequence, next) || measured.isOrdinaryClosePair(sequence, next - 1)
+                ? cadence.nativeSpeedMps() : speed;
     }
 
     TurnEventPlanner.Progress reconcileProgress(TurnEventPlanner.Progress progress,
@@ -104,7 +122,10 @@ final class NavigationCloseManeuvers {
     private void appendFollowUpPreview(List<NavigationTurnEvent> events, NavigationGuidanceHintSequence sequence,
             Travel travel, long nowMs) {
         int next = sequence.nextIndex();
-        if (preview != null || !travel.isClosePair(sequence, next)) {
+        boolean closePair = travel.isClosePair(sequence, next);
+        boolean useDeliveredCadence = travel.isOrdinaryClosePair(sequence, next)
+                && travel.motion.hasUsableSpeed(RouteTimeEstimator.MIN_LIVE_SPEED_METERS_PER_SECOND);
+        if (preview != null || !(closePair || useDeliveredCadence)) {
             return;
         }
         double firstAlong = sequence.hintAlongTrackMeters().get(next);
@@ -114,8 +135,9 @@ final class NavigationCloseManeuvers {
         double target = sequence.hintAlongTrackMeters().get(next + 1);
         double distance = target - travel.along;
         double seconds = travel.secondsTo(target);
-        if (!isInPreviewWindow(firstSeconds, seconds, afterShortRoundabout)
-                || !TurnDistanceReliability.isImminentReliable(distance, travel.motion.speedMps, seconds)) {
+        boolean previewDue = closePair && isInPreviewWindow(firstSeconds, seconds, afterShortRoundabout);
+        previewDue |= useDeliveredCadence && cadence.separateAlertCouldBeLate(firstSeconds, seconds);
+        if (!previewDue || !TurnDistanceReliability.isImminentReliable(distance, travel.motion.speedMps, seconds)) {
             return;
         }
         var hint = sequence.hints().get(next + 1);
@@ -152,6 +174,11 @@ final class NavigationCloseManeuvers {
 
         boolean needsClosePairAcquisition(NavigationGuidanceHintSequence sequence, int first) {
             return pairWithin(sequence, first, NORMAL_FIX_SECONDS + TurnDistanceReliability.MIN_ACTIONABLE_NOTICE_SECONDS);
+        }
+
+        boolean isOrdinaryClosePair(NavigationGuidanceHintSequence sequence, int first) {
+            return needsClosePairAcquisition(sequence, first) && !sequence.hints().get(first).isRoundabout()
+                    && !sequence.hints().get(first + 1).isRoundabout();
         }
 
         private boolean pairWithin(NavigationGuidanceHintSequence sequence, int first, double spacingSeconds) {

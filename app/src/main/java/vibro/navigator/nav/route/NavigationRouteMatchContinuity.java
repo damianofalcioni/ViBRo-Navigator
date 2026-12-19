@@ -20,7 +20,8 @@ public final class NavigationRouteMatchContinuity {
     @Nullable private RetainedMatch retainedMatch;
     private boolean previousProgressConnected;
     private double previousProgressSpeedMps;
-    private boolean correctedParallelMatch;
+    private final NavigationRoadMatchRecovery recovery = new NavigationRoadMatchRecovery();
+    private boolean roadMatchReanchored;
 
     NavigationRouteMatchContinuity(boolean roundTrip) {
         this.roundTrip = roundTrip;
@@ -28,13 +29,23 @@ public final class NavigationRouteMatchContinuity {
     }
 
     public void reset() {
+        interrupt();
+        retraceMatch.reset();
+    }
+
+    void pause() {
+        interrupt();
+        retraceMatch.pause();
+    }
+
+    private void interrupt() {
         previousFix = null;
         previousMatch = null;
-        retraceMatch.reset();
         retainedMatch = null;
         previousProgressConnected = false;
         previousProgressSpeedMps = 0.0;
-        correctedParallelMatch = false;
+        recovery.reset();
+        roadMatchReanchored = false;
     }
 
     public void rememberIfTrusted(NavigationLocation fix, PolylineIndex.Match match, boolean fresh,
@@ -47,8 +58,11 @@ public final class NavigationRouteMatchContinuity {
     void remember(NavigationLocation fix, PolylineIndex.Match match) {
         if (previousFix == null || fix.getElapsedRealtimeOrTimeMs() > previousFix.getElapsedRealtimeOrTimeMs()
                 || !Objects.equals(previousFix.getProvider(), fix.getProvider())) {
-            previousProgressConnected = connectsToPreviousMatch(fix, match);
-            previousProgressSpeedMps = previousProgressConnected ? progressSpeedMps(fix, match) : 0.0;
+            boolean connected = connectsToPreviousMatch(fix, match);
+            recovery.rememberIfDisplaced(previousFix, previousMatch, previousProgressSpeedMps,
+                    previousProgressConnected && !connected);
+            previousProgressConnected = connected;
+            previousProgressSpeedMps = connected ? progressSpeedMps(fix, match) : 0.0;
             previousFix = new NavigationLocation(fix);
             previousMatch = match;
             retraceMatch.remember(previousFix, match);
@@ -69,18 +83,26 @@ public final class NavigationRouteMatchContinuity {
         var eligible = bounds.eligibleNearest(index, fix, nearest);
         var local = Float.isFinite(accuracyMeters) && accuracyMeters >= 0f
                 ? resolve(route, index, fix, eligible, accuracyMeters, bounds, actualBearing) : eligible;
-        correctedParallelMatch = !roundTrip && NavigationRouteBearingAmbiguity.hasClearCoDirectedProjection(
-                eligible, local, accuracyMeters);
-        boolean correctMatch = correctedParallelMatch
-                || NavigationRouteBearingAmbiguity.courseFavorsNearest(eligible, local, actualBearing);
-        var resolved = correctMatch ? eligible : local;
+        roadMatchReanchored = recovery.shouldReanchor(fix, eligible, local, accuracyMeters, actualBearing, roundTrip);
+        var resolved = roadMatchReanchored
+                || NavigationRouteBearingAmbiguity.courseFavorsNearest(eligible, local, actualBearing) ? eligible : local;
+        recovery.checkForCompetingLeg(index, fix, resolved, bounds, accuracyMeters);
         retraceMatch.observeProviderHandover(fix, resolved, accuracyMeters);
-        retainedMatch = resolved == nearest ? null : new RetainedMatch(fix, resolved);
-        return resolved;
+        return retainForObservation(fix, nearest, resolved);
     }
 
-    public boolean correctedParallelMatch() {
-        return correctedParallelMatch;
+    public void rememberReanchor(NavigationLocation fix, PolylineIndex.Match match) {
+        if (roadMatchReanchored) {
+            remember(fix, match);
+        }
+    }
+
+    public long roadVerificationDeadline(long deadlineMs, long nowMs, boolean bearingPending) {
+        return recovery.verificationDeadline(deadlineMs, nowMs, bearingPending);
+    }
+
+    public boolean roadMatchReanchored() {
+        return roadMatchReanchored;
     }
 
     @Nullable
@@ -97,7 +119,7 @@ public final class NavigationRouteMatchContinuity {
             return nearest;
         }
         var position = new LatLon(fix.getLatitude(), fix.getLongitude());
-        var window = recentProgressWindow(fix, nearbyMeters, maximumGapMs);
+        var window = recentProgressWindow(fix, nearbyMeters, maximumGapMs, 0.0);
         var local = window == null || window.contains(nearest) ? nearest
                 : window.retainLocalMatch(index, position, nearest, bounds, nearbyMeters);
         return retraceMatch.resolve(route, index, fix, nearest, local, bounds, accuracyMeters, nearbyMeters,
@@ -111,26 +133,29 @@ public final class NavigationRouteMatchContinuity {
         double nearbyMeters = Math.min(MAX_NEARBY_MATCH_METERS, Math.max(5.0, accuracyMeters + 3.0));
         var eligible = bounds.eligibleNearest(index, fix, nearest);
         var resolved = retraceMatch.retainDuringReacquisition(route, index, fix, eligible, bounds, nearbyMeters, this);
-        reset();
-        if (resolved != eligible) {
-            remember(fix, resolved);
-            retainedMatch = new RetainedMatch(fix, resolved);
-        }
+        interrupt();
+        retraceMatch.seedReacquisition(fix, resolved, accuracyMeters);
+        return retainForObservation(fix, nearest, resolved);
+    }
+
+    private PolylineIndex.Match retainForObservation(NavigationLocation fix, PolylineIndex.Match nearest,
+            PolylineIndex.Match resolved) {
+        retainedMatch = resolved == nearest ? null : new RetainedMatch(fix, resolved);
         return resolved;
     }
 
     boolean connectsToPreviousMatch(NavigationLocation fix, PolylineIndex.Match match) {
-        var window = recentProgressWindow(fix, MAX_NEARBY_MATCH_METERS, maximumGapMs);
+        var window = recentProgressWindow(fix, MAX_NEARBY_MATCH_METERS, maximumGapMs, 0.0);
         return window != null && window.contains(match);
+    }
+
+    boolean jumpedIntoApproach(NavigationLocation fix, PolylineIndex.Match match, double approachStart) {
+        var window = recentProgressWindow(fix, MAX_NEARBY_MATCH_METERS, maximumGapMs, 0.0);
+        return window != null && window.anchor().alongTrackMeters < approachStart && !window.contains(match);
     }
 
     boolean approachedFromBefore(double startMeters) {
         return previousProgressConnected && previousMatch.alongTrackMeters < startMeters;
-    }
-
-    @Nullable
-    ProgressWindow recentProgressWindow(NavigationLocation fix, double positionAllowance, long maximumGapMs) {
-        return recentProgressWindow(fix, positionAllowance, maximumGapMs, 0.0);
     }
 
     @Nullable
@@ -161,6 +186,13 @@ public final class NavigationRouteMatchContinuity {
                 return null;
             }
             return betweenPositions(previousFix, previousMatch, fix, allowance, maximumGapMs, progressSpeedMps);
+        }
+
+        @Nullable
+        static ProgressWindow afterPause(@Nullable NavigationLocation previousFix, @Nullable PolylineIndex.Match previousMatch,
+                NavigationLocation fix, double allowance, long maximumGapMs) {
+            var window = between(previousFix, previousMatch, fix, allowance, maximumGapMs, 0.0);
+            return window == null ? null : new ProgressWindow(window.anchor, previousFix.distanceTo(fix) * 1.5 + allowance);
         }
 
         @Nullable

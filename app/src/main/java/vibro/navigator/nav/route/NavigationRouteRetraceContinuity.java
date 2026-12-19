@@ -18,11 +18,17 @@ final class NavigationRouteRetraceContinuity {
     @Nullable private NavigationLocation forwardFix;
     @Nullable private PolylineIndex.Match forwardMatch;
     private boolean provisionalHandover;
+    private boolean paused;
 
     void reset() {
         forwardFix = null;
         forwardMatch = null;
         provisionalHandover = false;
+        paused = false;
+    }
+
+    void pause() {
+        paused = true;
     }
 
     void remember(NavigationLocation fix, PolylineIndex.Match match) {
@@ -33,6 +39,7 @@ final class NavigationRouteRetraceContinuity {
             forwardFix = fix;
             forwardMatch = match;
             provisionalHandover = false;
+            paused = false;
         }
     }
 
@@ -49,6 +56,16 @@ final class NavigationRouteRetraceContinuity {
             forwardFix = new NavigationLocation(fix);
             forwardMatch = match;
             provisionalHandover = true;
+            paused = false;
+        }
+    }
+
+    void seedReacquisition(NavigationLocation fix, PolylineIndex.Match match, float accuracyMeters) {
+        if (isAccurateRoadPosition(fix, match, accuracyMeters)) {
+            forwardFix = new NavigationLocation(fix);
+            forwardMatch = match;
+            provisionalHandover = false;
+            paused = false;
         }
     }
 
@@ -74,7 +91,7 @@ final class NavigationRouteRetraceContinuity {
         }
         if (sparse) {
             return retainRetracedRoad(route, index, position, nearest, bounds, nearbyMeters,
-                    recent != null ? recent : provisionalWindow(nearest, fix, allowance, speed));
+                    recent != null ? recent : sparseForwardWindow(nearest, fix, allowance, speed));
         }
         return NavigationRouteRetraceMatch.prefersNearest(route, index, nearest, local, recent, course)
                 || NavigationRouteRetraceMatch.prefersNearest(route, index, nearest, local, forward, course)
@@ -83,16 +100,25 @@ final class NavigationRouteRetraceContinuity {
 
     @Nullable
     private ProgressWindow forwardWindow(NavigationLocation fix, double allowance, double speed) {
-        return provisionalHandover ? null
+        return provisionalHandover || paused ? null
                 : ProgressWindow.between(forwardFix, forwardMatch, fix, allowance, MAX_FORWARD_ANCHOR_AGE_MS, speed);
+    }
+
+    @Nullable
+    private ProgressWindow sparseForwardWindow(PolylineIndex.Match nearest, NavigationLocation fix, double allowance,
+            double speed) {
+        if (paused) {
+            return ProgressWindow.afterPause(forwardFix, forwardMatch, fix, allowance, MAX_RETRACE_GAP_MS);
+        }
+        return provisionalHandover ? provisionalWindow(nearest, fix, allowance, speed)
+                : ProgressWindow.between(forwardFix, forwardMatch, fix, allowance, MAX_RETRACE_GAP_MS, speed);
     }
 
     @Nullable
     private ProgressWindow provisionalWindow(PolylineIndex.Match nearest, NavigationLocation fix, double allowance, double speed) {
         // A provider change can occur in the middle of the turnaround itself. A provisional
         // match may guard a distant jump but cannot establish which side of that nearby apex won.
-        if (!provisionalHandover || Math.abs(nearest.alongTrackMeters - forwardMatch.alongTrackMeters)
-                < MIN_HANDOVER_JUMP_METERS) {
+        if (Math.abs(nearest.alongTrackMeters - forwardMatch.alongTrackMeters) < MIN_HANDOVER_JUMP_METERS) {
             return null;
         }
         return ProgressWindow.between(forwardFix, forwardMatch, fix, allowance, MAX_FORWARD_ANCHOR_AGE_MS, speed);
@@ -102,6 +128,9 @@ final class NavigationRouteRetraceContinuity {
             PolylineIndex.Match nearest, SegmentBounds bounds, double nearbyMeters, NavigationRouteMatchContinuity continuity) {
         var window = continuity.recentProgressWindow(fix, nearbyMeters, MAX_RETRACE_GAP_MS,
                 continuity.previousProgressSpeedMps());
+        if (window == null) {
+            window = sparseForwardWindow(nearest, fix, nearbyMeters, 0.0);
+        }
         return retainRetracedRoad(route, index, new LatLon(fix.getLatitude(), fix.getLongitude()), nearest, bounds,
                 nearbyMeters, window);
     }

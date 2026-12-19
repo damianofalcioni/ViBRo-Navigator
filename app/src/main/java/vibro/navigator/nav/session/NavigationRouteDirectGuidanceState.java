@@ -20,7 +20,6 @@ final class NavigationRouteDirectGuidanceState {
     @NonNull
     private final NavigationRouteBeelineState routeBeelineState = new NavigationRouteBeelineState();
     private boolean routeStartApproachCompletionPending;
-    private boolean destinationManuallySkipped;
 
     void reset() {
         routeStartApproachState.reset();
@@ -29,7 +28,6 @@ final class NavigationRouteDirectGuidanceState {
         notifications.reset();
         turnRecovery.clear();
         routeStartApproachCompletionPending = false;
-        destinationManuallySkipped = false;
     }
 
     void applyRouteStartApproach(
@@ -38,7 +36,6 @@ final class NavigationRouteDirectGuidanceState {
     ) {
         routeStartApproachState.apply(plan);
         routeStartApproachCompletionPending = false;
-        destinationManuallySkipped = false;
         recovery.onRouteApplied(allowRecovery);
         notifications.reset();
         turnRecovery.clear();
@@ -130,14 +127,6 @@ final class NavigationRouteDirectGuidanceState {
         return location == null
                 ? null
                 : routeBeelineState.completeIfReached(location, Double.POSITIVE_INFINITY);
-    }
-
-    boolean isDestinationManuallySkipped() {
-        return destinationManuallySkipped;
-    }
-
-    void markDestinationManuallySkipped() {
-        destinationManuallySkipped = true;
     }
 
     @NonNull

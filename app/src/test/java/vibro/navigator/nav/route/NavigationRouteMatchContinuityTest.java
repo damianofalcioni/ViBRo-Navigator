@@ -70,6 +70,36 @@ public class NavigationRouteMatchContinuityTest {
     }
 
     @Test
+    public void pausedRetraceKeepsTheRoadAcrossAmbiguousFixesBeforeCourseRecovers() {
+        var route = retracedRoad();
+        var index = new PolylineIndex(route.track);
+        var continuity = new NavigationRouteMatchContinuity(false);
+        var returnMatch = index.findBestMatchInRange(point(40, 0), 1, 1);
+        continuity.remember(fix(GPS_PROVIDER, 40, 0, 1_000), returnMatch);
+        continuity.pause();
+        var first = fix(GPS_PROVIDER, 40, 0, 31_000);
+        var outbound = index.findBestMatchInRange(point(40, 0), 0, 0);
+        assertEquals(1, continuity.resolveReacquiredRoadMatch(route, index, first, outbound, 5f, 0, 2).segmentIndex);
+        var second = fix(GPS_PROVIDER, 34, 0, 34_000);
+        outbound = index.findBestMatchInRange(point(34, 0), 0, 0);
+        assertEquals(1, continuity.resolveRoadMatch(route, index, second, outbound, 5f, 0, null).segmentIndex);
+    }
+
+    @Test
+    public void firstReacquiredFixAnchorsRetraceEvenWhenNearestAlreadyAgrees() {
+        var route = retracedRoad();
+        var index = new PolylineIndex(route.track);
+        var continuity = new NavigationRouteMatchContinuity(false);
+        var first = fix(GPS_PROVIDER, 40, 0, 31_000);
+        var returning = index.findBestMatchInRange(point(40, 0), 1, 1);
+        assertSame(returning, continuity.resolveReacquiredRoadMatch(route, index, first, returning, 5f, 0, 2));
+
+        var second = fix(GPS_PROVIDER, 37, 0, 34_000);
+        var outbound = index.findBestMatchInRange(point(37, 0), 0, 0);
+        assertEquals(1, continuity.resolveRoadMatch(route, index, second, outbound, 5f, 0, null).segmentIndex);
+    }
+
+    @Test
     public void recentReturnMatchRestoresForwardProgressWithAnUncertainWalkingCourse() {
         var route = retracedRoad();
         var index = new PolylineIndex(route.track);

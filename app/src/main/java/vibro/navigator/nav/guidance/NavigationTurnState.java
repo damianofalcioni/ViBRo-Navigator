@@ -143,6 +143,9 @@ public final class NavigationTurnState {
             boolean singleInstructionMode
     ) {
         var notificationPlan = TurnNotificationPlan.from(singleInstructionMode);
+        var travel = new NavigationCloseManeuvers.Travel(route, polylineIndex, alongTrackMeters, currentSegmentIndex,
+                RouteMotionEstimate.withAcceleration(speedMps, accelerationMps2));
+        float alertSpeedMps = closeManeuvers.closePairSpeed(guidanceHints, travel, canAnnounce);
         var progress = turnEventPlanner.advance(
                 route,
                 polylineIndex,
@@ -153,7 +156,7 @@ public final class NavigationTurnState {
                 notified5,
                 alongTrackMeters,
                 currentSegmentIndex,
-                speedMps,
+                alertSpeedMps,
                 accelerationMps2,
                 canAdvance,
                 canAnnounce,
@@ -199,7 +202,7 @@ public final class NavigationTurnState {
                         notificationPlan)
         );
         var events = closeManeuvers.turnEvents(progress, guidanceHints, route, polylineIndex, alongTrackMeters,
-                currentSegmentIndex, speedMps, canAdvance && canAnnounce, nowMs);
+                currentSegmentIndex, alertSpeedMps, canAdvance && canAnnounce, nowMs);
         diagnostics.record(progress.decision, suggestedUpdateIntervalMs, updateScheduler.intervalReason(),
                 canAnnounce, events.size(), nowMs);
         return new Progress(events, suggestedUpdateIntervalMs);

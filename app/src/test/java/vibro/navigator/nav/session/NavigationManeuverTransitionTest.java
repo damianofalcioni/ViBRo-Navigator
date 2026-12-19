@@ -14,6 +14,8 @@ import vibro.navigator.geo.LatLon;
 import vibro.navigator.nav.format.TestNavigationTextResources;
 import vibro.navigator.nav.guidance.NavigationTurnEvent;
 import vibro.navigator.nav.location.NavigationLocation;
+import vibro.navigator.nav.location.NavigationMotionTrigger;
+import vibro.navigator.nav.location.NavigationStationarySleep;
 import vibro.navigator.nav.model.NavState;
 import vibro.navigator.nav.orientation.NavigationHeadingSource;
 import vibro.navigator.nav.presentation.NavStateCompassHeadingComposer;
@@ -58,6 +60,54 @@ public class NavigationManeuverTransitionTest extends NavigationSessionRouteStat
         assertEquals(1_000L, approachInterval(state, 0.00082, 3_000L, 0f, false, false));
         assertEquals(3_000L, approachInterval(state, 0.00084, 11_000L, 0f, false, false));
         assertEquals(1_000L, approachInterval(state, 0.00092, 14_000L, Float.NaN, false, false));
+    }
+
+    @Test
+    public void stopNearRoundaboutRelaxesCadenceWithOrWithoutSpeedMetadataAndMotionTrigger() {
+        for (boolean hasTrigger : new boolean[]{false, true}) {
+            verifyStopCadence(hasTrigger, 0f, .2f);
+            verifyStopCadence(hasTrigger, 0f, Float.NaN);
+            verifyStopCadence(hasTrigger, 0f, .45f);
+            verifyStopCadence(hasTrigger, Float.NaN, Float.NaN);
+        }
+    }
+
+    private static void verifyStopCadence(boolean hasTrigger, float speed, float speedAccuracy) {
+        var state = routeState(closelySpacedRoundaboutRoute());
+        var sleep = new NavigationStationarySleep(new TestMotionTrigger(hasTrigger), () -> { });
+        var jitter = new double[]{0.00082, 0.00083, 0.00081};
+        long interval = approachInterval(state, 0.00080, 2_000, 5f, false, true);
+        assertEquals(1_000L, interval);
+        long sleepReadyMs = -1;
+        int fixIndex = 0;
+        for (long nowMs = 3_000; nowMs <= 40_000; nowMs += interval) {
+            var fix = stoppedFix(jitter[fixIndex++ % jitter.length], nowMs, speed, speedAccuracy);
+            interval = state.evaluateLocation(fix, speed, false, false, fix.getAccuracy(), null, nowMs, 0L, false)
+                    .getSuggestedUpdateIntervalMs();
+            assertEquals(nowMs < 11_000 ? 1_000L : 3_000L, interval);
+            if (sleep.observe(fix, fix, true, nowMs) && sleepReadyMs < 0) {
+                sleepReadyMs = nowMs;
+            }
+        }
+        assertTrue(hasTrigger ? sleepReadyMs >= 23_000 && sleepReadyMs <= 26_000 : sleepReadyMs < 0);
+        assertEquals(1_000L, approachInterval(state, .00086, 41_000, 1.2f, false, true));
+    }
+
+    private static NavigationLocation stoppedFix(double longitude, long nowMs, float speed, float speedAccuracy) {
+        var fix = location(0, longitude, nowMs, 7f);
+        fix.setTime(nowMs, nowMs);
+        if (Float.isFinite(speed)) {
+            fix.setSpeed(speed);
+        }
+        if (Float.isFinite(speedAccuracy)) {
+            fix.setSpeedAccuracyMetersPerSecond(speedAccuracy);
+        }
+        return fix;
+    }
+
+    private record TestMotionTrigger(boolean available) implements NavigationMotionTrigger {
+        @Override public boolean arm(Runnable onMotion) { return available; }
+        @Override public void cancel() { }
     }
 
     private static long approachInterval(NavigationSessionRouteState state, double longitude, long nowMs,

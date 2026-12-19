@@ -38,7 +38,7 @@ public final class NavigationRouteBearingAmbiguity {
         }
         double allowance = Math.min(MAX_GPS_ALLOWANCE_METERS, Math.max(5.0, accuracy + MATCH_POSITION_SLACK_METERS));
         var window = continuity.recentProgressWindow(fix, allowance,
-                NavigationRouteProgressTracker.MAX_DIRECTION_PROGRESS_SAMPLE_AGE_MS);
+                NavigationRouteProgressTracker.MAX_DIRECTION_PROGRESS_SAMPLE_AGE_MS, 0.0);
         if (match.distanceToTrackMeters <= allowance && supportsForwardTravel(index, fix, match,
                 actualBearing, allowance, window, lastEligibleSegment)) {
             return DirectionAssessment.unknown();
@@ -138,13 +138,4 @@ public final class NavigationRouteBearingAmbiguity {
         return alignment <= FORWARD_BEARING_TOLERANCE_DEGREES && opposition >= 90.0;
     }
 
-    static boolean hasClearCoDirectedProjection(PolylineIndex.Match nearest, PolylineIndex.Match local,
-            float accuracyMeters) {
-        // A position correction between parallel legs can temporarily skew the inferred course.
-        return accuracyMeters <= MAX_GPS_ALLOWANCE_METERS
-                && nearest.distanceToTrackMeters <= Math.min(MATCH_POSITION_SLACK_METERS, accuracyMeters / 2.0)
-                && nearest.distanceToTrackMeters + MATCH_POSITION_SLACK_METERS < local.distanceToTrackMeters
-                && GeoMath.angularDiffDegrees(nearest.segmentBearingDegrees, local.segmentBearingDegrees)
-                        <= STRONG_COURSE_ALIGNMENT_DEGREES;
-    }
 }

@@ -15,11 +15,13 @@ final class NavigationManeuverStop {
 
     @Nullable private NavigationLocation origin;
     private long lastMeasurementMs = -1L;
+    private int stopSamples;
     private boolean sustained;
 
     void reset() {
         origin = null;
         lastMeasurementMs = -1L;
+        stopSamples = 0;
         sustained = false;
     }
 
@@ -28,35 +30,40 @@ final class NavigationManeuverStop {
         if (!NavigationMotionState.isFresh(measuredMs, nowMs) || measuredMs <= lastMeasurementMs) {
             return;
         }
-        if (endsStop(location, moving, measuredMs)) {
+        if (!hasUsablePosition(location) || hasDepartureMotion(location, moving)) {
+            reset();
+            lastMeasurementMs = measuredMs;
+            return;
+        }
+        if (origin != null && lostStopOrigin(origin, location, measuredMs)) {
             reset();
         }
         lastMeasurementMs = measuredMs;
-        if (!moving && (stationary || hasPreciseStoppedFix(location))) {
-            recordStationary(location, measuredMs);
-        }
+        recordStationary(location, measuredMs, stationary);
+    }
+
+    private static boolean hasDepartureMotion(NavigationLocation location, boolean moving) {
+        return moving || NavigationAcquisitionQuality.trustworthyNativeSpeedMps(location) > 0f;
     }
 
     boolean isSustained() {
         return sustained;
     }
 
-    private boolean endsStop(NavigationLocation location, boolean moving, long measuredMs) {
-        return moving || NavigationAcquisitionQuality.trustworthyNativeSpeedMps(location) > 0f
-                || (origin != null && lostStopOrigin(origin, location, measuredMs));
-    }
-
-    private static boolean hasPreciseStoppedFix(NavigationLocation location) {
+    private static boolean hasUsablePosition(NavigationLocation location) {
         float accuracy = location.getAccuracy();
-        return location.hasAccuracy() && accuracy >= 0 && accuracy <= MAX_STOP_POSITION_ACCURACY_METERS
-                && NavigationAcquisitionQuality.hasReliableStoppedSpeed(location);
+        return location.hasAccuracy() && accuracy >= 0 && accuracy <= MAX_STOP_POSITION_ACCURACY_METERS;
     }
 
-    private void recordStationary(NavigationLocation location, long measuredMs) {
+    private void recordStationary(NavigationLocation location, long measuredMs, boolean stationary) {
         if (origin == null) {
             origin = new NavigationLocation(location);
         }
-        sustained = measuredMs - origin.getElapsedRealtimeOrTimeMs() >= SUSTAINED_STOP_MS;
+        stopSamples++;
+        // Position-only evidence relaxes acquisition; it does not confirm motion state or arm sleep.
+        boolean enoughSamples = stopSamples >= 3 || stationary
+                || NavigationAcquisitionQuality.hasReliableStoppedSpeed(location);
+        sustained |= enoughSamples && measuredMs - origin.getElapsedRealtimeOrTimeMs() >= SUSTAINED_STOP_MS;
     }
 
     private boolean lostStopOrigin(NavigationLocation stopOrigin, NavigationLocation location, long measuredMs) {
@@ -65,6 +72,6 @@ final class NavigationManeuverStop {
         // A brief UNKNOWN observation inside the stop's position uncertainty need not restart fast polling.
         return measuredMs - lastMeasurementMs > NavigationMotionState.MAX_EVIDENCE_AGE_MS
                 || !Objects.equals(stopOrigin.getProvider(), location.getProvider())
-                || (location.hasAccuracy() && stopOrigin.distanceTo(location) > departureDistance);
+                || stopOrigin.distanceTo(location) > departureDistance;
     }
 }

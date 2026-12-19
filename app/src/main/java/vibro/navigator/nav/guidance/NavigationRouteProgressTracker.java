@@ -82,7 +82,7 @@ public final class NavigationRouteProgressTracker {
     public DirectionAssessment assessRoadDirection(PolylineIndex index, NavigationLocation fix,
             PolylineIndex.Match match, double accuracy, @Nullable Double actualBearing, long nowMs,
             NavigationRouteMatchContinuity continuity, int lastEligibleSegment) {
-        if (continuity.correctedParallelMatch()) {
+        if (continuity.roadMatchReanchored()) {
             clearRoadProgress();
             return DirectionAssessment.unknown();
         }

@@ -31,6 +31,7 @@ public final class NavigationRouteGeometryState {
     public void reset() {
         clearArrivalEvidence();
         finishApproach.reset();
+        matchContinuity.reset();
         route = null;
         polylineIndex = null;
         displayHeadingResolver = null;
@@ -41,7 +42,7 @@ public final class NavigationRouteGeometryState {
 
     public void clearArrivalEvidence() {
         arrivalConfirmation.reset();
-        matchContinuity.reset();
+        matchContinuity.pause();
         finishApproach.interrupt();
     }
 

@@ -13,11 +13,14 @@ final class NavigationRoundTripFinishApproach {
     private static final long MAX_APPROACH_RECOVERY_GAP_MS = 65_000L;
     private static final double APPROACH_RECOVERY_MARGIN_METERS = 60.0;
     private static final double APPROACH_RECOVERY_TRAVEL_SECONDS = 15.0;
+    private static final double MAX_COMPETING_POSITION_ADVANTAGE_METERS = 3.0;
     private boolean established;
+    private boolean jumpedIntoApproach;
     private long lastTerminalApproachMs = -1;
 
     void reset() {
         lastTerminalApproachMs = -1;
+        jumpedIntoApproach = false;
         interrupt();
     }
 
@@ -36,60 +39,65 @@ final class NavigationRoundTripFinishApproach {
         }
         boolean connected = continuity.connectsToPreviousMatch(fix, roadMatch);
         boolean arrivedFromApproach = continuity.approachedFromBefore(finishStartMeters);
-        var finish = recoveredFinish(index, fix, roadMatch, accuracyMeters, finishStartMeters, connected);
+        double approachMargin = Math.max(APPROACH_RECOVERY_MARGIN_METERS,
+                NavigationAcquisitionQuality.trustworthyNativeSpeedMps(fix) * APPROACH_RECOVERY_TRAVEL_SECONDS);
+        double approachStart = finishStartMeters - approachMargin;
+        var finish = recoveredFinish(index, fix, nearest, accuracyMeters, finishStartMeters);
         if (finish != null) {
+            if (connected && roadMatch.alongTrackMeters >= approachStart) {
+                lastTerminalApproachMs = fix.getElapsedRealtimeOrTimeMs();
+            }
             return finish;
         }
-        if (!overlapsEarlierApproach(index, fix, roadMatch, accuracyMeters, finishStartMeters)) {
-            trackFinishRecovery(roadMatch, fix, finishStartMeters, connected, arrivedFromApproach);
+        if (!overlapsEarlierApproach(index, fix, nearest, roadMatch, accuracyMeters, approachStart)) {
+            updateApproach(continuity, fix, roadMatch, approachStart, connected);
         }
         return resolveFinishMatch(nearest, roadMatch, finishStartMeters, connected, arrivedFromApproach);
     }
 
     @Nullable
-    private PolylineIndex.Match recoveredFinish(PolylineIndex index, NavigationLocation fix, PolylineIndex.Match roadMatch,
-            float accuracyMeters, double finishStartMeters, boolean connected) {
+    private PolylineIndex.Match recoveredFinish(PolylineIndex index, NavigationLocation fix, PolylineIndex.Match nearest,
+            float accuracyMeters, double finishStartMeters) {
         if (!hasRecentApproach(fix.getElapsedRealtimeOrTimeMs())) {
             return null;
         }
         // A returning fix can re-anchor to any earlier overlapping leg. Verify the terminal
         // geometry independently. Arrival still needs fresh, chronological, same-provider observations.
-        var finish = projectTerminalGeometry(index, fix, accuracyMeters, finishStartMeters);
-        if (finish != null && connected && roadMatch.alongTrackMeters >= finishStartMeters - APPROACH_RECOVERY_MARGIN_METERS) {
-            lastTerminalApproachMs = fix.getElapsedRealtimeOrTimeMs();
-        }
-        return finish;
+        return projectTerminalGeometry(index, fix, nearest, accuracyMeters, finishStartMeters);
     }
 
-    private boolean overlapsEarlierApproach(PolylineIndex index, NavigationLocation fix, PolylineIndex.Match roadMatch,
-            float accuracyMeters, double finishStartMeters) {
-        double approachStart = finishStartMeters - APPROACH_RECOVERY_MARGIN_METERS;
+    private boolean overlapsEarlierApproach(PolylineIndex index, NavigationLocation fix, PolylineIndex.Match nearest,
+            PolylineIndex.Match roadMatch, float accuracyMeters, double approachStart) {
         // A provider can re-anchor a rider who is still stopped on the shared approach road,
         // before any of the last 25 m can be reached. Keep the original deadline in that case.
         return hasRecentApproach(fix.getElapsedRealtimeOrTimeMs()) && roadMatch.alongTrackMeters < approachStart
-                && projectTerminalGeometry(index, fix, accuracyMeters, approachStart) != null;
+                && projectTerminalGeometry(index, fix, nearest, accuracyMeters, approachStart) != null;
     }
 
     @Nullable
     private static PolylineIndex.Match projectTerminalGeometry(PolylineIndex index, NavigationLocation fix,
-            float accuracyMeters, double finishStartMeters) {
-        // Confirm against the terminal geometry even when both directions share the same pavement.
+            PolylineIndex.Match nearest, float accuracyMeters, double startMeters) {
         var position = new LatLon(fix.getLatitude(), fix.getLongitude());
-        var finish = index.matchAtOrAfterDistance(position, finishStartMeters);
-        return finish != null && finish.distanceToTrackMeters <= NavigationArrivalConfirmation.radiusMeters(accuracyMeters)
+        var finish = index.matchAtOrAfterDistance(position, startMeters);
+        return finish != null && competesWithNearest(finish, nearest)
+                && finish.distanceToTrackMeters <= NavigationArrivalConfirmation.radiusMeters(accuracyMeters)
                 ? finish : null;
     }
 
-    private void trackFinishRecovery(PolylineIndex.Match roadMatch, NavigationLocation fix, double finishStartMeters,
-            boolean connected, boolean arrivedFromApproach) {
-        long fixTimeMs = fix.getElapsedRealtimeOrTimeMs();
-        double travelBeforeRecovery = NavigationAcquisitionQuality.trustworthyNativeSpeedMps(fix)
-                * APPROACH_RECOVERY_TRAVEL_SECONDS;
-        double approachMargin = Math.max(APPROACH_RECOVERY_MARGIN_METERS, travelBeforeRecovery);
-        if (connected && (roadMatch.alongTrackMeters < finishStartMeters || arrivedFromApproach
-                || hasRecentApproach(fixTimeMs))) {
-            lastTerminalApproachMs = roadMatch.alongTrackMeters >= finishStartMeters - approachMargin
-                    ? fixTimeMs : -1;
+    private static boolean competesWithNearest(PolylineIndex.Match finish, PolylineIndex.Match nearest) {
+        return finish.distanceToTrackMeters <= nearest.distanceToTrackMeters + MAX_COMPETING_POSITION_ADVANTAGE_METERS;
+    }
+
+    private void updateApproach(NavigationRouteMatchContinuity continuity, NavigationLocation fix,
+            PolylineIndex.Match match, double approachStart, boolean connected) {
+        if (match.alongTrackMeters < approachStart) {
+            jumpedIntoApproach = false;
+            lastTerminalApproachMs = -1;
+        } else if (continuity.jumpedIntoApproach(fix, match, approachStart)) {
+            jumpedIntoApproach = true;
+            lastTerminalApproachMs = -1;
+        } else if (connected && !jumpedIntoApproach) {
+            lastTerminalApproachMs = fix.getElapsedRealtimeOrTimeMs();
         }
     }
 
@@ -104,7 +112,8 @@ final class NavigationRoundTripFinishApproach {
             established = false;
             return connected && arrivedFromApproach ? roadMatch : nearest;
         }
-        established = connected && (established || arrivedFromApproach);
-        return established && nearest.alongTrackMeters < finishStartMeters ? roadMatch : nearest;
+        established = connected && !jumpedIntoApproach && (established || arrivedFromApproach);
+        return established && nearest.alongTrackMeters < finishStartMeters && competesWithNearest(roadMatch, nearest)
+                ? roadMatch : nearest;
     }
 }
