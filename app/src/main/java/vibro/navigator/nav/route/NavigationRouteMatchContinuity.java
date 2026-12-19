@@ -13,7 +13,6 @@ import vibro.navigator.nav.location.NavigationLocation;
 public final class NavigationRouteMatchContinuity {
     private static final double MAX_NEARBY_MATCH_METERS = 12.0;
     private final long maximumGapMs;
-    private final boolean roundTrip;
     private final NavigationRouteRetraceContinuity retraceMatch = new NavigationRouteRetraceContinuity();
     @Nullable private NavigationLocation previousFix;
     @Nullable private PolylineIndex.Match previousMatch;
@@ -24,7 +23,6 @@ public final class NavigationRouteMatchContinuity {
     private boolean roadMatchReanchored;
 
     NavigationRouteMatchContinuity(boolean roundTrip) {
-        this.roundTrip = roundTrip;
         maximumGapMs = roundTrip ? NavigationRouteProgressTracker.MAX_DIRECTION_PROGRESS_SAMPLE_AGE_MS : 5_000L;
     }
 
@@ -83,7 +81,7 @@ public final class NavigationRouteMatchContinuity {
         var eligible = bounds.eligibleNearest(index, fix, nearest);
         var local = Float.isFinite(accuracyMeters) && accuracyMeters >= 0f
                 ? resolve(route, index, fix, eligible, accuracyMeters, bounds, actualBearing) : eligible;
-        roadMatchReanchored = recovery.shouldReanchor(fix, eligible, local, accuracyMeters, actualBearing, roundTrip);
+        roadMatchReanchored = recovery.shouldReanchor(fix, eligible, local, accuracyMeters, actualBearing);
         var resolved = roadMatchReanchored
                 || NavigationRouteBearingAmbiguity.courseFavorsNearest(eligible, local, actualBearing) ? eligible : local;
         recovery.checkForCompetingLeg(index, fix, resolved, bounds, accuracyMeters);

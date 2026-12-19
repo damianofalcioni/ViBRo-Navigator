@@ -123,8 +123,7 @@ final class NavigationCloseManeuvers {
             Travel travel, long nowMs) {
         int next = sequence.nextIndex();
         boolean closePair = travel.isClosePair(sequence, next);
-        boolean useDeliveredCadence = travel.isOrdinaryClosePair(sequence, next)
-                && travel.motion.hasUsableSpeed(RouteTimeEstimator.MIN_LIVE_SPEED_METERS_PER_SECOND);
+        boolean useDeliveredCadence = travel.canPreviewForCadence(sequence, next);
         if (preview != null || !(closePair || useDeliveredCadence)) {
             return;
         }
@@ -135,7 +134,8 @@ final class NavigationCloseManeuvers {
         double target = sequence.hintAlongTrackMeters().get(next + 1);
         double distance = target - travel.along;
         double seconds = travel.secondsTo(target);
-        boolean previewDue = closePair && isInPreviewWindow(firstSeconds, seconds, afterShortRoundabout);
+        boolean inNormalWindow = closePair && isInPreviewWindow(firstSeconds, seconds, afterShortRoundabout);
+        boolean previewDue = inNormalWindow;
         previewDue |= useDeliveredCadence && cadence.separateAlertCouldBeLate(firstSeconds, seconds);
         if (!previewDue || !TurnDistanceReliability.isImminentReliable(distance, travel.motion.speedMps, seconds)) {
             return;
@@ -147,7 +147,9 @@ final class NavigationCloseManeuvers {
                 && firstAlert.delivery == NavigationTurnEvent.Delivery.ALERT_AFTER_PREVIEW;
         var combined = new NavigationTurnPreview(first, firstAlong - travel.along, firstSeconds, hint, seconds,
                 firstAlert != null, firstPreviewRecent);
-        preview = new Preview(next + 1, hint, nowMs + PREVIEW_VALIDITY_MS, combined.conveysFollowUpDirection());
+        // A cadence-only preview is insurance against a missed fix, not a replacement for a later alert.
+        boolean conveyedDirection = inNormalWindow && combined.conveysFollowUpDirection();
+        preview = new Preview(next + 1, hint, nowMs + PREVIEW_VALIDITY_MS, conveyedDirection);
         events.add(NavigationTurnEvent.preview(combined, distance));
     }
 
@@ -174,6 +176,11 @@ final class NavigationCloseManeuvers {
 
         boolean needsClosePairAcquisition(NavigationGuidanceHintSequence sequence, int first) {
             return pairWithin(sequence, first, NORMAL_FIX_SECONDS + TurnDistanceReliability.MIN_ACTIONABLE_NOTICE_SECONDS);
+        }
+
+        boolean canPreviewForCadence(NavigationGuidanceHintSequence sequence, int first) {
+            return motion.hasUsableSpeed(RouteTimeEstimator.MIN_LIVE_SPEED_METERS_PER_SECOND)
+                    && isOrdinaryClosePair(sequence, first);
         }
 
         boolean isOrdinaryClosePair(NavigationGuidanceHintSequence sequence, int first) {

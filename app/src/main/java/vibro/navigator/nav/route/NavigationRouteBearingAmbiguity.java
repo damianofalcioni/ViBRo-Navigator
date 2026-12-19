@@ -49,7 +49,9 @@ public final class NavigationRouteBearingAmbiguity {
     private static boolean supportsForwardTravel(PolylineIndex index, NavigationLocation fix,
             PolylineIndex.Match match, double actualBearing, double allowance,
             @Nullable NavigationRouteMatchContinuity.ProgressWindow window, int lastEligibleSegment) {
-        if (headingMatches(actualBearing, match.segmentBearingDegrees)) {
+        // Heading agreement on an unreachable earlier leg can be coincidental, for example
+        // when continuing around a roundabout brings the rider back near its approach road.
+        if ((window == null || window.contains(match)) && headingMatches(actualBearing, match.segmentBearingDegrees)) {
             return true;
         }
         if (window == null) {

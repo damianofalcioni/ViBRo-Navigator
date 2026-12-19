@@ -24,7 +24,8 @@ public record NavigationTurnPreview(VoiceHint first, double firstDistanceMeters,
         }
         var direction = VoiceHintMapper.toDirection(followUp).kind;
         return switch (direction) {
-            case LEFT, RIGHT -> vibrationDirection() == direction;
+            // A single vibration reserved for the first turn does not announce a second turn.
+            case LEFT, RIGHT -> !firstAlertDue && vibrationDirection() == direction;
             default -> true;
         };
     }
