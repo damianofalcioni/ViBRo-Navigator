@@ -6,6 +6,16 @@ The user approved keeping the cue and favored route-following guidance for short
 
 Base is main at `158e0770`. Work on `codex/roundabout-compass-cue`. `GeoJsonRoundaboutParser` attaches a verified exit index to the BRouter voice hint. The beeline appender remaps bounds when inserting a stop before a roundabout and discards bounds if the inserted geometry interrupts it. `RoundaboutOrientationCue` applies the shared display policy. The specification covers the three geometry cases and Round Trip mode.
 
+## Third neighbor review on `dc67233`
+
+The user asked to look again for additional high-impact regressions in ordinary use, then approved continuing with hidden, sequential replay processes. Production is unchanged from `da84b09a`; the two open findings below still stand. This pass did not establish a third issue against `main` at `ffe48b9c`:
+
+- Across 2,592 native beeline-to-road and 2,592 app-generated route-start approach replays, no new false reroute or loss of actionable turn notice was found. Counted the direction carried by combined previews, not just the hint attached to the event. An additional 2,304 comparisons using the branch's speech playback queue and simulated utterance timing found no previously clear spoken direction reduced from at least 5 m of notice to less than 1 m.
+- All 1,728 planned-return comparisons with continuous fixes or a GPS/fused handover completed without a false reroute on both versions. Half used position-only fixes and a required stop at the turnaround. The next actionable turn was preserved.
+- All 1,728 isolated-turn comparisons with brief missing or coarse observations preserved completion without false reroutes. No case lost actionable notice when `main` first alerted after recovery with at least 10 m of lead and the branch had neither 5 m of lead after recovery nor an earlier alert.
+
+Replay sources, classpaths, and CSVs are in `%TEMP%\vibro-dc67233-review`. Run `BeelineRoadHandoffReview` (default and `-Dsynthetic=true`), `PlannedReturnHandoverReview` (default and `-DpositionOnly=true -Dstop=true`), and `OrdinaryTurnSignalRecoveryReview` with no program arguments under both classpaths, prepending that directory and using the `vibro.navigator.nav.session` package. `BeelineSpeechHandoffReview` also needs `%TEMP%\vibro-current-extra-review\speech-classes` on the classpath and uses `-Dword=360` and `-Dword=450`. `compare-audio.ps1` compares the handoff and planned-return outputs, and `hidden-java.ps1` runs Java with no console window. No replay processes remain active. Lint, existing test suites, and device checks were not run.
+
 ## Second neighbor review on `d39d1d4`
 
 The user asked for another pass limited to important regressions in ordinary use. Production is unchanged from `da84b09a`; the baseline is `main` at `ffe48b9c`. Lint and the existing test suites were not rerun.
