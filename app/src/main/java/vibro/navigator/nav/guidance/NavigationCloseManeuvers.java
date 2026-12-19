@@ -94,9 +94,9 @@ final class NavigationCloseManeuvers {
     @Nullable
     String fastIntervalReason(NavigationGuidanceHintSequence sequence, GeoJsonRoute route, PolylineIndex index,
             double along, int segment, RouteMotionEstimate motion, TurnEventPlanner.Progress progress,
-            double earliestApproachSeconds, TurnNotificationPlan notificationPlan) {
+            double earliestApproachSeconds, boolean approachingIntermediateStop, TurnNotificationPlan notificationPlan) {
         return acquisition.intervalReason(sequence, new Travel(route, index, along, segment, motion), progress,
-                earliestApproachSeconds, notificationPlan);
+                earliestApproachSeconds, approachingIntermediateStop, notificationPlan);
     }
 
     List<NavigationTurnEvent> turnEvents(TurnEventPlanner.Progress progress,

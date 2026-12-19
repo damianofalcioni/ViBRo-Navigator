@@ -46,6 +46,26 @@ public class NavigationWrongExitRegressionTest extends NavigationSessionRouteSta
     }
 
     @Test
+    public void earlyCompactRoundaboutExitConfirmsDepartureDespiteAnAmbiguousProjection() {
+        double radius = 9;
+        int planned = 315;
+        int early = 270;
+        float speed = 5.5f;
+        var track = roundaboutTrack(planned, radius, 30, 35);
+        var route = verifiedRoundaboutRoute(track, ENTRY_INDEX + planned / 15);
+        var incorrect = new PolylineIndex(roundaboutTrack(early, radius, 30, 35));
+        double earlyExit = incorrect.distanceAtPointIndex(ENTRY_INDEX + early / 15);
+        var result = new RawRide(route, speed, 8f).ride(incorrect, 2_000, 0, earlyExit + 80, -1);
+        assertEquals(RouteDeviationPolicy.Reason.BEARING_MISMATCH, result.reason);
+        double secondsFromExit = (result.rerouteMeters - earlyExit) / speed;
+        assertTrue("Confirm the wrong exit promptly: " + secondsFromExit, secondsFromExit > 0 && secondsFromExit <= 5);
+
+        var correct = new PolylineIndex(track);
+        var control = new RawRide(route, speed, 8f).ride(correct, 2_000, 0, earlyExit + 80, -1);
+        assertEquals(Double.POSITIVE_INFINITY, control.rerouteMeters, 0);
+    }
+
+    @Test
     public void wrongParallelBranchReroutesEvenWhenTheProviderDoesNotFollowRequestedCadence() {
         verifyFork(1_000, FORK_SPEED, true, 11);
         verifyFork(3_000, FORK_SPEED, true, 15);
@@ -99,16 +119,19 @@ public class NavigationWrongExitRegressionTest extends NavigationSessionRouteSta
     }
 
     private static GeoJsonRoute roundaboutRoute() {
-        var track = roundaboutTrack(PLANNED_EXIT_ANGLE);
+        return verifiedRoundaboutRoute(roundaboutTrack(PLANNED_EXIT_ANGLE), EXIT_INDEX);
+    }
+
+    private static GeoJsonRoute verifiedRoundaboutRoute(List<LatLon> track, int exitIndex) {
         String coordinates = track.stream().map(p -> "[" + p.lon + "," + p.lat + "]").collect(Collectors.joining(","));
         var route = GeoJsonRouteParser.parse("""
                 {"features":[{"properties":{"track-length":"484","total-time":"138",
                 "voicehints":[[2,13,3,120,90]],"messages":[["Longitude","Latitude","WayTags"],%s,%s,%s]},
                 "geometry":{"type":"LineString","coordinates":[%s]}}]}
                 """.formatted(messageRow(track.get(ENTRY_INDEX), "highway=residential"),
-                messageRow(track.get(EXIT_INDEX), "junction=roundabout"),
+                messageRow(track.get(exitIndex), "junction=roundabout"),
                 messageRow(lastPoint(track), "highway=residential"), coordinates));
-        assertEquals(EXIT_INDEX, route.voiceHints.get(0).roundaboutExitTrackIndex);
+        assertEquals(exitIndex, route.voiceHints.get(0).roundaboutExitTrackIndex);
         return route;
     }
 
@@ -117,19 +140,23 @@ public class NavigationWrongExitRegressionTest extends NavigationSessionRouteSta
     }
 
     private static List<LatLon> roundaboutTrack(int exitAngle) {
+        return roundaboutTrack(exitAngle, 14, 45, 45);
+    }
+
+    private static List<LatLon> roundaboutTrack(int exitAngle, double radius, double entryBend, double exitBend) {
         var track = new ArrayList<LatLon>();
-        var entry = point(0, -14);
-        var approach = offset(entry, 292.5, 10);
-        track.add(offset(approach, 315, 200));
+        var entry = point(0, -radius);
+        var approach = offset(entry, 270 + entryBend / 2, 10);
+        track.add(offset(approach, 270 + entryBend, 200));
         track.add(approach);
         track.add(entry);
         for (int angle = 15; angle <= exitAngle; angle += 15) {
             var radians = Math.toRadians(angle);
-            track.add(point(14 * Math.sin(radians), -14 * Math.cos(radians)));
+            track.add(point(radius * Math.sin(radians), -radius * Math.cos(radians)));
         }
         double tangent = 90 - exitAngle;
-        track.add(offset(lastPoint(track), tangent + 45, 8));
-        track.add(offset(lastPoint(track), tangent + 67.5, 12));
+        track.add(offset(lastPoint(track), tangent + exitBend, 8));
+        track.add(offset(lastPoint(track), tangent + (90 + exitBend) / 2, 12));
         track.add(offset(lastPoint(track), tangent + 90, 220));
         return track;
     }

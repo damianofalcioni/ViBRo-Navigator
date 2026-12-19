@@ -52,13 +52,13 @@ final class RoadTurnOrientationCue {
             return null;
         }
         if (!moving) {
-            return CompassOrientationCue.forCloseRoadTurn(null, target, turnDegrees);
+            return CompassOrientationCue.forCloseRoadTurn(null, heading, target, turnDegrees);
         }
         float approach = bearing(index.pointAtDistance(Math.max(start, turn - OUTBOUND_LOOKAHEAD_METERS)),
                 from, heading);
         // A bend in the connector can put the outgoing road on the wrong side of the current heading.
         boolean reversed = GeoMath.normalizeLongitude(target - heading) * GeoMath.normalizeLongitude(target - approach) < 0;
-        return CompassOrientationCue.forCloseRoadTurn(reversed ? approach : heading, target, turnDegrees);
+        return CompassOrientationCue.forCloseRoadTurn(reversed ? approach : heading, heading, target, turnDegrees);
     }
 
     private static float bearing(@Nullable LatLon from, @Nullable LatLon to, float fallback) {

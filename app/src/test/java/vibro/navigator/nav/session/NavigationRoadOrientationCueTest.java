@@ -337,7 +337,8 @@ public class NavigationRoadOrientationCueTest extends NavigationSessionRouteStat
                 .heading(exitBearing - 1.0, 5f, NavigationHeadingSource.COMPASS)
                 .timing(NavState.NO_DEADLINE, between.getTime())
                 .build());
-        for (double heading : new double[]{exitBearing - 1.0, exitBearing, exitBearing + 1.0, exitBearing - 1.0}) {
+        for (double heading : new double[]{exitBearing - 1.0, exitBearing, exitBearing + 1.0,
+                exitBearing + 3.0, exitBearing + 4.0, exitBearing + 20.0, exitBearing - 1.0}) {
             display = NavStateCompassHeadingComposer.withHeading(display, heading, 5f, NavigationHeadingSource.COMPASS);
             var cue = display.routeStatus.compassState.orientationCue;
             assertEquals(exitBearing, cue.targetHeadingDegrees, .01f);

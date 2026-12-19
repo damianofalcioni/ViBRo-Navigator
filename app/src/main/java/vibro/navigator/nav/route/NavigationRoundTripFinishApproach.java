@@ -16,6 +16,7 @@ final class NavigationRoundTripFinishApproach {
     private static final double MAX_COMPETING_POSITION_ADVANTAGE_METERS = 3.0;
     private boolean established;
     private boolean jumpedIntoApproach;
+    private boolean recovering;
     private long lastTerminalApproachMs = -1;
 
     void reset() {
@@ -26,6 +27,7 @@ final class NavigationRoundTripFinishApproach {
 
     void interrupt() {
         established = false;
+        recovering = lastTerminalApproachMs >= 0;
     }
 
     PolylineIndex.Match arrivalMatch(PolylineIndex index, NavigationRouteMatchContinuity continuity, NavigationLocation fix,
@@ -42,7 +44,7 @@ final class NavigationRoundTripFinishApproach {
         double approachMargin = Math.max(APPROACH_RECOVERY_MARGIN_METERS,
                 NavigationAcquisitionQuality.trustworthyNativeSpeedMps(fix) * APPROACH_RECOVERY_TRAVEL_SECONDS);
         double approachStart = finishStartMeters - approachMargin;
-        var finish = recoveredFinish(index, fix, nearest, accuracyMeters, finishStartMeters);
+        var finish = recoveredFinish(index, fix, nearest, accuracyMeters, finishStartMeters, connected);
         if (finish != null) {
             if (connected && roadMatch.alongTrackMeters >= approachStart) {
                 lastTerminalApproachMs = fix.getElapsedRealtimeOrTimeMs();
@@ -57,13 +59,13 @@ final class NavigationRoundTripFinishApproach {
 
     @Nullable
     private PolylineIndex.Match recoveredFinish(PolylineIndex index, NavigationLocation fix, PolylineIndex.Match nearest,
-            float accuracyMeters, double finishStartMeters) {
-        if (!hasRecentApproach(fix.getElapsedRealtimeOrTimeMs())) {
-            return null;
-        }
-        // A returning fix can re-anchor to any earlier overlapping leg. Verify the terminal
-        // geometry independently. Arrival still needs fresh, chronological, same-provider observations.
-        return projectTerminalGeometry(index, fix, nearest, accuracyMeters, finishStartMeters);
+            float accuracyMeters, double finishStartMeters, boolean connected) {
+        boolean recent = hasRecentApproach(fix.getElapsedRealtimeOrTimeMs());
+        // Recent approach distance alone is not recovery evidence. A continuous fix on the
+        // earlier road must not inherit the finish just because the two roads pass nearby.
+        recovering |= !connected && recent;
+        return recovering && recent ? projectTerminalGeometry(index, fix, nearest, accuracyMeters, finishStartMeters)
+                : null;
     }
 
     private boolean overlapsEarlierApproach(PolylineIndex index, NavigationLocation fix, PolylineIndex.Match nearest,
@@ -91,12 +93,14 @@ final class NavigationRoundTripFinishApproach {
     private void updateApproach(NavigationRouteMatchContinuity continuity, NavigationLocation fix,
             PolylineIndex.Match match, double approachStart, boolean connected) {
         if (match.alongTrackMeters < approachStart) {
+            recovering = false;
             jumpedIntoApproach = false;
             lastTerminalApproachMs = -1;
         } else if (continuity.jumpedIntoApproach(fix, match, approachStart)) {
             jumpedIntoApproach = true;
             lastTerminalApproachMs = -1;
         } else if (connected && !jumpedIntoApproach) {
+            recovering = false;
             lastTerminalApproachMs = fix.getElapsedRealtimeOrTimeMs();
         }
     }

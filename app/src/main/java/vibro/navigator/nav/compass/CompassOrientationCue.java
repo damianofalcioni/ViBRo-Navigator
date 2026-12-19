@@ -36,9 +36,9 @@ public final class CompassOrientationCue {
     }
 
     public static CompassOrientationCue forCloseRoadTurn(@Nullable Float routeHeadingDegrees,
-            float targetHeadingDegrees, int turnDegrees) {
+            float connectorHeadingDegrees, float targetHeadingDegrees, int turnDegrees) {
         return new CompassOrientationCue(targetHeadingDegrees, routeHeadingDegrees, null, true,
-                new RoadTurn(targetHeadingDegrees, normalizeSignedDegrees(turnDegrees)));
+                new RoadTurn(targetHeadingDegrees, normalizeSignedDegrees(turnDegrees), connectorHeadingDegrees));
     }
 
     public static CompassOrientationCue forStationaryApproach(float approachBearingDegrees) {
@@ -80,18 +80,24 @@ public final class CompassOrientationCue {
         return normalized;
     }
 
-    private record RoadTurn(float target, float turnDegrees) {
+    private record RoadTurn(float target, float turnDegrees, float connectorHeading) {
         private static final float EXIT_ALIGNMENT_DEGREES = 3f;
 
         CompassOrientationCue forDisplayHeading(CompassOrientationCue cue, float heading,
                 NavigationHeadingSource source) {
             float arc = normalizeSignedDegrees(target - heading);
             boolean pointsAgainstTurn = arc * turnDegrees < 0f;
-            if (source != NavigationHeadingSource.ROUTE && Math.abs(arc) <= EXIT_ALIGNMENT_DEGREES) {
+            if (source != NavigationHeadingSource.ROUTE && keepsLiveExitBearing(arc)) {
+                // Rotating the phone past the exit must not move the marker on an ordinary connector.
                 return cue.withTarget(target, !pointsAgainstTurn && arc != 0f);
             }
-            // A live or held heading on a curved connector can put the outgoing road on the wrong side.
+            // A curved connector can put the outgoing road on the wrong side of the real turn.
             return cue.withTarget(pointsAgainstTurn ? normalizeHeading(heading + turnDegrees) : target, true);
+        }
+
+        private boolean keepsLiveExitBearing(float arc) {
+            boolean connectorAlreadyOpposesTurn = normalizeSignedDegrees(target - connectorHeading) * turnDegrees < 0f;
+            return !connectorAlreadyOpposesTurn || Math.abs(arc) <= EXIT_ALIGNMENT_DEGREES;
         }
     }
 }

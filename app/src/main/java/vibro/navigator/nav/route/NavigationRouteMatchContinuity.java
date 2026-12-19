@@ -118,8 +118,10 @@ public final class NavigationRouteMatchContinuity {
         }
         var position = new LatLon(fix.getLatitude(), fix.getLongitude());
         var window = recentProgressWindow(fix, nearbyMeters, maximumGapMs, 0.0);
-        var local = window == null || window.contains(nearest) ? nearest
+        var retained = window == null || window.contains(nearest) ? nearest
                 : window.retainLocalMatch(index, position, nearest, bounds, nearbyMeters);
+        var local = NavigationRoundaboutDepartureMatch.resolve(route, index, fix, nearest, retained, accuracyMeters,
+                actualBearing, window);
         return retraceMatch.resolve(route, index, fix, nearest, local, bounds, accuracyMeters, nearbyMeters,
                 window == null, actualBearing, this);
     }

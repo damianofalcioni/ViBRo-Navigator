@@ -199,6 +199,8 @@ public final class NavigationTurnState {
                 closeManeuvers.fastIntervalReason(guidanceHints, route, polylineIndex, alongTrackMeters,
                         currentSegmentIndex, RouteMotionEstimate.withAcceleration(speedMps, accelerationMps2), progress,
                         updateScheduler.earliestApproachSeconds(progress.decision.distanceMeters, speedMps, nowMs),
+                        NavigationAcquisitionQuality.approachingIntermediateStop(guidanceHints, alongTrackMeters,
+                                distance -> updateScheduler.earliestApproachSeconds(distance, speedMps, nowMs)),
                         notificationPlan)
         );
         var events = closeManeuvers.turnEvents(progress, guidanceHints, route, polylineIndex, alongTrackMeters,

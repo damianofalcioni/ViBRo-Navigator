@@ -31,7 +31,7 @@ final class NavigationCloseManeuverAcquisition {
 
     @Nullable
     String intervalReason(NavigationGuidanceHintSequence sequence, Travel travel, TurnEventPlanner.Progress progress,
-            double earliestApproachSeconds, TurnNotificationPlan notificationPlan) {
+            double earliestApproachSeconds, boolean approachingIntermediateStop, TurnNotificationPlan notificationPlan) {
         if (stop.isSustained()) {
             return null;
         }
@@ -43,6 +43,16 @@ final class NavigationCloseManeuverAcquisition {
         }
         if (closePair) {
             return "close_maneuvers";
+        }
+        return targetVerificationReason(sequence, progress, earliestApproachSeconds, approachingIntermediateStop,
+                notificationPlan);
+    }
+
+    @Nullable
+    private String targetVerificationReason(NavigationGuidanceHintSequence sequence, TurnEventPlanner.Progress progress,
+            double earliestApproachSeconds, boolean approachingIntermediateStop, TurnNotificationPlan notificationPlan) {
+        if (approachingIntermediateStop) {
+            return "waypoint_approach";
         }
         if (isApproachingTurnAfterPair(sequence, progress, earliestApproachSeconds)) {
             return "post_pair_approach";
