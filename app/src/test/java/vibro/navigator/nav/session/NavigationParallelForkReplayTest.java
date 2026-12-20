@@ -3,9 +3,13 @@ package vibro.navigator.nav.session;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
+import static vibro.navigator.nav.guidance.NavigationArrivalTurnEvents.DESTINATION_ARRIVAL_COMMAND;
 import static vibro.navigator.nav.session.NavigationRoutedFixReplay.LEFT;
+import static vibro.navigator.nav.session.NavigationRoutedFixReplay.NORMAL_MS;
 import static vibro.navigator.nav.session.NavigationRoutedFixReplay.RIGHT;
 import static vibro.navigator.nav.session.NavigationRoutedFixReplay.START_MS;
+import static vibro.navigator.nav.session.NavigationRoutedFixReplay.hasAlert;
+import static vibro.navigator.nav.session.NavigationRoutedFixReplay.nextInterval;
 import static vibro.navigator.nav.session.NavigationRoutedFixReplay.point;
 import static vibro.navigator.nav.session.NavigationRoutedFixReplay.turn;
 
@@ -18,6 +22,7 @@ import vibro.navigator.geo.LatLon;
 import vibro.navigator.nav.guidance.RouteDeviationPolicy;
 import vibro.navigator.nav.model.NavigationRoutingMode;
 import vibro.navigator.nav.route.PolylineIndex;
+import vibro.navigator.nav.route.VoiceHint;
 
 public class NavigationParallelForkReplayTest {
     private static final float SPEED = 4.2f;
@@ -34,6 +39,41 @@ public class NavigationParallelForkReplayTest {
     public void theCorrectRoadAndOneBiasedFixDoNotConfirmDeparture() {
         verifyFork(1_000, 12, false, true);
         verifyFork(3_000, 10, false, false);
+    }
+
+    @Test
+    public void aWrongForkCannotConfirmArrivalFromTheOppositeCarriageway() {
+        verifyTerminalFork(true);
+        verifyTerminalFork(false);
+    }
+
+    private static void verifyTerminalFork(boolean wrong) {
+        double x = 45 * Math.cos(Math.toRadians(20));
+        double y = 45 * Math.sin(Math.toRadians(20));
+        var points = List.of(point(-145, 0), point(0, 0), point(x, y), point(x + 140, y), point(x + 140, y + 90),
+                point(x + 280, y + 90), point(x + 280, -12), point(x + 115, -12));
+        var hints = List.of(new VoiceHint(1, 3, 0, 45, -20), turn(3, LEFT, 90), turn(4, RIGHT, 140),
+                turn(5, RIGHT, y + 102), turn(6, RIGHT, 165));
+        var ride = new NavigationRoutedFixReplay(points, hints, List.of(), NavigationRoutingMode.BROUTER, SPEED, 8, false);
+        long step = NORMAL_MS;
+        for (long time = START_MS + 750; time < 260_000; time += step) {
+            double along = SPEED * (time - START_MS) / 1_000.0;
+            var update = wrong ? ride.accept(time, point(along - 145, 0), 8, step, SPEED, 90)
+                    : ride.sample(time, along, SPEED, 8, step);
+            if (hasAlert(update, 7, DESTINATION_ARRIVAL_COMMAND)) {
+                assertFalse("Opposing course on the wrong fork must not end guidance", wrong);
+                assertTrue(along >= ride.end() - 20);
+                return;
+            }
+            if (update.shouldRecalculateRoute()) {
+                assertTrue(wrong);
+                assertEquals(RouteDeviationPolicy.Reason.BEARING_MISMATCH, update.getRerouteNotice().reason);
+                assertTrue(along - 145 < 185);
+                return;
+            }
+            step = nextInterval(update);
+        }
+        throw new AssertionError("Expected a real arrival or a wrong-carriageway reroute");
     }
 
     private static void verifyFork(long step, float accuracy, boolean wrong, boolean measuredCourse) {

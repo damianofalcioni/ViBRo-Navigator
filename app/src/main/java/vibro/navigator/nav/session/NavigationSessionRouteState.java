@@ -72,7 +72,7 @@ public final class NavigationSessionRouteState {
                         snapshot.lastFiltered,
                         snapshot.accuracyMeters
                 ),
-                components.displayState.targetsForDetails()
+                components.displayState.targetsForDetails(components.intermediateArrivalTracker.completedCount())
         );
     }
 
@@ -337,7 +337,8 @@ public final class NavigationSessionRouteState {
                         snapshot.lastFiltered,
                         snapshot.accuracyMeters
                 ),
-                showNextManeuverCue
+                showNextManeuverCue,
+                components.intermediateArrivalTracker.completedCount()
         );
         if (components.turnState.isDestinationReached()) {
             state = NavStateComposer.withBlockedRoadActionAvailable(state, false);

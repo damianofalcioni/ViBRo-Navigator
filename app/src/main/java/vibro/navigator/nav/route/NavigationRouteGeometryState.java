@@ -15,7 +15,7 @@ import vibro.navigator.nav.guidance.RouteDeviationPolicy;
 
 public final class NavigationRouteGeometryState {
     private final NavigationArrivalConfirmation arrivalConfirmation = new NavigationArrivalConfirmation();
-    private final NavigationRoundTripFinishApproach finishApproach = new NavigationRoundTripFinishApproach();
+    private final NavigationRouteArrivalApproach finishApproach = new NavigationRouteArrivalApproach();
     private NavigationRouteMatchContinuity matchContinuity = new NavigationRouteMatchContinuity(false);
 
     @Nullable
@@ -134,15 +134,22 @@ public final class NavigationRouteGeometryState {
         return NavigationArrivalConfirmation.radiusMeters(accuracyMeters);
     }
 
+    @Nullable
     public PolylineIndex.Match matchForRoadArrival(NavigationLocation location, PolylineIndex.Match nearest,
-            PolylineIndex.Match roadMatch, float accuracyMeters, long nowMs) {
-        if (!roundTripDepartureObserved) {
-            return roundTripRoute ? nearest : roadMatch;
+            PolylineIndex.Match roadMatch, float accuracy, long nowMs, int minimumSegment, @Nullable Double course) {
+        if (shouldUseRoundTripStartMatch()) {
+            return nearest;
         }
-        double finishStart = NavigationRouteGeometryMetrics.finishStartMeters(
-                polylineIndex, resolveDestinationReachedRadiusMeters(accuracyMeters));
-        return finishApproach.arrivalMatch(polylineIndex, matchContinuity, location, nearest, roadMatch, accuracyMeters, nowMs,
-                finishStart);
+        int lastPoint = route.track.size() - 1;
+        var target = new NavigationRouteArrivalApproach.Target(route.track.get(lastPoint),
+                polylineIndex.totalLengthMeters(), minimumSegment, lastPoint - 1);
+        return finishApproach.arrivalMatch(polylineIndex, matchContinuity, location, nearest, roadMatch, accuracy, nowMs,
+                target, course);
+    }
+
+    public void interruptArrivalApproach() {
+        finishApproach.interrupt();
+        arrivalConfirmation.reset();
     }
 
     public boolean isWithinDestinationReachedRadius(

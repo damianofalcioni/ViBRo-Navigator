@@ -30,9 +30,14 @@ final class NavigationRoutedFixReplay extends NavigationSessionRouteStateTestSup
 
     NavigationRoutedFixReplay(List<LatLon> points, List<VoiceHint> hints, List<LatLon> stops,
             NavigationRoutingMode mode, float speed, float accuracy, boolean single) {
+        this(route(points, hints, speed), stops, mode, accuracy, single);
+    }
+
+    NavigationRoutedFixReplay(GeoJsonRoute route, List<LatLon> stops, NavigationRoutingMode mode, float accuracy,
+            boolean single) {
         this.single = single;
+        var points = route.track;
         track = new PolylineIndex(points);
-        var route = new GeoJsonRoute(points, hints, end() / speed, end());
         var destination = points.get(points.size() - 1);
         session.loadRequest(new NavigationRequest(mode, TREKKING_PROFILE, null, DESTINATION, destination, stops, 1_000));
         NavigationSessionResourceAdapter.start(session, TEXT, LOAD_MS);
@@ -40,6 +45,30 @@ final class NavigationRoutedFixReplay extends NavigationSessionRouteStateTestSup
         var snapshot = session.prepareRouteRequest(true, LOAD_MS);
         assertNotNull(snapshot);
         NavigationSessionResourceAdapter.applyRouteResult(session, TEXT, snapshot, route, LOAD_MS, LOAD_MS, single);
+    }
+
+    static GeoJsonRoute route(List<LatLon> points, List<VoiceHint> hints, float speed) {
+        double length = new PolylineIndex(points).totalLengthMeters();
+        return new GeoJsonRoute(points, hints, length / speed, length);
+    }
+
+    boolean pause(long nowMs) {
+        return NavigationSessionPause.pause(session, nowMs);
+    }
+
+    boolean resume(long nowMs) {
+        return NavigationSessionPause.resume(session, nowMs);
+    }
+
+    int remainingTargetCount() {
+        var route = session.components.routeState.components;
+        return route.displayState.targetsForDetails(route.intermediateArrivalTracker.completedCount()).size();
+    }
+
+    List<LatLon> replacementStops(long nowMs) {
+        var request = session.prepareRouteRequest(false, nowMs);
+        assertNotNull(request);
+        return request.intermediates;
     }
 
     double end() {
@@ -66,6 +95,12 @@ final class NavigationRoutedFixReplay extends NavigationSessionRouteStateTestSup
             fix.setBearingAccuracyDegrees(7);
         }
         return NavigationSessionResourceAdapter.onRawLocationChanged(session, TEXT, fix, time, interval, single);
+    }
+
+    static double course(PolylineIndex path, double along) {
+        var before = path.pointAtDistance(along - .1);
+        var after = path.pointAtDistance(along + .1);
+        return GeoMath.bearingDegrees(before.lat, before.lon, after.lat, after.lon);
     }
 
     static LatLon point(double east, double north) {

@@ -97,6 +97,15 @@ final class NavigationRouteEvaluator {
             return evaluateUnavailableRoute(filtered, accuracyMeters, nowMs);
         }
 
+        return evaluateRouteLocation(filtered, speedMps, likelyStationary, confirmedMoving, accuracyMeters,
+                actualBearingDegrees, nowMs, fastChecksUntilMs, verifyReacquiredPosition, recoveryTurnTiming,
+                singleInstructionMode, scheduledTripGap, selectedLocation);
+    }
+
+    private NavigationRouteEvaluation evaluateRouteLocation(NavigationLocation filtered, float speedMps,
+            boolean likelyStationary, boolean confirmedMoving, float accuracyMeters, @Nullable Double actualBearingDegrees,
+            long nowMs, long fastChecksUntilMs, boolean verifyReacquiredPosition, boolean recoveryTurnTiming,
+            boolean singleInstructionMode, boolean scheduledTripGap, @Nullable NavigationLocation selectedLocation) {
         PolylineIndex.Match match = geometryState.match(filtered, accuracyMeters);
         if (match == null) {
             AppLogger.w(TAG, "Route match failed, requesting recalculation");
@@ -104,6 +113,13 @@ final class NavigationRouteEvaluator {
                     null,
                     NavigationRouteRecalculationReason.ROUTE_MATCH_FAILED
             );
+        }
+        var enteringRoad = directGuidanceEvaluator.continueRoadEntry(filtered,
+                selectedLocation != null ? selectedLocation : filtered, speedMps,
+                accuracyMeters, actualBearingDegrees, nowMs, fastChecksUntilMs, singleInstructionMode);
+        if (enteringRoad != null) {
+            interruptArrival();
+            return enteringRoad;
         }
         boolean beelineActive = directGuidanceEvaluator.isRouteBeelineActive();
         var verification = deviationHandler.verifyPosition(
@@ -114,6 +130,7 @@ final class NavigationRouteEvaluator {
             deviationHandler.clearDeviationEvidence();
             progressTracker.reset();
             geometryState.matchContinuity().reset();
+            interruptArrival();
             AppLogger.d(TAG, "Verifying off-route position before guidance distance=" + match.distanceToTrackMeters);
             return NavigationRouteEvaluation.holdForOffTrackPositionVerification(
                     REACQUISITION_FOLLOW_UP_INTERVAL_MS, tripVerification);
@@ -128,7 +145,8 @@ final class NavigationRouteEvaluator {
                     likelyStationary,
                     nowMs,
                     fastChecksUntilMs,
-                    singleInstructionMode
+                    singleInstructionMode,
+                    actualBearingDegrees
             ).withTripPositionVerification(tripVerification);
         }
         return evaluateMatchedRoute(
@@ -187,31 +205,13 @@ final class NavigationRouteEvaluator {
                 geometryState.route(), geometryState.polylineIndex(), filtered, match, accuracyMeters,
                 directGuidanceEvaluator.minimumRouteSegmentIndex(), lastEligibleRoadSegment(), actualBearingDegrees,
                 selectedLocation);
-        var arrivalMatch = geometryState.matchForRoadArrival(filtered, match, roadMatch, trustedAccuracyMeters, nowMs);
-        if (arrivalDetector.isDestinationReached(filtered, trustedAccuracyMeters, arrivalMatch, nowMs)) {
+        var reached = arrivalDetector.reachedRoadTarget(filtered, match, roadMatch, trustedAccuracyMeters, nowMs,
+                directGuidanceEvaluator.minimumRouteSegmentIndex(), actualBearingDegrees);
+        if (reached != null) {
             deviationHandler.clearDeviationEvidence();
             progressTracker.etaHistory().reset();
-            progressTracker.rememberAlongTrackSample(arrivalMatch.alongTrackMeters, nowMs);
-            routeHistory.recordProgress(arrivalMatch);
-            return NavigationRouteEvaluation.destinationReached(turnState.onDestinationReached(geometryState.route()),
-                    true);
-        }
-
-        Integer reachedIntermediateTrackIndex = intermediateArrivalTracker.reachedTrackIndex(
-                filtered,
-                trustedAccuracyMeters,
-                nowMs
-        );
-        if (reachedIntermediateTrackIndex != null) {
-            deviationHandler.clearDeviationEvidence();
-            progressTracker.etaHistory().reset();
-            progressTracker.rememberAlongTrackSample(match.alongTrackMeters, nowMs);
-            routeHistory.recordProgress(match);
-            return NavigationRouteEvaluation.keepRoute(
-                    turnState.onIntermediateDestinationReached(reachedIntermediateTrackIndex),
-                    NO_SUGGESTED_INTERVAL,
-                    true
-            );
+            progressTracker.rememberAlongTrackSample(reached.match().alongTrackMeters, nowMs);
+            return recordArrival(reached.match(), reached.intermediateTrackIndex(), true);
         }
 
         return evaluateRoadProgress(filtered, roadMatch, likelyStationary, confirmedMoving, accuracyMeters,
@@ -289,7 +289,8 @@ final class NavigationRouteEvaluator {
             boolean likelyStationary,
             long nowMs,
             long fastChecksUntilMs,
-            boolean singleInstructionMode
+            boolean singleInstructionMode,
+            @Nullable Double course
     ) {
         deviationHandler.clearDeviationEvidence();
         progressTracker.reset();
@@ -301,11 +302,10 @@ final class NavigationRouteEvaluator {
         displayState.rememberSmoothedAccuracyMeters(trustedAccuracyMeters);
         double offTrackThresholdMeters = RouteDeviationPolicy.resolveOffTrackThresholdMeters(trustedAccuracyMeters);
         boolean trustedRouteMatch = rememberTrustedRouteMatchForReacquisition(roadMatch, offTrackThresholdMeters);
-        var arrivalMatch = geometryState.matchForRoadArrival(filtered, match, roadMatch, trustedAccuracyMeters, nowMs);
-        NavigationRouteEvaluation reachedTarget =
-                reachedTargetWhileReacquiring(filtered, arrivalMatch, trustedAccuracyMeters, trustedRouteMatch, nowMs);
-        if (reachedTarget != null) {
-            return reachedTarget;
+        var reached = trustedRouteMatch ? arrivalDetector.reachedRoadTarget(filtered, match, roadMatch,
+                trustedAccuracyMeters, nowMs, directGuidanceEvaluator.minimumRouteSegmentIndex(), course) : null;
+        if (reached != null) {
+            return recordArrival(reached.match(), reached.intermediateTrackIndex(), false);
         }
         if (!trustedRouteMatch) {
             return NavigationRouteEvaluation.keepRoute(
@@ -327,36 +327,23 @@ final class NavigationRouteEvaluator {
             geometryState.rememberSegment(match);
             return true;
         }
+        interruptArrival();
         AppLogger.i(TAG, "Holding route segment memory during NavigationLocation reacquisition distance="
                 + match.distanceToTrackMeters
                 + " threshold=" + offTrackThresholdMeters);
         return false;
     }
 
-    @Nullable
-    private NavigationRouteEvaluation reachedTargetWhileReacquiring(
-            @NonNull NavigationLocation filtered,
-            @NonNull PolylineIndex.Match match,
-            float trustedAccuracyMeters,
-            boolean trustedRouteMatch,
-            long nowMs
-    ) {
-        if (!trustedRouteMatch) {
-            return null;
-        }
-        if (arrivalDetector.isDestinationReached(filtered, trustedAccuracyMeters, match, nowMs)) {
-            routeHistory.recordProgress(match);
-            return NavigationRouteEvaluation.destinationReached(turnState.onDestinationReached(geometryState.route()),
-                    false);
-        }
-        Integer reachedIntermediateTrackIndex = intermediateArrivalTracker.reachedTrackIndex(
-                filtered,
-                trustedAccuracyMeters,
-                nowMs
-        );
-        return reachedIntermediateTrackIndex == null
-                ? null
-                : keepReachedIntermediateWhileReacquiring(match, reachedIntermediateTrackIndex);
+    private void interruptArrival() {
+        geometryState.interruptArrivalApproach();
+        intermediateArrivalTracker.clearArrivalEvidence();
+    }
+
+    private NavigationRouteEvaluation recordArrival(PolylineIndex.Match match, int stop, boolean stable) {
+        routeHistory.recordProgress(match);
+        return stop >= 0 ? NavigationRouteEvaluation.keepRoute(turnState.onIntermediateDestinationReached(stop),
+                NO_SUGGESTED_INTERVAL, stable) : NavigationRouteEvaluation.destinationReached(
+                        turnState.onDestinationReached(geometryState.route()), stable);
     }
 
     @NonNull
@@ -434,16 +421,4 @@ final class NavigationRouteEvaluator {
         );
     }
 
-    @NonNull
-    private NavigationRouteEvaluation keepReachedIntermediateWhileReacquiring(
-            @NonNull PolylineIndex.Match match,
-            int reachedIntermediateTrackIndex
-    ) {
-        routeHistory.recordProgress(match);
-        return NavigationRouteEvaluation.keepRoute(
-                turnState.onIntermediateDestinationReached(reachedIntermediateTrackIndex),
-                NO_SUGGESTED_INTERVAL,
-                false
-        );
-    }
 }

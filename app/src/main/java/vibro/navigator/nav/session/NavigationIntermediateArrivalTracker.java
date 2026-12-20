@@ -13,6 +13,8 @@ import vibro.navigator.geo.GeoMath;
 import vibro.navigator.nav.route.GeoJsonRoute;
 import vibro.navigator.nav.guidance.NavigationArrivalConfirmation;
 import vibro.navigator.nav.route.PolylineIndex;
+import vibro.navigator.nav.route.NavigationRouteArrivalApproach;
+import vibro.navigator.nav.route.NavigationRouteGeometryState;
 import vibro.navigator.nav.simulation.NavigationSimulationBarrier;
 
 final class NavigationIntermediateArrivalTracker {
@@ -23,16 +25,23 @@ final class NavigationIntermediateArrivalTracker {
     private int nextDestinationIndex;
     private boolean routeApplied;
     private final NavigationArrivalConfirmation arrivalConfirmation = new NavigationArrivalConfirmation();
+    private final NavigationRouteArrivalApproach approach = new NavigationRouteArrivalApproach();
 
     void reset() {
         destinations.clear();
         nextDestinationIndex = 0;
         routeApplied = false;
-        arrivalConfirmation.reset();
+        resetEvidence();
     }
 
     void clearArrivalEvidence() {
         arrivalConfirmation.reset();
+        approach.interrupt();
+    }
+
+    private void resetEvidence() {
+        arrivalConfirmation.reset();
+        approach.reset();
     }
 
     void onRouteApplied(
@@ -41,7 +50,7 @@ final class NavigationIntermediateArrivalTracker {
             @NonNull PolylineIndex polylineIndex
     ) {
         destinations.clear();
-        arrivalConfirmation.reset();
+        resetEvidence();
         List<Double> stopDistances = polylineIndex.matchStopDistancesInOrder(stops);
         for (int i = 0; i < stopDistances.size(); i++) {
             double alongTrackMeters = stopDistances.get(i);
@@ -58,22 +67,58 @@ final class NavigationIntermediateArrivalTracker {
     }
 
     @Nullable
-    Integer reachedTrackIndex(@NonNull NavigationLocation currentLocation, float accuracyMeters, long nowMs) {
-        if (nextDestinationIndex >= destinations.size()) {
+    ReachedStop reachedOnRoad(NavigationLocation location, float accuracy, long nowMs, NavigationRouteGeometryState geometry,
+            PolylineIndex.Match nearest, PolylineIndex.Match roadMatch, int minimumSegment, @Nullable Double course) {
+        if (!hasRemainingDestinations()) {
+            return null;
+        }
+        var stop = destinations.get(nextDestinationIndex);
+        var target = new NavigationRouteArrivalApproach.Target(stop.location, stop.simulationBarrier.alongTrackMeters,
+                minimumSegment, stop.lastApproachSegmentIndex);
+        var match = approach.arrivalMatch(geometry.polylineIndex(), geometry.matchContinuity(), location, nearest,
+                roadMatch, accuracy, nowMs, target, course);
+        var reached = confirmOnApproach(location, accuracy, nowMs, target, match);
+        return reached == null ? null : new ReachedStop(reached, match);
+    }
+
+    @Nullable
+    Integer reachedAtRoadBoundary(NavigationLocation location, float accuracy, long nowMs, @Nullable PolylineIndex.Match match) {
+        if (!hasRemainingDestinations()) {
+            return null;
+        }
+        var stop = destinations.get(nextDestinationIndex);
+        var target = new NavigationRouteArrivalApproach.Target(stop.location, stop.simulationBarrier.alongTrackMeters,
+                0, Integer.MAX_VALUE);
+        return confirmOnApproach(location, accuracy, nowMs, target, match);
+    }
+
+    @Nullable
+    private Integer confirmOnApproach(NavigationLocation location, float accuracy, long nowMs,
+            NavigationRouteArrivalApproach.Target target, @Nullable PolylineIndex.Match match) {
+        if (!target.contains(match, accuracy)) {
+            arrivalConfirmation.reset();
+            return null;
+        }
+        return reachedDirectTarget(location, accuracy, nowMs);
+    }
+
+    @Nullable
+    Integer reachedDirectTarget(@NonNull NavigationLocation currentLocation, float accuracyMeters, long nowMs) {
+        if (!hasRemainingDestinations()) {
             return null;
         }
         IntermediateDestination destination = destinations.get(nextDestinationIndex);
-        if (!arrivalConfirmation.observe(currentLocation, accuracyMeters, destination.location, nowMs)) {
-            return null;
-        }
-        nextDestinationIndex++;
-        arrivalConfirmation.reset();
-        return destination.trackIndex;
+        return arrivalConfirmation.observe(currentLocation, accuracyMeters, destination.location, nowMs)
+                ? consume(destination) : null;
     }
 
     @Nullable
     NavigationSimulationBarrier nextSimulationBarrier() {
         return hasRemainingDestinations() ? destinations.get(nextDestinationIndex).simulationBarrier : null;
+    }
+
+    int completedCount() {
+        return nextDestinationIndex;
     }
 
     boolean hasRemainingDestinations() {
@@ -107,8 +152,12 @@ final class NavigationIntermediateArrivalTracker {
         if (destination.trackIndex != trackIndex) {
             return null;
         }
+        return consume(destination);
+    }
+
+    private int consume(IntermediateDestination destination) {
         nextDestinationIndex++;
-        arrivalConfirmation.reset();
+        resetEvidence();
         return destination.trackIndex;
     }
 
@@ -137,6 +186,8 @@ final class NavigationIntermediateArrivalTracker {
         }
         return lastTrackIndex;
     }
+
+    record ReachedStop(int trackIndex, PolylineIndex.Match match) { }
 
     private static final class IntermediateDestination {
         @NonNull

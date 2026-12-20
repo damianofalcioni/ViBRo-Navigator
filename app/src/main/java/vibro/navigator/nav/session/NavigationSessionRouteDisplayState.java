@@ -31,6 +31,7 @@ public final class NavigationSessionRouteDisplayState {
     private List<NavTarget> targets = new ArrayList<>();
     @NonNull
     final CompassDisplayMemory compassMemory = new CompassDisplayMemory();
+
     public void reset() {
         targets = new ArrayList<>();
         compassMemory.reset();
@@ -68,7 +69,8 @@ public final class NavigationSessionRouteDisplayState {
                 progressTracker,
                 null,
                 null,
-                false
+                false,
+                0
         );
     }
 
@@ -80,7 +82,8 @@ public final class NavigationSessionRouteDisplayState {
             @NonNull NavigationRouteProgressTracker progressTracker,
             @Nullable LatLon directGuidanceTarget,
             @Nullable PolylineIndex.Match routeMatchOverride,
-            boolean showNextManeuverCue
+            boolean showNextManeuverCue,
+            int completedStops
     ) {
         if (snapshot.lastFiltered == null) {
             return buildStateWithoutLocation(snapshot);
@@ -175,7 +178,7 @@ public final class NavigationSessionRouteDisplayState {
                 .timing(snapshot.nextEvaluationDeadlineElapsedMs, snapshot.nowMs)
                 .destinationReached(turnState.isDestinationReached())
                 .intermediateDestinationReachedTrackIndex(turnState.getIntermediateDestinationReachedTrackIndex())
-                .targets(targets)
+                .targets(targetsForDetails(completedStops))
                 .build());
         return withLastRouteFailureNotice(
                 snapshot,
@@ -197,8 +200,10 @@ public final class NavigationSessionRouteDisplayState {
     }
 
     @NonNull
-    List<NavTarget> targetsForDetails() {
-        return targets;
+    List<NavTarget> targetsForDetails(int completedStops) {
+        // A position re-anchor must never put a consumed stop back in the itinerary.
+        int first = Math.min(completedStops, targets.size());
+        return targets.subList(first, targets.size());
     }
 
     @NonNull

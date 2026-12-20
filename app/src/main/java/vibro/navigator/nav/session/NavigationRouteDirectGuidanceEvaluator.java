@@ -135,8 +135,9 @@ final class NavigationRouteDirectGuidanceEvaluator {
         }
         boolean freshLocation = NavigationMotionState.isFresh(filtered.getElapsedRealtimeOrTimeMs(), nowMs);
         if (directGuidanceState.isRouteStartApproachReached(match, currentAccuracyMeters)) {
+            var entry = directGuidanceState.activeDirectTarget();
             float handoffSpeedMps = directGuidanceState.turnRecovery.speedAtHandoff(
-                    directGuidanceState.activeDirectTarget(), filtered, speedMps, likelyStationary, recoveryEligible, nowMs);
+                    entry, filtered, speedMps, likelyStationary, recoveryEligible, nowMs);
             directGuidanceState.clearRouteStartApproach();
             directGuidanceState.turnRecovery.clear();
             geometryState.rememberSegment(match);
@@ -147,6 +148,7 @@ final class NavigationRouteDirectGuidanceEvaluator {
                 // before an initial road-turn event or display state can escape the handoff.
                 return null;
             }
+            directGuidanceState.beginRoadEntry(entry, match, filtered, currentAccuracyMeters, nowMs);
             return NavigationRouteEvaluation.keepRoute(
                     freshLocation ? routeStartTurnEvents(filtered, match, handoffSpeedMps,
                             currentAccuracyMeters, nowMs, fastChecksUntilMs, singleInstructionMode)
@@ -339,6 +341,7 @@ final class NavigationRouteDirectGuidanceEvaluator {
             boolean recoveryEligible
     ) {
         var target = geometryState.route().track.get(completed.match.segmentIndex);
+        directGuidanceState.beginRoadEntry(target, completed.match, filtered, trustedAccuracyMeters, nowMs);
         float handoffSpeedMps = directGuidanceState.turnRecovery.speedAtHandoff(target, filtered, speedMps,
                 likelyStationary, recoveryEligible, nowMs);
         directGuidanceState.turnRecovery.clear();
@@ -354,8 +357,22 @@ final class NavigationRouteDirectGuidanceEvaluator {
                 trustedAccuracyMeters,
                 nowMs,
                 fastChecksUntilMs,
-                singleInstructionMode
+                singleInstructionMode,
+                true
         );
+    }
+
+    @Nullable
+    NavigationRouteEvaluation continueRoadEntry(NavigationLocation filtered, NavigationLocation entryFix,
+            float speed, float accuracy, @Nullable Double course, long nowMs, long fastUntil, boolean singleInstruction) {
+        var boundary = directGuidanceState.roadEntry.approachBoundary(entryFix, accuracy, course, nowMs);
+        if (boundary == null) {
+            return null;
+        }
+        deviationHandler.clearDeviationEvidence();
+        progressTracker.etaHistory().reset();
+        return keepCurrentRouteAfterCompletedBeeline(filtered, boundary, speed, accuracy, nowMs, fastUntil,
+                singleInstruction, false);
     }
 
     private void rememberCompletedBeeline(@NonNull PolylineIndex.Match completedMatch, long nowMs) {
@@ -379,10 +396,10 @@ final class NavigationRouteDirectGuidanceEvaluator {
             float accuracyMeters,
             long nowMs,
             long fastChecksUntilMs,
-            boolean singleInstructionMode
+            boolean singleInstructionMode,
+            boolean onRoad
     ) {
-        boolean trustworthyProgress = !directGuidanceState.isRouteBeelineActive()
-                && NavigationMotionState.isFresh(filtered.getElapsedRealtimeOrTimeMs(), nowMs);
+        boolean trustworthyProgress = directGuidanceState.guidesRoadOn(filtered, nowMs);
         var route = geometryState.route();
         var index = geometryState.polylineIndex();
         NavigationTurnState.Progress progress = turnState.evaluate(
@@ -404,7 +421,7 @@ final class NavigationRouteDirectGuidanceEvaluator {
         return NavigationRouteEvaluation.keepRoute(
                 turnEvents,
                 progress.suggestedUpdateIntervalMs,
-                trustworthyProgress
+                trustworthyProgress && onRoad
         );
     }
 }

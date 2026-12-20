@@ -94,7 +94,7 @@ public class NavigationArrivalLifecycleTest extends NavigationSessionRouteStateT
         var finish = new PolylineIndex.Match(0, index.totalLengthMeters(), 270, 3);
         var start = index.match(origin, -1);
         var originFix = location(0, 0, 1_000);
-        assertSame(start, geometry.matchForRoadArrival(originFix, start, finish, 5, 1_000));
+        assertSame(start, geometry.matchForRoadArrival(originFix, start, finish, 5, 1_000, 0, null));
 
         assertFalse(components.arrivalDetector.isDestinationReached(
                 location(apex.lat, apex.lon, 1_000), 5, index.match(apex, -1), 1_000));
@@ -129,7 +129,7 @@ public class NavigationArrivalLifecycleTest extends NavigationSessionRouteStateT
 
         var corrected = location(0, 1.0 / 111_195, 10_000);
         var outbound = index.match(new LatLon(corrected.getLatitude(), corrected.getLongitude()), -1);
-        var arrivalMatch = geometry.matchForRoadArrival(corrected, outbound, finish, 5, 10_000);
+        var arrivalMatch = geometry.matchForRoadArrival(corrected, outbound, finish, 5, 10_000, 0, null);
         assertSame(outbound, arrivalMatch);
         assertFalse(components.arrivalDetector.isDestinationReached(corrected, 5, arrivalMatch, 10_000));
     }
@@ -178,7 +178,7 @@ public class NavigationArrivalLifecycleTest extends NavigationSessionRouteStateT
             var weak = location(0, 0, 7_000);
             weak.setAccuracy(32f);
             assertFalse(components.arrivalDetector.isDestinationReached(weak, 32,
-                    geometry.matchForRoadArrival(weak, startMatch, startMatch, 32, 7_000), 7_000));
+                    geometry.matchForRoadArrival(weak, startMatch, startMatch, 32, 7_000, 0, null), 7_000));
             geometry.matchContinuity().rememberIfTrusted(weak, startMatch, true, true);
         }
         long firstTime = 6_000 + gapMs;
@@ -190,12 +190,12 @@ public class NavigationArrivalLifecycleTest extends NavigationSessionRouteStateT
         var firstAfterGap = location(0, 0, firstTime);
         firstAfterGap.setProvider(provider);
         assertFalse(components.arrivalDetector.isDestinationReached(firstAfterGap, 5,
-                geometry.matchForRoadArrival(firstAfterGap, startMatch, startMatch, 5, firstTime), firstTime));
+                geometry.matchForRoadArrival(firstAfterGap, startMatch, startMatch, 5, firstTime, 0, null), firstTime));
         geometry.matchContinuity().rememberIfTrusted(firstAfterGap, startMatch, true, true);
         long time = firstTime + 3_000;
         var fix = location(0, 0, time);
         fix.setProvider(provider);
-        var arrivalMatch = geometry.matchForRoadArrival(fix, startMatch, startMatch, 5, time);
+        var arrivalMatch = geometry.matchForRoadArrival(fix, startMatch, startMatch, 5, time, 0, null);
         assertEquals(finish.alongTrackMeters, arrivalMatch.alongTrackMeters, .01);
         assertTrue(components.arrivalDetector.isDestinationReached(fix, 5, arrivalMatch, time));
     }
@@ -206,7 +206,7 @@ public class NavigationArrivalLifecycleTest extends NavigationSessionRouteStateT
         for (long fixTime : new long[]{time, time + 3_000}) {
             var fix = location(0, 45.0 / 111_195, fixTime);
             fix.setProvider(provider);
-            var match = geometry.matchForRoadArrival(fix, earlierLeg, earlierLeg, 5, fixTime);
+            var match = geometry.matchForRoadArrival(fix, earlierLeg, earlierLeg, 5, fixTime, 0, null);
             assertFalse(components.arrivalDetector.isDestinationReached(fix, 5, match, fixTime));
             geometry.matchContinuity().rememberIfTrusted(fix, earlierLeg, true, true);
         }
@@ -233,7 +233,7 @@ public class NavigationArrivalLifecycleTest extends NavigationSessionRouteStateT
             var fix = location(0, distance / 111_195, time);
             var outbound = new PolylineIndex.Match(0, distance, 90, 0);
             var nearestFinish = new PolylineIndex.Match(0, index.totalLengthMeters() - distance, 270, 3);
-            var match = step < 2 ? outbound : geometry.matchForRoadArrival(fix, nearestFinish, outbound, 5, time);
+            var match = step < 2 ? outbound : geometry.matchForRoadArrival(fix, nearestFinish, outbound, 5, time, 0, null);
             assertSame(outbound, match);
             assertFalse(components.arrivalDetector.isDestinationReached(fix, 5, match, time));
             geometry.matchContinuity().rememberIfTrusted(fix, outbound, true, true);
@@ -248,7 +248,7 @@ public class NavigationArrivalLifecycleTest extends NavigationSessionRouteStateT
         var fix = locationWithSpeed(position.lat, position.lon, nowMs, 4f);
         var roadMatch = new PolylineIndex.Match(0, finish.alongTrackMeters - remainingMeters, 270, 3);
         var nearest = index.match(position, -1);
-        var arrivalMatch = geometry.matchForRoadArrival(fix, nearest, roadMatch, 5, nowMs);
+        var arrivalMatch = geometry.matchForRoadArrival(fix, nearest, roadMatch, 5, nowMs, 0, null);
         boolean arrived = components.arrivalDetector.isDestinationReached(fix, 5, arrivalMatch, nowMs);
         geometry.matchContinuity().rememberIfTrusted(fix, roadMatch, true, true);
         return arrived;

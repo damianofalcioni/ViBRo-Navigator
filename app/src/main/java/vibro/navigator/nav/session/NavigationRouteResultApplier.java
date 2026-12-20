@@ -182,11 +182,8 @@ final class NavigationRouteResultApplier {
         if (input.lastFiltered == null) {
             return initialEvents;
         }
-        Integer reachedIntermediateTrackIndex = intermediateArrivalTracker.reachedTrackIndex(
-                input.lastFiltered,
-                accuracyMeters,
-                input.appliedAtElapsedMs
-        );
+        Integer reachedIntermediateTrackIndex = intermediateArrivalTracker.reachedAtRoadBoundary(input.lastFiltered,
+                accuracyMeters, input.appliedAtElapsedMs, geometryState.match(input.lastFiltered, accuracyMeters));
         if (reachedIntermediateTrackIndex != null) {
             return turnState.onIntermediateDestinationReached(reachedIntermediateTrackIndex);
         }
