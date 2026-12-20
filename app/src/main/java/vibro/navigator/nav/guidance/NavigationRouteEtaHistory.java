@@ -125,7 +125,14 @@ public final class NavigationRouteEtaHistory {
                 && match.distanceToTrackMeters <= RouteDeviationPolicy.resolveOffTrackThresholdMeters(accuracy);
     }
 
-    public record GuidanceTiming(RouteMotionEstimate estimate, boolean canAdvance, boolean canAnnounce) { }
+    public record GuidanceTiming(RouteMotionEstimate estimate, boolean canAdvance, boolean canAnnounce) {
+        public GuidanceTiming withConnectedTurn(NavigationRouteDeviationHandler.Decision deviation, boolean forward) {
+            // Position-derived course can lag through a bend. Guide from the connected road without
+            // promoting the observation to stable progress or putting recovery speed in live ETA.
+            return !canAnnounce && forward && deviation.isBearingDirectionPending()
+                    ? new GuidanceTiming(RouteMotionEstimate.speedOnly(0f), true, true) : this;
+        }
+    }
 
     private boolean reversesLatestProgress(long measuredMs, double alongMeters) {
         return !samples.isEmpty() && measuredMs > samples.peekLast().timeMs

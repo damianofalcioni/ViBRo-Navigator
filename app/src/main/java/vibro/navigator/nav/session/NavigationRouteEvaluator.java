@@ -83,7 +83,8 @@ final class NavigationRouteEvaluator {
             boolean verifyReacquiredPosition,
             boolean recoveryTurnTiming,
             boolean singleInstructionMode,
-            boolean scheduledTripGap
+            boolean scheduledTripGap,
+            @Nullable NavigationLocation selectedLocation
     ) {
 
         progressTracker.beginLocation(filtered, confirmedMoving);
@@ -141,7 +142,8 @@ final class NavigationRouteEvaluator {
                 nowMs,
                 fastChecksUntilMs,
                 recoveryTurnTiming,
-                singleInstructionMode
+                singleInstructionMode,
+                selectedLocation
         ).withTripPositionVerification(tripVerification);
     }
 
@@ -157,7 +159,8 @@ final class NavigationRouteEvaluator {
             long nowMs,
             long fastChecksUntilMs,
             boolean recoveryTurnTiming,
-            boolean singleInstructionMode
+            boolean singleInstructionMode,
+            @Nullable NavigationLocation selectedLocation
     ) {
 
         double smoothedAccuracyMeters = progressTracker.rememberAndResolveSmoothedAccuracyMeters(accuracyMeters, nowMs);
@@ -182,7 +185,8 @@ final class NavigationRouteEvaluator {
         }
         var roadMatch = geometryState.matchContinuity().resolveRoadMatch(
                 geometryState.route(), geometryState.polylineIndex(), filtered, match, accuracyMeters,
-                directGuidanceEvaluator.minimumRouteSegmentIndex(), lastEligibleRoadSegment(), actualBearingDegrees);
+                directGuidanceEvaluator.minimumRouteSegmentIndex(), lastEligibleRoadSegment(), actualBearingDegrees,
+                selectedLocation);
         var arrivalMatch = geometryState.matchForRoadArrival(filtered, match, roadMatch, trustedAccuracyMeters, nowMs);
         if (arrivalDetector.isDestinationReached(filtered, trustedAccuracyMeters, arrivalMatch, nowMs)) {
             deviationHandler.clearDeviationEvidence();
@@ -231,7 +235,8 @@ final class NavigationRouteEvaluator {
                 actualBearingDegrees,
                 nowMs,
                 filtered,
-                directGuidanceEvaluator.shouldHoldRouteDeviationWhileStationary(likelyStationary)
+                directGuidanceEvaluator.shouldHoldRouteDeviationWhileStationary(likelyStationary),
+                geometryState.matchContinuity().bearingAccuracy(smoothedAccuracyMeters)
         );
         if (deviationDecision.shouldRecalculateRoute()) {
             progressTracker.etaHistory().reset();
@@ -266,7 +271,9 @@ final class NavigationRouteEvaluator {
         etaHistory.recordTrustedProgress(filtered, match, accuracyMeters, confirmedMoving, nowMs, stable);
         long fastUntil = geometryState.matchContinuity().roadVerificationDeadline(
                 fastChecksUntilMs, nowMs, deviationDecision.isBearingDirectionPending());
-        return keepCurrentRoute(filtered, match, turnTiming, nowMs, fastUntil, singleInstructionMode, stable);
+        var roadTiming = turnTiming.withConnectedTurn(deviationDecision,
+                geometryState.matchContinuity().supportsForwardThroughTurn(filtered));
+        return keepCurrentRoute(filtered, match, roadTiming, nowMs, fastUntil, singleInstructionMode, stable);
     }
 
     private int lastEligibleRoadSegment() {

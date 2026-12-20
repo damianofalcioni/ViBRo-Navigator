@@ -69,11 +69,21 @@ public final class NavigationRouteDeviationHandler {
             NavigationRouteProgressTracker.DirectionAssessment directionOfProgress,
             double expectedBearingDegrees, @Nullable Double actualBearingDegrees, long nowMs,
             @Nullable NavigationLocation location) {
+        return evaluate(match, smoothedAccuracyMeters, directionOfProgress, expectedBearingDegrees, actualBearingDegrees,
+                nowMs, location, smoothedAccuracyMeters);
+    }
+
+    @NonNull
+    private Decision evaluate(PolylineIndex.Match match, double smoothedAccuracyMeters,
+            NavigationRouteProgressTracker.DirectionAssessment directionOfProgress, double expectedBearingDegrees,
+            @Nullable Double actualBearingDegrees, long nowMs, @Nullable NavigationLocation location,
+            double bearingAccuracyMeters) {
         RouteDeviationPolicy.Decision deviationDecision = routeDeviationPolicy.evaluate(
                 match.distanceToTrackMeters,
                 smoothedAccuracyMeters,
                 actualBearingDegrees,
-                expectedBearingDegrees
+                expectedBearingDegrees,
+                bearingAccuracyMeters
         );
 
         Decision bearingMismatchProgress = evaluateBearingMismatchProgress(
@@ -115,6 +125,15 @@ public final class NavigationRouteDeviationHandler {
             @Nullable NavigationLocation location,
             boolean holdCurrentRoute
     ) {
+        return evaluateOrHold(match, smoothedAccuracyMeters, directionOfProgress, expectedBearingDegrees,
+                actualBearingDegrees, nowMs, location, holdCurrentRoute, smoothedAccuracyMeters);
+    }
+
+    @NonNull
+    public Decision evaluateOrHold(PolylineIndex.Match match, double smoothedAccuracyMeters,
+            NavigationRouteProgressTracker.DirectionAssessment directionOfProgress, double expectedBearingDegrees,
+            @Nullable Double actualBearingDegrees, long nowMs, @Nullable NavigationLocation location,
+            boolean holdCurrentRoute, double bearingAccuracyMeters) {
         if (holdCurrentRoute) {
             clearDeviationEvidence();
             return Decision.keepCurrentRoute(false);
@@ -126,7 +145,8 @@ public final class NavigationRouteDeviationHandler {
                 expectedBearingDegrees,
                 actualBearingDegrees,
                 nowMs,
-                location
+                location,
+                bearingAccuracyMeters
         );
     }
 

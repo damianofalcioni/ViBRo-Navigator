@@ -58,7 +58,12 @@ final class NavigationRouteGeometryMetrics {
         return polylineIndex == null ? 0.0 : polylineIndex.totalLengthMeters();
     }
 
-    static double roundTripFinishStartMeters(GeoJsonRoute route, PolylineIndex index, double radiusMeters) {
-        return Math.max(0.0, routeLengthMeters(route, index) - Math.max(radiusMeters, ROUND_TRIP_FINISH_WINDOW_METERS));
+    static boolean isNearRouteEnd(PolylineIndex index, @Nullable PolylineIndex.Match match, double radiusMeters) {
+        return match != null && match.alongTrackMeters >= finishStartMeters(index, radiusMeters)
+                && match.distanceToTrackMeters <= radiusMeters;
+    }
+
+    static double finishStartMeters(PolylineIndex index, double radiusMeters) {
+        return Math.max(0.0, index.totalLengthMeters() - Math.max(radiusMeters, ROUND_TRIP_FINISH_WINDOW_METERS));
     }
 }

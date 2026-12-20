@@ -321,6 +321,7 @@ public final class TurnEventPlanner {
                 notified20,
                 notified5,
                 alongTrackMeters,
+                currentSegmentIndex,
                 signals
         );
         AdvanceCursor cursor = new AdvanceCursor(
@@ -511,9 +512,9 @@ public final class TurnEventPlanner {
             float accuracyMeters
     ) {
         if (initialTurnNotificationSent
-                || hints.isEmpty()
                 || nextHintIdx < 0
-                || nextHintIdx >= hints.size()) {
+                || nextHintIdx >= hints.size()
+                || NavigationTurnManeuverCueState.isSyntheticArrivalHint(hints.get(nextHintIdx))) {
             return null;
         }
 

@@ -15,22 +15,21 @@ final class NavigationRoadMatchRecovery {
     private static final long EVIDENCE_WINDOW_MS = NavigationRouteProgressTracker.MAX_DIRECTION_PROGRESS_SAMPLE_AGE_MS;
     // A walking rider can spend several fixes inside the overlap before the position is corrected.
     private static final long DISPLACED_LEG_WINDOW_MS = 3 * EVIDENCE_WINDOW_MS;
-    private static final double MAX_ACCURACY_METERS = 12.0;
+    private static final float MAX_ACCURACY_METERS = 12.0f;
     private static final double CLEAR_POSITION_ADVANTAGE_METERS = 3.0;
     private static final double ALIGNED_DEGREES = 30.0;
-    private static final double REVERSED_DEGREES = 135.0;
     private static final double MIN_COURSE_ADVANTAGE_DEGREES = 15.0;
     private static final double MIN_PROJECTION_PROGRESS_METERS = 2.0;
     @Nullable private Observation displaced;
     @Nullable private Observation candidate;
-    @Nullable private Observation backwardAnchor;
+    private final NavigationOpposingRoadEvidence opposing = new NavigationOpposingRoadEvidence();
     private boolean restoredDisplacedLeg;
     private boolean verifyingRecovery;
 
     void reset() {
         displaced = null;
         candidate = null;
-        backwardAnchor = null;
+        opposing.reset();
         restoredDisplacedLeg = false;
         verifyingRecovery = false;
     }
@@ -45,29 +44,41 @@ final class NavigationRoadMatchRecovery {
     boolean shouldReanchor(NavigationLocation fix, PolylineIndex.Match nearest, PolylineIndex.Match local,
             float accuracy, @Nullable Double course) {
         restoredDisplacedLeg = false;
-        if (nearest == local || !hasPreciseProjection(fix, nearest, accuracy)) {
+        if (nearest == local || !hasUsableProjection(fix, nearest, accuracy)) {
             candidate = null;
-            backwardAnchor = null;
+            opposing.clearCandidate();
             return false;
         }
-        restoredDisplacedLeg = recoversDisplacedLeg(fix, nearest, course, accuracy);
-        boolean recovered = restoredDisplacedLeg || favorsParallelRoad(nearest, local)
-                || corroboratesForwardProjection(fix, nearest, local, course)
-                || corroboratesBackwardProjection(fix, nearest, local, course);
-        if (restoredDisplacedLeg) {
-            displaced = null;
-        }
-        candidate = recovered ? null : new Observation(new NavigationLocation(fix), nearest, 0.0);
-        if (recovered) {
-            backwardAnchor = null;
-        }
+        boolean precise = accuracy <= MAX_ACCURACY_METERS;
+        boolean backward = opposing.corroborates(fix, nearest, local, course, accuracy, MAX_ACCURACY_METERS);
+        boolean forward = precise && recoverForward(fix, nearest, local, course, accuracy);
+        boolean recovered = backward || forward;
+        candidate = nextForwardCandidate(fix, nearest, recovered, precise);
         return recovered;
     }
 
+    private boolean recoverForward(NavigationLocation fix, PolylineIndex.Match nearest, PolylineIndex.Match local,
+            @Nullable Double course, float accuracy) {
+        restoredDisplacedLeg = recoversDisplacedLeg(fix, nearest, course, accuracy);
+        if (restoredDisplacedLeg) {
+            displaced = null;
+            return true;
+        }
+        return favorsParallelRoad(nearest, local) || corroboratesForwardProjection(fix, nearest, local, course);
+    }
+
+    @Nullable
+    private static Observation nextForwardCandidate(NavigationLocation fix, PolylineIndex.Match nearest,
+            boolean recovered, boolean precise) {
+        return recovered || !precise ? null : new Observation(new NavigationLocation(fix), nearest, 0.0);
+    }
+
     void checkForCompetingLeg(PolylineIndex index, NavigationLocation fix, PolylineIndex.Match resolved,
-            SegmentBounds bounds, float accuracy) {
-        verifyingRecovery = false;
-        if (displaced == null || !NavigationArrivalConfirmation.hasUsableAccuracy(fix, accuracy)) {
+            SegmentBounds bounds, float accuracy, @Nullable NavigationLocation raw, @Nullable Double course) {
+        opposing.updateBearingSupport(index, fix, raw, resolved, course);
+        verifyingRecovery = opposing.isVerifying() || NavigationOpposingRoadEvidence.hasNearbyOpposingRoad(index, raw, resolved,
+                bounds, accuracy);
+        if (verifyingRecovery || displaced == null || !NavigationArrivalConfirmation.hasUsableAccuracy(fix, accuracy)) {
             return;
         }
         double nearby = Math.min(MAX_ACCURACY_METERS, accuracy + CLEAR_POSITION_ADVANTAGE_METERS);
@@ -76,6 +87,10 @@ final class NavigationRoadMatchRecovery {
             var position = new LatLon(fix.getLatitude(), fix.getLongitude());
             verifyingRecovery = reach.retainLocalMatch(index, position, resolved, bounds, nearby) != resolved;
         }
+    }
+
+    double bearingAccuracy(double filteredAccuracy) {
+        return opposing.bearingAccuracy(filteredAccuracy);
     }
 
     long verificationDeadline(long deadlineMs, long nowMs, boolean bearingPending) {
@@ -113,39 +128,14 @@ final class NavigationRoadMatchRecovery {
         return progress >= MIN_PROJECTION_PROGRESS_METERS && courseFavors(nearest, local, course);
     }
 
-    private boolean corroboratesBackwardProjection(NavigationLocation fix, PolylineIndex.Match nearest,
-            PolylineIndex.Match local, @Nullable Double course) {
-        if (!favorsOpposingRoad(nearest, local, course)) {
-            backwardAnchor = null;
-            return false;
-        }
-        // Retain a reachable anchor so slow travel can accumulate across several rapid fixes.
-        var reach = backwardAnchor == null ? null : backwardAnchor.window(fix, CLEAR_POSITION_ADVANTAGE_METERS,
-                EVIDENCE_WINDOW_MS);
-        if (reach == null || !reach.contains(nearest) || nearest.alongTrackMeters > reach.anchor().alongTrackMeters) {
-            backwardAnchor = new Observation(new NavigationLocation(fix), nearest, 0.0);
-            return false;
-        }
-        return reach.anchor().alongTrackMeters - nearest.alongTrackMeters >= MIN_PROJECTION_PROGRESS_METERS;
-    }
-
-    private static boolean favorsOpposingRoad(PolylineIndex.Match nearest, PolylineIndex.Match local,
-            @Nullable Double course) {
-        // At a parallel fork or loop the apparent forward leg can be across the road.
-        // Backward progress and bearing mismatch are still required after re-anchoring.
-        return course != null && local.distanceToTrackMeters - nearest.distanceToTrackMeters > CLEAR_POSITION_ADVANTAGE_METERS
-                && GeoMath.angularDiffDegrees(course, nearest.segmentBearingDegrees) >= REVERSED_DEGREES
-                && GeoMath.angularDiffDegrees(course, local.segmentBearingDegrees) <= ALIGNED_DEGREES;
-    }
-
     private static boolean courseFavors(PolylineIndex.Match nearest, PolylineIndex.Match local, double course) {
         double alignment = GeoMath.angularDiffDegrees(course, nearest.segmentBearingDegrees);
         return alignment <= ALIGNED_DEGREES
                 && GeoMath.angularDiffDegrees(course, local.segmentBearingDegrees) >= alignment + MIN_COURSE_ADVANTAGE_DEGREES;
     }
 
-    private static boolean hasPreciseProjection(NavigationLocation fix, PolylineIndex.Match match, float accuracy) {
-        return NavigationArrivalConfirmation.hasUsableAccuracy(fix, accuracy) && accuracy <= MAX_ACCURACY_METERS
+    private static boolean hasUsableProjection(NavigationLocation fix, PolylineIndex.Match match, float accuracy) {
+        return NavigationArrivalConfirmation.hasUsableAccuracy(fix, accuracy)
                 && match.distanceToTrackMeters <= Math.min(CLEAR_POSITION_ADVANTAGE_METERS, accuracy / 2.0);
     }
 

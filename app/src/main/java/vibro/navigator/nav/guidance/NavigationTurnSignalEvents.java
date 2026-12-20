@@ -13,9 +13,11 @@ final class NavigationTurnSignalEvents {
 
     static List<NavigationTurnEvent> empty() { return new ArrayList<>(); }
 
-    static List<NavigationTurnEvent> single(TurnEventPlanner.TurnSignal signal) {
+    static List<NavigationTurnEvent> single(@Nullable TurnEventPlanner.TurnSignal signal) {
         List<NavigationTurnEvent> result = empty();
-        append(result, signal, null, NavigationTurnEvent.Delivery.STANDARD);
+        if (signal != null) {
+            append(result, signal, null, NavigationTurnEvent.Delivery.STANDARD);
+        }
         return result;
     }
 

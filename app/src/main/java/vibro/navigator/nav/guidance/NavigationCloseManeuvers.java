@@ -123,7 +123,8 @@ final class NavigationCloseManeuvers {
             Travel travel, long nowMs) {
         int next = sequence.nextIndex();
         boolean closePair = travel.isClosePair(sequence, next);
-        boolean useDeliveredCadence = travel.canPreviewForCadence(sequence, next);
+        boolean firstAlertDue = NavigationTurnSignalEvents.containsImminent(events);
+        boolean useDeliveredCadence = travel.canPreviewForCadence(sequence, next, firstAlertDue);
         if (preview != null || !(closePair || useDeliveredCadence)) {
             return;
         }
@@ -136,7 +137,7 @@ final class NavigationCloseManeuvers {
         double seconds = travel.secondsTo(target);
         boolean inNormalWindow = closePair && isInPreviewWindow(firstSeconds, seconds, afterShortRoundabout);
         boolean previewDue = inNormalWindow;
-        previewDue |= useDeliveredCadence && cadence.separateAlertCouldBeLate(firstSeconds, seconds);
+        previewDue |= useDeliveredCadence && cadence.separateAlertCouldBeLate(firstSeconds, seconds, firstAlertDue);
         if (!previewDue || !TurnDistanceReliability.isImminentReliable(distance, travel.motion.speedMps, seconds)) {
             return;
         }
@@ -178,13 +179,22 @@ final class NavigationCloseManeuvers {
             return pairWithin(sequence, first, NORMAL_FIX_SECONDS + TurnDistanceReliability.MIN_ACTIONABLE_NOTICE_SECONDS);
         }
 
-        boolean canPreviewForCadence(NavigationGuidanceHintSequence sequence, int first) {
-            return motion.hasUsableSpeed(RouteTimeEstimator.MIN_LIVE_SPEED_METERS_PER_SECOND)
-                    && isOrdinaryClosePair(sequence, first);
+        boolean canPreviewForCadence(NavigationGuidanceHintSequence sequence, int first, boolean firstAlertDue) {
+            if (!motion.hasUsableSpeed(RouteTimeEstimator.MIN_LIVE_SPEED_METERS_PER_SECOND)) {
+                return false;
+            }
+            // Widen the insurance window only after the first direction has had its own alert.
+            return firstAlertDue ? isOrdinaryClosePair(sequence, first)
+                    : isOrdinaryPairWithin(sequence, first, NavigationManeuverCadence.previewHorizonSeconds(NORMAL_FIX_SECONDS));
         }
 
         boolean isOrdinaryClosePair(NavigationGuidanceHintSequence sequence, int first) {
-            return needsClosePairAcquisition(sequence, first) && !sequence.hints().get(first).isRoundabout()
+            return isOrdinaryPairWithin(sequence, first,
+                    NORMAL_FIX_SECONDS + TurnDistanceReliability.MIN_ACTIONABLE_NOTICE_SECONDS);
+        }
+
+        private boolean isOrdinaryPairWithin(NavigationGuidanceHintSequence sequence, int first, double spacing) {
+            return pairWithin(sequence, first, spacing) && !sequence.hints().get(first).isRoundabout()
                     && !sequence.hints().get(first + 1).isRoundabout();
         }
 

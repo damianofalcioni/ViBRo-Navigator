@@ -105,7 +105,8 @@ public final class NavigationRouteGeometryState {
         // A finish match cannot establish departure or bypass the initial approach.
         return startMatch != null && (startMatch.distanceToTrackMeters
                 <= RouteDeviationPolicy.resolveOffTrackThresholdMeters(accuracyMeters)
-                || isNearRouteEnd(match, resolveDestinationReachedRadiusMeters(accuracyMeters))) ? startMatch : match;
+                || NavigationRouteGeometryMetrics.isNearRouteEnd(polylineIndex, match,
+                        resolveDestinationReachedRadiusMeters(accuracyMeters))) ? startMatch : match;
     }
 
     @Nullable
@@ -136,10 +137,10 @@ public final class NavigationRouteGeometryState {
     public PolylineIndex.Match matchForRoadArrival(NavigationLocation location, PolylineIndex.Match nearest,
             PolylineIndex.Match roadMatch, float accuracyMeters, long nowMs) {
         if (!roundTripDepartureObserved) {
-            return nearest;
+            return roundTripRoute ? nearest : roadMatch;
         }
-        double finishStart = NavigationRouteGeometryMetrics.roundTripFinishStartMeters(
-                route, polylineIndex, resolveDestinationReachedRadiusMeters(accuracyMeters));
+        double finishStart = NavigationRouteGeometryMetrics.finishStartMeters(
+                polylineIndex, resolveDestinationReachedRadiusMeters(accuracyMeters));
         return finishApproach.arrivalMatch(polylineIndex, matchContinuity, location, nearest, roadMatch, accuracyMeters, nowMs,
                 finishStart);
     }
@@ -164,19 +165,14 @@ public final class NavigationRouteGeometryState {
             rememberRoundTripDeparture(match, accuracyMeters, destinationReachedRadiusMeters);
             return false;
         }
-        boolean endEligible = !roundTripRoute
-                || (roundTripDepartureObserved && isNearRouteEnd(match, destinationReachedRadiusMeters));
+        boolean endEligible = (!roundTripRoute || roundTripDepartureObserved)
+                && NavigationRouteGeometryMetrics.isNearRouteEnd(polylineIndex, match, destinationReachedRadiusMeters);
         if (!endEligible) {
             arrivalConfirmation.reset();
             return false;
         }
         return arrivalConfirmation.observe(location, accuracyMeters,
                 route.track.get(route.track.size() - 1), nowMs);
-    }
-
-    private boolean isNearRouteEnd(@Nullable PolylineIndex.Match match, double destinationReachedRadiusMeters) {
-        return match != null && match.alongTrackMeters >= NavigationRouteGeometryMetrics.roundTripFinishStartMeters(
-                route, polylineIndex, destinationReachedRadiusMeters);
     }
 
     private boolean shouldUseRoundTripStartMatch() {

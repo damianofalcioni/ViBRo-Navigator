@@ -218,7 +218,8 @@ final class NavigationSessionLocationEvaluator {
                 fastChecksUntilMs,
                 update.shouldVerifyRoutePosition(),
                 update.shouldUseRecoveryTurnTiming(),
-                scheduledTripGap
+                scheduledTripGap,
+                update.freshSelectedLocation(nowMs)
         );
         recordTripLocation(update, nowMs, expectedUpdateIntervalMs, evaluation);
         routeState.recordRecalculationFixPath(

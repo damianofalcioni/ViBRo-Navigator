@@ -307,6 +307,20 @@ public final class NavigationTurnState {
         return buildInitialTurn(route, polylineIndex, match.alongTrackMeters, match.segmentIndex, speedMps, accuracyMeters);
     }
 
+    /** On a replacement, a fresh position on the incoming road can have just one chance for the due turn. */
+    public List<NavigationTurnEvent> announceDueTurnAtRouteHandoff(GeoJsonRoute route, PolylineIndex index,
+            PolylineIndex.Match match, float speedMps, float accuracyMeters, boolean singleInstructionMode) {
+        var signal = TurnNotificationPlan.from(singleInstructionMode).buildDueHandoffSignal(
+                guidanceHints, route, index, match, speedMps, accuracyMeters, notified5);
+        if (signal == null) {
+            return noTurnEvents();
+        }
+        notified20 = true;
+        notified5 = true;
+        maneuverCueState.update(java.util.Collections.singletonList(signal), singleInstructionMode);
+        return recordInitialEvents(NavigationTurnSignalEvents.single(signal));
+    }
+
     public void deferInitialTurn() {
         initialTurnDeferred = true;
     }
@@ -332,10 +346,6 @@ public final class NavigationTurnState {
 
     private List<NavigationTurnEvent> buildInitialTurn(GeoJsonRoute route, PolylineIndex polylineIndex,
             double alongTrackMeters, int segmentIndex, float speedMps, float accuracyMeters) {
-        var hint = guidanceHints.nextHint();
-        if (initialTurnNotificationSent || hint == null || NavigationTurnManeuverCueState.isSyntheticArrivalHint(hint)) {
-            return noTurnEvents();
-        }
         var initialSignal = turnEventPlanner.buildInitialSignal(
                 route,
                 polylineIndex,
@@ -348,12 +358,15 @@ public final class NavigationTurnState {
                 speedMps,
                 accuracyMeters
         );
-        if (initialSignal == null) {
-            return noTurnEvents();
+        return recordInitialEvents(NavigationTurnSignalEvents.single(initialSignal));
+    }
+
+    private List<NavigationTurnEvent> recordInitialEvents(List<NavigationTurnEvent> events) {
+        if (!events.isEmpty()) {
+            initialTurnNotificationSent = true;
+            initialTurnDeferred = false;
         }
-        initialTurnNotificationSent = true;
-        initialTurnDeferred = false;
-        return NavigationTurnSignalEvents.single(initialSignal);
+        return events;
     }
 
     private void syncNextRouteHintIndex(@NonNull GeoJsonRoute route) {

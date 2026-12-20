@@ -46,8 +46,14 @@ final class NavigationManeuverCadence {
         return nativeSpeedMps;
     }
 
-    boolean separateAlertCouldBeLate(double firstSeconds, double followUpSeconds) {
-        return secondsBetweenFixes > 0.0 && firstSeconds <= secondsBetweenFixes
-                && followUpSeconds <= 2 * secondsBetweenFixes + TurnDistanceReliability.MIN_ACTIONABLE_NOTICE_SECONDS;
+    static double previewHorizonSeconds(double fixSeconds) {
+        // One fix can still stick to the inbound leg; passage and the due alert may need later fixes.
+        return 3 * fixSeconds + TurnDistanceReliability.MIN_ACTIONABLE_NOTICE_SECONDS;
+    }
+
+    boolean separateAlertCouldBeLate(double firstSeconds, double followUpSeconds, boolean firstAlertDue) {
+        double horizon = firstAlertDue ? 2 * secondsBetweenFixes + TurnDistanceReliability.MIN_ACTIONABLE_NOTICE_SECONDS
+                : previewHorizonSeconds(secondsBetweenFixes);
+        return secondsBetweenFixes > 0.0 && firstSeconds <= secondsBetweenFixes && followUpSeconds <= horizon;
     }
 }

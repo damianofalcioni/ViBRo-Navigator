@@ -67,6 +67,7 @@ final class NavigationRouteResultApplier {
         if (approachPlan.active) {
             routeHistory.startApproach(input.lastFiltered);
         }
+        boolean replacingRoute = geometryState.hasActiveRoute();
         boolean fixPathPending = routeHistory.hasPendingRerouteFixPath();
         PolylineIndex.Match previousRouteMatch = fixPathPending
                 ? routeHistory.lastActiveRouteMatch()
@@ -98,7 +99,8 @@ final class NavigationRouteResultApplier {
                 initialSpeedMps,
                 accuracyMeters,
                 directGuidanceState.isRouteStartApproachActive()
-                        || directGuidanceState.isRouteBeelineActive()
+                        || directGuidanceState.isRouteBeelineActive(),
+                replacingRoute
         );
         AppLogger.i(TAG, "Route recalculation #" + input.snapshot.requestNumber
                 + " succeeded " + input.snapshot.timing.applicationCompleted()
@@ -162,14 +164,16 @@ final class NavigationRouteResultApplier {
             @NonNull GeoJsonRoute route,
             float initialSpeedMps,
             float accuracyMeters,
-            boolean suppressInitialTurnEvent
+            boolean suppressInitialTurnEvent,
+            boolean replacingRoute
     ) {
         if (input.paused) {
             return deferTurnGuidance(input, route);
         }
         if (!input.snapshot.isRoundTrip()
                 && input.lastFiltered != null
-                && arrivalDetector.isDestinationReached(input.lastFiltered, accuracyMeters, null, input.appliedAtElapsedMs)) {
+                && arrivalDetector.isDestinationReached(input.lastFiltered, accuracyMeters,
+                        geometryState.match(input.lastFiltered, accuracyMeters), input.appliedAtElapsedMs)) {
             return turnState.onDestinationReached(route);
         }
 
@@ -183,9 +187,11 @@ final class NavigationRouteResultApplier {
                 accuracyMeters,
                 input.appliedAtElapsedMs
         );
-        return reachedIntermediateTrackIndex != null
-                ? turnState.onIntermediateDestinationReached(reachedIntermediateTrackIndex)
-                : initialEvents;
+        if (reachedIntermediateTrackIndex != null) {
+            return turnState.onIntermediateDestinationReached(reachedIntermediateTrackIndex);
+        }
+        return NavigationInitialTurnEvents.preferDueReplacementTurn(input, geometryState, turnState, initialEvents,
+                replacingRoute && !suppressInitialTurnEvent, initialSpeedMps, accuracyMeters);
     }
 
     private List<NavigationTurnEvent> deferTurnGuidance(NavigationRouteResultInput input, GeoJsonRoute route) {

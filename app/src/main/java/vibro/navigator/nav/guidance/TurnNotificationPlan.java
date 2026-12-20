@@ -1,9 +1,15 @@
 package vibro.navigator.nav.guidance;
 
+import androidx.annotation.Nullable;
+
 import vibro.navigator.nav.location.NavigationLocationController;
+import vibro.navigator.nav.route.GeoJsonRoute;
+import vibro.navigator.nav.route.PolylineIndex;
 import vibro.navigator.nav.route.VoiceHint;
 
 final class TurnNotificationPlan {
+    private static final double MAX_INCOMING_OFFSET_METERS = 3.0;
+    private static final double MIN_HANDOFF_NOTICE_METERS = 2.0;
     private static final double PREPARATORY_IMMINENT_THRESHOLD_SECONDS = 20.0;
     private static final double SINGLE_INSTRUCTION_THRESHOLD_SECONDS = 10.0;
     private static final double VERY_IMMINENT_THRESHOLD_SECONDS = 5.0;
@@ -50,4 +56,28 @@ final class TurnNotificationPlan {
         return timeToNextSeconds <= preparatoryAlertThresholdSeconds;
     }
 
+    /** A confirmed replacement may offer the last usable observation before a new junction. */
+    @Nullable
+    TurnEventPlanner.TurnSignal buildDueHandoffSignal(NavigationGuidanceHintSequence sequence, GeoJsonRoute route,
+            PolylineIndex index, PolylineIndex.Match match, float speedMps, float accuracyMeters,
+            boolean notified) {
+        var hint = sequence.nextHint();
+        if (notified || !matchesIncomingRoad(hint, match)) {
+            return null;
+        }
+        double target = sequence.nextAlongTrackMeters();
+        double distance = target - match.alongTrackMeters;
+        if (distance <= MIN_HANDOFF_NOTICE_METERS || TurnDistanceReliability.isInitialReliable(distance, accuracyMeters)) {
+            return null;
+        }
+        Double seconds = RouteTimeEstimator.estimateSecondsToAlongTrack(route, index, match.alongTrackMeters,
+                match.segmentIndex, target, speedMps);
+        return seconds != null && isClosestAlertDue(hint, seconds, distance, speedMps)
+                ? TurnEventPlanner.TurnSignal.imminent(hint, distance, seconds) : null;
+    }
+
+    private static boolean matchesIncomingRoad(@Nullable VoiceHint hint, PolylineIndex.Match match) {
+        return hint != null && hint.isRoadManeuver() && match.segmentIndex < hint.indexInTrack
+                && match.distanceToTrackMeters <= MAX_INCOMING_OFFSET_METERS;
+    }
 }
