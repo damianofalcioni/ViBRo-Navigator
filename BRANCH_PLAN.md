@@ -18,6 +18,16 @@ Run `./gradlew.bat complexityCheck lintFdroidDebug lintGplayDebug testFdroidDebu
 
 Replay CSVs and all verification logs are in `%TEMP%\vibro-generic-fixes`. No physical-device, vibration, or speech playback validation was performed.
 
+## Spoken-guidance review on `19079b8c`
+
+Compared `19079b8c` with `main` at `ffe48b9c`. No additional very high-impact regression was confirmed in the workflows below. Earlier open findings are unchanged.
+
+- Across 3,456 traffic-light, brief required-stop, and ride-through replays, 3,360 were comparable completions without a reroute. Where the branch still posted the turn at least 9 m ahead, no direction that finished at least 6 m ahead on `main` was lost or cut to less than 1 m of lead on the branch. Some alerts moved from after departure to before departure, but still played before the turn.
+- A separate 3,072-configuration comparison covered required stops on a straight road or at a junction. Among 2,896 comparable completions there was no branch-only loss of a spoken waypoint or destination confirmation, and no loss of a spoken turn by the same comparison thresholds.
+- In 768 reroute replays, 468 comparable replacements retained a turn notification at least 9 m ahead and had spoken the direction at least 6 m ahead on `main`. None lost advance speech or fell below 1 m of spoken lead on the branch. In six other cases, the branch interrupted the recalculation warning and did not finish a turn prompt before the junction; `main` did not finish its warning before the junction or speak that turn either. Those cases did not establish a new high-impact regression.
+
+Replay sources, CSVs, saved classpaths and comparison scripts are in `%TEMP%\vibro-19079b8c-review`. Run `vibro.navigator.nav.session.StopSpeechReview` with no arguments or with `stops`, and `vibro.navigator.nav.session.RerouteSpeechReview speech` with JVM option `-Dspeculate=true`. `compare.cjs` and `compare-reroute.cjs` summarize the results. The JVM harness uses the production playback policy on the branch with simulated utterance durations and audio focus; it does not measure phone speech or vibration. No production code changed. Lint and the existing test suites were not rerun.
+
 ## Route arrival review on `e1134396`
 
 Compared `codex/roundabout-compass-cue` at `e1134396` with `main` at `ffe48b9c`. Both new findings are in ordinary Route mode, not Round Trip, and neither uses a required waypoint or a beeline.
