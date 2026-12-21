@@ -27,7 +27,7 @@ final class NavigationBlockedRoadAction {
     ) {
         return started && !paused && !request.isRoundTrip()
                 && (request.isStraightLine()
-                ? straightLineState.hasActiveTarget(request)
+                ? straightLineState.canSkipIntermediateStop(request)
                 : !routeState.isDestinationReached());
     }
 
@@ -44,7 +44,7 @@ final class NavigationBlockedRoadAction {
             return NavigationBlockedRoadActionResult.none();
         }
         NavigationBlockedRoadActionResult result = request.isStraightLine()
-                ? skipStraightLineTarget(request)
+                ? skipStraightLineIntermediateStop(request)
                 : routeState.performBlockedRoadAction(lastFiltered, nowMs);
         if (result.isTargetSkipped()) {
             onTargetSkipped.run();
@@ -53,10 +53,10 @@ final class NavigationBlockedRoadAction {
     }
 
     @NonNull
-    private NavigationBlockedRoadActionResult skipStraightLineTarget(
+    private NavigationBlockedRoadActionResult skipStraightLineIntermediateStop(
             @NonNull NavigationRequest request
     ) {
-        return straightLineState.skipActiveTarget(request)
+        return straightLineState.skipIntermediateStop(request)
                 ? NavigationBlockedRoadActionResult.targetSkipped()
                 : NavigationBlockedRoadActionResult.none();
     }

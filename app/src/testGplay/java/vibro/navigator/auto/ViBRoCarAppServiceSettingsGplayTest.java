@@ -43,6 +43,7 @@ import vibro.navigator.nav.model.NavPauseStatus;
 import vibro.navigator.nav.model.NavProgressStatus;
 import vibro.navigator.nav.model.NavRouteStatus;
 import vibro.navigator.nav.model.NavState;
+import vibro.navigator.nav.presentation.NavStateComposer;
 
 @RunWith(RobolectricTestRunner.class)
 public class ViBRoCarAppServiceSettingsGplayTest {
@@ -126,6 +127,20 @@ public class ViBRoCarAppServiceSettingsGplayTest {
                 actions.stream().map(action -> action.getIcon().getIcon().getResId()).toList());
         assertTrue(actions.stream().allMatch(action -> action.getTitle() == null));
         assertEquals(Action.PAN, navigationTemplate.getMapActionStrip().getActions().get(0));
+    }
+
+    @Test
+    public void activeNavigationTemplateRemovesBlockedRoadWhenActionBecomesUnavailable() throws Exception {
+        ViBRoCarTemplates templates = new ViBRoCarTemplates(testCarContext(), () -> { });
+        NavState available = CarNavigationTestStates.active(false, false);
+        templates.build(available);
+        NavState unavailable = NavStateComposer.withBlockedRoadActionAvailable(available, false);
+
+        assertTrue(templates.requiresInvalidation(available, unavailable));
+        NavigationTemplate template = (NavigationTemplate) templates.build(unavailable);
+        assertEquals(List.of(R.drawable.ic_stop, R.drawable.ic_pause, R.drawable.ic_custom_light_theme_disabled),
+                template.getActionStrip().getActions().stream()
+                        .map(action -> action.getIcon().getIcon().getResId()).toList());
     }
 
     @Test
