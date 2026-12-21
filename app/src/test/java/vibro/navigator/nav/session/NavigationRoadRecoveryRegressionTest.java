@@ -11,6 +11,7 @@ import java.util.List;
 import org.junit.Test;
 
 import vibro.navigator.geo.LatLon;
+import vibro.navigator.nav.export.NavigationGpxTestSupport;
 import vibro.navigator.nav.format.TestNavigationTextResources;
 import vibro.navigator.nav.guidance.NavigationRerouteNotice;
 import vibro.navigator.nav.guidance.NavigationTurnEvent;
@@ -210,7 +211,7 @@ public class NavigationRoadRecoveryRegressionTest extends NavigationSessionRoute
             String gpx = NavigationSessionRouteExporter.export(TestNavigationTextResources.metric(), state,
                     new StraightLineNavigationState(), null, List.of(), request);
             assertNotNull(gpx);
-            return gpx.replaceAll("ViBRo-Navigator Export [^<]+", "ViBRo-Navigator Export");
+            return NavigationGpxTestSupport.withoutExportTimestamp(gpx);
         }
     }
 }

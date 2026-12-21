@@ -6,6 +6,12 @@ The user approved keeping the cue and favored route-following guidance for short
 
 Base is main at `158e0770`. Work on `codex/roundabout-compass-cue`. `GeoJsonRoundaboutParser` attaches a verified exit index to the BRouter voice hint. The beeline appender remaps bounds when inserting a stop before a roundabout and discards bounds if the inserted geometry interrupts it. `RoundaboutOrientationCue` applies the shared display policy. The specification covers the three geometry cases and Round Trip mode.
 
+## Background beeline recovery test fix
+
+`NavigationServiceRouteCallbackTest.rejectedBackgroundBeelineRecoveryDoesNotEmitOrReplaceRoute` intermittently compared GPX exports generated in different wall-clock seconds. The failure report differed only in the timestamped metadata, route, and track names. The test now compares the full GPX with only those generated timestamps normalized, using the same test helper as `NavigationRoadRecoveryRegressionTest`. Route geometry, GPS fix timestamps, and history still participate in the comparison. No production code or export naming behavior changed.
+
+Both Android lints and 20 focused tests per flavor passed. Run `./gradlew.bat lintFdroidDebug lintGplayDebug testFdroidDebugUnitTest <filters> testGplayDebugUnitTest <filters> --offline --continue --max-workers=3 --console=plain`, with `--tests '*NavigationServiceRouteCallbackTest' --tests '*NavigationRoadRecoveryRegressionTest' --tests '*NavigationRouteGpxExporterTest'` on each test task. Log: `%TEMP%\vibro-gpx-flake-fix.log`.
+
 ## Additional regression review on `79614801`
 
 Compared `79614801` with `main` at `ffe48b9c`, focusing on additional high-impact regressions in ordinary Route use. No new high-impact regression was confirmed in these raw-location JVM replays:

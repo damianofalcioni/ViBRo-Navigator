@@ -15,6 +15,7 @@ import java.util.Collections;
 import java.util.List;
 
 import vibro.navigator.geo.LatLon;
+import vibro.navigator.nav.export.NavigationGpxTestSupport;
 import vibro.navigator.nav.format.NavigationTextResources;
 import vibro.navigator.nav.format.TestNavigationTextResources;
 import vibro.navigator.nav.guidance.NavigationTurnEvent;
@@ -126,7 +127,7 @@ public class NavigationServiceRouteCallbackTest {
     @Test
     public void rejectedBackgroundBeelineRecoveryDoesNotEmitOrReplaceRoute() {
         NavigationSession session = sessionWithActiveRouteStartApproach();
-        String originalGpx = session.buildCurrentRouteGpx(TEXT_RESOURCES);
+        String originalGpx = currentGpxWithoutExportTimestamp(session);
         NavigationRouteRequestSnapshot speculative = requireSnapshot(session.speculativeRoutes().prepareRequest(
                 false,
                 NOW_MS + 3_000L,
@@ -157,7 +158,7 @@ public class NavigationServiceRouteCallbackTest {
         assertEquals(0, fastLocationRequester.calls);
         assertEquals(0, stateEmitter.calls);
         assertTrue(session.hasActiveRoute());
-        assertEquals(originalGpx, session.buildCurrentRouteGpx(TEXT_RESOURCES));
+        assertEquals(originalGpx, currentGpxWithoutExportTimestamp(session));
     }
 
     @Test
@@ -243,6 +244,12 @@ public class NavigationServiceRouteCallbackTest {
                 },
                 () -> NOW_MS + 3_000L
         );
+    }
+
+    private static String currentGpxWithoutExportTimestamp(NavigationSession session) {
+        String gpx = session.buildCurrentRouteGpx(TEXT_RESOURCES);
+        assertNotNull(gpx);
+        return NavigationGpxTestSupport.withoutExportTimestamp(gpx);
     }
 
     @NonNull
