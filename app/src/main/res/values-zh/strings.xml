@@ -30,7 +30,7 @@
     <string name="welcome_optional_access_body">• 仅在请求语音搜索时需要麦克风访问权限。</string>
     <string name="welcome_safety_title">安全与责任</string>
     <string name="welcome_safety_body">位置、路线和导航指示可能不准确或已过时。请勿盲目遵循。请始终留意道路、交通、标志及周围环境，遵守当地规则，并自行判断。操作应用前，请先在安全的地方停下。\n\n使用 ViBRo Navigator 的风险由您自行承担。在法律允许的范围内，开发者及贡献者不对因使用或依赖本应用而造成的人身伤害、财产损害、损失或其他后果承担责任。</string>
-    <string name="action_about">关于</string>
+    <string name="action_settings_and_about">设置和关于</string>
     <string name="action_start_navigation">开始导航</string>
     <string name="action_pause_navigation">暂停导航</string>
     <string name="action_resume_navigation">恢复导航</string>

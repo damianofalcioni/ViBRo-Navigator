@@ -30,7 +30,7 @@
     <string name="welcome_optional_access_body">• الوصول إلى الميكروفون مطلوب فقط إذا تم الطلب للبحث الصوتي.</string>
     <string name="welcome_safety_title">السلامة والمسؤولية</string>
     <string name="welcome_safety_body">قد يكون الموقع والمسارات والتعليمات غير دقيقة أو قديمة. لا تتبعها بشكل أعمى. انتبه دائماً إلى الطريق وحركة المرور واللافتات ومحيطك؛ والتزم بالقواعد المحلية واستخدم تقديرك الشخصي. توقف في مكان آمن قبل التفاعل مع التطبيق.\n\nتستخدم ViBRo Navigator على مسؤوليتك الخاصة. إلى الحد الذي يسمح به القانون، لا يتحمل المطور والمساهمون أي مسؤولية عن الإصابات أو الأضرار أو الخسائر أو أي عواقب أخرى تنشأ عن استخدام التطبيق أو الاعتماد عليه.</string>
-    <string name="action_about">حول</string>
+    <string name="action_settings_and_about">الإعدادات ومعلومات التطبيق</string>
     <string name="action_start_navigation">بدء التنقل</string>
     <string name="action_pause_navigation">إيقاف مؤقت للتنقل</string>
     <string name="action_resume_navigation">استئناف التنقل</string>

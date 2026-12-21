@@ -60,15 +60,17 @@
                 android:gravity="center_horizontal"
                 android:orientation="horizontal">
 
-            <ImageButton
-                android:id="@+id/aboutButton"
-                android:layout_width="72dp"
-                android:layout_height="72dp"
-                style="@style/Widget.ViBRoNavigator.IconButton"
-                android:contentDescription="@string/action_about"
-                android:padding="8dp"
-                android:scaleType="fitCenter"
-                android:src="@drawable/ic_logo_in_app" />
+                <ImageButton
+                    android:id="@+id/aboutButton"
+                    style="@style/Widget.ViBRoNavigator.IconButton"
+                    android:layout_width="72dp"
+                    android:layout_height="72dp"
+                    android:contentDescription="@string/action_settings_and_about"
+                    android:foreground="@drawable/ic_about_settings_badges"
+                    android:foregroundGravity="fill"
+                    android:padding="8dp"
+                    android:scaleType="fitCenter"
+                    android:src="@drawable/ic_logo_in_app" />
             </LinearLayout>
 
             <Spinner

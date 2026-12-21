@@ -34,7 +34,7 @@
     <string name="welcome_safety_title">Safety and responsibility</string>
     <string name="welcome_safety_body">Location, routes, and instructions may be inaccurate or outdated. Do not follow them blindly. Always watch the road, traffic, signs, and your surroundings; follow local rules and use your own judgment. Stop safely before interacting with the app.\n\nUse ViBRo Navigator at your own risk. To the extent permitted by law, the developer and contributors accept no liability for injuries, damage, losses, or other consequences arising from use of or reliance on the app.</string>
 
-    <string name="action_about">About</string>
+    <string name="action_settings_and_about">Settings and about</string>
     <string name="action_start_navigation">Start navigation</string>
     <string name="action_pause_navigation">Pause navigation</string>
     <string name="action_resume_navigation">Resume navigation</string>
