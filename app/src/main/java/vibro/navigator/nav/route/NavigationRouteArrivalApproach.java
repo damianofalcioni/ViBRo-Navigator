@@ -12,8 +12,10 @@ import vibro.navigator.nav.route.NavigationRouteMatchContinuity.ProgressWindow;
 /** Selects arrival geometry without changing the road match or confirming the stop. */
 public final class NavigationRouteArrivalApproach {
     private static final double TARGET_WINDOW_METERS = 25.0;
+    private static final double POSITION_SLACK_METERS = 4.0;
     private final NavigationArrivalApproachHistory history = new NavigationArrivalApproachHistory();
     private final NavigationArrivalCourseEvidence courseEvidence = new NavigationArrivalCourseEvidence();
+    private final NavigationArrivalReturnEvidence returnEvidence = new NavigationArrivalReturnEvidence();
     @Nullable private TerminalCandidate terminalCandidate;
     private boolean established;
 
@@ -21,6 +23,7 @@ public final class NavigationRouteArrivalApproach {
         interrupt();
         history.reset();
         courseEvidence.clear();
+        returnEvidence.reset();
     }
 
     public void interrupt() {
@@ -35,9 +38,13 @@ public final class NavigationRouteArrivalApproach {
         }
 
         public boolean contains(@Nullable PolylineIndex.Match match, float accuracy) {
-            return match != null && match.segmentIndex >= firstSegment
-                    && Math.abs(alongTrackMeters - match.alongTrackMeters) <= TARGET_WINDOW_METERS
+            return match != null && atTargetProgress(match)
                     && match.distanceToTrackMeters <= NavigationArrivalConfirmation.radiusMeters(accuracy);
+        }
+
+        boolean atTargetProgress(PolylineIndex.Match match) {
+            return match.segmentIndex >= firstSegment
+                    && Math.abs(alongTrackMeters - match.alongTrackMeters) <= TARGET_WINDOW_METERS;
         }
     }
 
@@ -51,12 +58,18 @@ public final class NavigationRouteArrivalApproach {
             return null;
         }
         var sample = new Sample(fix, nearest, roadMatch, accuracy, target, course, continuity.connectionWindow(fix));
+        var match = resolveApproach(index, sample, continuity);
+        var returned = returnEvidence.resolveReturn(index, sample, match);
+        return courseEvidence.eligibleMatch(sample, returned == null ? match : returned, returned != null);
+    }
+
+    @Nullable
+    private PolylineIndex.Match resolveApproach(PolylineIndex index, Sample sample, NavigationRouteMatchContinuity continuity) {
         if (sample.supportsPassageOfStop()) {
-            return courseEvidence.eligibleMatch(sample, nearest);
+            return sample.nearest;
         }
         var recovered = history.recover(index, sample);
-        var match = recovered != null ? recovered : matchedApproach(sample, continuity);
-        return courseEvidence.eligibleMatch(sample, match);
+        return recovered != null ? recovered : matchedApproach(sample, continuity);
     }
 
     @Nullable
@@ -135,6 +148,10 @@ public final class NavigationRouteArrivalApproach {
 
         boolean insideTargetRadius() {
             return distanceToTarget() <= NavigationArrivalConfirmation.radiusMeters(accuracy);
+        }
+
+        double positionAllowance() {
+            return Math.max(accuracy, fix.getAccuracy()) + POSITION_SLACK_METERS;
         }
 
         double distanceToTarget() {

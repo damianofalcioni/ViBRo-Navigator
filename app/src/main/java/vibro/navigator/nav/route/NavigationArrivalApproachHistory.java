@@ -15,7 +15,6 @@ final class NavigationArrivalApproachHistory {
     private static final long RECOVERY_GAP_MS = 65_000L;
     private static final double APPROACH_MARGIN_METERS = 125.0;
     private static final double APPROACH_TRAVEL_SECONDS = 20.0;
-    private static final double POSITION_SLACK_METERS = 4.0;
     private static final double MAX_ROUTE_REACH_SLACK_METERS = 12.0;
     @Nullable private Approach anchor;
     private boolean jumpedIntoApproach;
@@ -63,7 +62,7 @@ final class NavigationArrivalApproachHistory {
     }
 
     @Nullable
-    private static PolylineIndex.Match projectApproach(PolylineIndex index, NavigationLocation fix, Target target) {
+    static PolylineIndex.Match projectApproach(PolylineIndex index, NavigationLocation fix, Target target) {
         int first = Math.max(0, target.firstSegment());
         int start = target.lastApproachSegment();
         while (start > first && index.distanceAtPointIndex(start) > target.startMeters()) {
@@ -74,7 +73,7 @@ final class NavigationArrivalApproachHistory {
     }
 
     private static boolean fitsWithinPositionUncertainty(Sample sample, PolylineIndex.Match match) {
-        double positionAllowance = Math.max(sample.accuracy(), sample.fix().getAccuracy()) + POSITION_SLACK_METERS;
+        double positionAllowance = sample.positionAllowance();
         return match.distanceToTrackMeters <= Math.max(positionAllowance, sample.nearest().distanceToTrackMeters + 1.0);
     }
 

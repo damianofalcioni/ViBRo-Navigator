@@ -23,7 +23,7 @@ final class NavigationArrivalCourseEvidence {
     }
 
     @Nullable
-    PolylineIndex.Match eligibleMatch(Sample sample, @Nullable PolylineIndex.Match match) {
+    PolylineIndex.Match eligibleMatch(Sample sample, @Nullable PolylineIndex.Match match, boolean verifiedReturn) {
         if (!sample.insideTargetRadius()) {
             clear();
             return match;
@@ -35,10 +35,14 @@ final class NavigationArrivalCourseEvidence {
             rememberIfMeasured(sample);
             return null;
         }
-        if (match.distanceToTrackMeters <= ROAD_CENTER_METERS || sample.aligns(match)) {
+        if (clearsOpposition(sample, match)) {
             clear();
         }
-        return repeatedOpposition ? null : match;
+        return repeatedOpposition && !verifiedReturn ? null : match;
+    }
+
+    private static boolean clearsOpposition(Sample sample, PolylineIndex.Match match) {
+        return match.distanceToTrackMeters <= ROAD_CENTER_METERS || sample.aligns(match);
     }
 
     private void rememberIfMeasured(Sample sample) {
