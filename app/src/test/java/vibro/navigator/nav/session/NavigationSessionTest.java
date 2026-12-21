@@ -367,7 +367,7 @@ public class NavigationSessionTest {
     }
 
     @Test
-    public void straightLineBlockedRoadActionSkipsEachTargetWithoutArrivalEvents() {
+    public void straightLineBlockedRoadActionSkipsOnlyIntermediateStops() {
         NavigationTextResources context = TestNavigationTextResources.metric();
         NavigationSession session = new NavigationSession();
         session.loadRequest(new NavigationRequest(
@@ -405,14 +405,13 @@ public class NavigationSessionTest {
                 context.getString(R.string.format_stop_label, 1)
         ));
 
+        assertTrue(afterFirstSkip.routeStatus.blockedRoadActionAvailable);
         assertTrue(session.performBlockedRoadAction(nowMs + 2_000L).isTargetSkipped());
         assertEquals(2, session.components.straightLineState.nextStopIndexForDisplay());
-        assertTrue(session.performBlockedRoadAction(nowMs + 3_000L).isTargetSkipped());
-        assertTrue(session.components.straightLineState.isDestinationReachedForDisplay());
         assertFalse(session.canAddBlockedWaypoint());
-        assertFalse(session.performBlockedRoadAction(nowMs + 4_000L).isTargetSkipped());
+        assertEquals(NavigationBlockedRoadActionResult.none(), session.performBlockedRoadAction(nowMs + 3_000L));
 
-        NavState terminalState = NavigationSessionResourceAdapter.buildState(
+        NavState finalLegState = NavigationSessionResourceAdapter.buildState(
                 session,
                 context,
                 NavState.NO_DEADLINE,
@@ -421,11 +420,13 @@ public class NavigationSessionTest {
                 0.0,
                 null
         );
-        assertFalse(terminalState.routeStatus.blockedRoadActionAvailable);
-        assertEquals(
-                context.getString(R.string.nav_destination_reached),
-                terminalState.routeStatus.progress.destinationLine
-        );
+        assertFalse(finalLegState.routeStatus.blockedRoadActionAvailable);
+        assertTrue(finalLegState.routeStatus.progress.stopProgressBlock.isEmpty());
+        assertFalse(finalLegState.routeStatus.progress.travelEstimate.destinationReached);
+        assertTrue(finalLegState.routeStatus.progress.travelEstimate.distanceMeters > 300.0);
+        assertTrue(finalLegState.routeStatus.progress.destinationLine.contains(
+                context.getString(R.string.nav_destination_label)
+        ));
     }
 
     @Test
@@ -751,6 +752,7 @@ public class NavigationSessionTest {
                 locationWithSpeed(0.0, 0.002, nowMs + 46_000L, 2f),
                 nowMs + 46_000L
         );
+        assertFalse(session.canAddBlockedWaypoint());
         NavigationSessionResourceAdapter.onRawLocationChanged(
                 session,
                 context,

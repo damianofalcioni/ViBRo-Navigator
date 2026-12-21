@@ -153,7 +153,7 @@ final class StraightLineNavigationState {
                         ),
                         compassState,
                         null,
-                        hasActiveTarget(request)
+                        canSkipIntermediateStop(request)
                 ),
                 NavStateResourceComposer.buildGpsStatus(
                         snapshot.displaySpeedMps,
@@ -189,24 +189,16 @@ final class StraightLineNavigationState {
         beelineGuidance.reset();
     }
 
-    boolean hasActiveTarget(@NonNull NavigationRequest request) {
-        return StraightLineNavigationProgress.nextTarget(
-                request,
-                destinationReached,
-                nextStopIndex
-        ) != null;
+    boolean canSkipIntermediateStop(@NonNull NavigationRequest request) {
+        return !destinationReached && nextStopIndex < request.stops.size();
     }
 
-    boolean skipActiveTarget(@NonNull NavigationRequest request) {
-        arrivalConfirmation.reset();
-        if (!hasActiveTarget(request)) {
+    boolean skipIntermediateStop(@NonNull NavigationRequest request) {
+        if (!canSkipIntermediateStop(request)) {
             return false;
         }
-        if (nextStopIndex < request.stops.size()) {
-            nextStopIndex++;
-        } else {
-            destinationReached = true;
-        }
+        nextStopIndex++;
+        arrivalConfirmation.reset();
         beelineGuidance.reset();
         return true;
     }

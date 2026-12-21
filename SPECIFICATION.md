@@ -769,7 +769,7 @@ The navigation UI must show the following in large text:
 - The blocked-road button must live in the same bottom action row as the stop and pause/resume actions
 - The blocked-road action must be unavailable while navigation is paused so the app does not queue reroute changes against a suspended guidance session
 - In Route mode, while a route-start, native, or synthetic command `16` beeline is active, pressing the blocked-road button must skip that beeline target instead of adding a no-go point or recalculating for a blocked road. Guidance must advance immediately to the following beeline target or routed instruction.
-- In Straight Line mode, the blocked-road button must be available while a direct target is active. Pressing it must skip the current intermediate stop or final destination and immediately advance to the next direct target; skipping the final target must leave navigation in its terminal state.
+- In Straight Line mode, the blocked-road button can skip only the current intermediate stop, immediately advancing guidance to the next stop or the final destination. When no intermediate stops remain, the phone button must be disabled and the Android Auto action unavailable. Guidance to the final destination must continue until arrival is confirmed.
 - A manually skipped target must not emit a false reached-arrival notification. A skipped intermediate stop must be removed from the remaining-stop plan used by later route recalculations, while remaining part of the original requested-stop history for export.
 - While the button will skip a beeline target, its accessibility description must identify the action as `Skip beeline target`; outside beeline guidance it retains the normal blocked-road description and behavior.
 
