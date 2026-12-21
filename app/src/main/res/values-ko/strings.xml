@@ -332,6 +332,7 @@
     <string name="nav_directions_unavailable">예정된 경로 없음</string>
     <string name="title_nav_trip_stats">여행 통계</string>
     <string name="format_nav_trip_stats_details">경과 시간: %1$s\n거리: %2$s\n이동 시간: %3$s\n정지 시간: %4$s\n평균 속도: %5$s\n이동 평균 속도: %6$s\n최고 속도: %7$s\n화면 켬: %8$s\n화면 끔: %9$s\n사용한 배터리: %10$s\n배터리 감소: %11$s</string>
+    <string name="format_turn_preview_speech">그다음 %1$s.</string>
     <string name="speech_off_route_recalculating">경로 이탈. 경로 재계산 중</string>
     <string name="speech_off_route">경로 이탈</string>
     <string name="speech_wrong_direction_turn_back">잘못된 방향. 되돌아가세요</string>

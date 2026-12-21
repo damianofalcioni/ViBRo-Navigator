@@ -22,7 +22,7 @@ public final class TurnEventPlanner {
         @NonNull
         final List<TurnSignal> signals;
 
-        private Progress(
+        Progress(
                 int nextHintIdx,
                 boolean notified20,
                 boolean notified5,
@@ -52,27 +52,35 @@ public final class TurnEventPlanner {
         final VoiceHint hint;
         final double distanceMeters;
         final double timeSeconds;
+        final boolean preparatory;
 
-        private TurnSignal(@NonNull Type type, @NonNull VoiceHint hint, double distanceMeters, double timeSeconds) {
+        private TurnSignal(@NonNull Type type, @NonNull VoiceHint hint, double distanceMeters, double timeSeconds,
+                boolean preparatory) {
             this.type = type;
             this.hint = hint;
             this.distanceMeters = distanceMeters;
             this.timeSeconds = timeSeconds;
+            this.preparatory = preparatory;
         }
 
         @NonNull
         public static TurnSignal passed(@NonNull VoiceHint hint) {
-            return new TurnSignal(Type.PASSED, hint, 0.0, 0.0);
+            return new TurnSignal(Type.PASSED, hint, 0.0, 0.0, false);
         }
 
         @NonNull
         public static TurnSignal imminent(@NonNull VoiceHint hint, double distanceMeters, double timeSeconds) {
-            return new TurnSignal(Type.IMMINENT, hint, distanceMeters, timeSeconds);
+            return new TurnSignal(Type.IMMINENT, hint, distanceMeters, timeSeconds, false);
+        }
+
+        @NonNull
+        static TurnSignal preparatory(@NonNull VoiceHint hint, double distanceMeters, double timeSeconds) {
+            return new TurnSignal(Type.IMMINENT, hint, distanceMeters, timeSeconds, true);
         }
 
         @NonNull
         public static TurnSignal initial(@NonNull VoiceHint hint, double distanceMeters, double timeSeconds) {
-            return new TurnSignal(Type.INITIAL, hint, distanceMeters, timeSeconds);
+            return new TurnSignal(Type.INITIAL, hint, distanceMeters, timeSeconds, false);
         }
     }
 
@@ -313,6 +321,7 @@ public final class TurnEventPlanner {
                 notified20,
                 notified5,
                 alongTrackMeters,
+                currentSegmentIndex,
                 signals
         );
         AdvanceCursor cursor = new AdvanceCursor(
@@ -382,7 +391,9 @@ public final class TurnEventPlanner {
 
         boolean updatedNotified20 = cursor.notified20;
         boolean updatedNotified5 = cursor.notified5;
-        if (!cursor.notified5 && notificationPlan.isClosestAlertDue(timeToNextSeconds)) {
+        boolean closestDue = notificationPlan.isClosestAlertDue(next, timeToNextSeconds, distanceToNextMeters,
+                motionEstimate.speedMps);
+        if (!cursor.notified5 && closestDue) {
             updatedNotified20 = true;
             updatedNotified5 = true;
             signals.add(TurnSignal.imminent(next, distanceToNextMeters, timeToNextSeconds));
@@ -396,11 +407,11 @@ public final class TurnEventPlanner {
             );
         }
         NavigationGuidanceDecision.Reason reason = NavigationGuidanceDecision.pendingAlertReason(
-                notificationPlan.isClosestAlertDue(timeToNextSeconds), notificationPlan.isPreparatoryAlertDue(timeToNextSeconds),
+                closestDue, notificationPlan.isPreparatoryAlertDue(timeToNextSeconds),
                 cursor.notified5, cursor.notified20);
         if (!cursor.notified20 && notificationPlan.isPreparatoryAlertDue(timeToNextSeconds)) {
             updatedNotified20 = true;
-            signals.add(TurnSignal.imminent(next, distanceToNextMeters, timeToNextSeconds));
+            signals.add(TurnSignal.preparatory(next, distanceToNextMeters, timeToNextSeconds));
             reason = NavigationGuidanceDecision.Reason.PREPARATORY_ALERT;
         }
         return new Progress(
@@ -501,9 +512,9 @@ public final class TurnEventPlanner {
             float accuracyMeters
     ) {
         if (initialTurnNotificationSent
-                || hints.isEmpty()
                 || nextHintIdx < 0
-                || nextHintIdx >= hints.size()) {
+                || nextHintIdx >= hints.size()
+                || NavigationTurnManeuverCueState.isSyntheticArrivalHint(hints.get(nextHintIdx))) {
             return null;
         }
 

@@ -12,36 +12,25 @@ final class NavigationTurnManeuverCueState {
     private static final double TURN_CUE_NOTIFICATION_THRESHOLD_SECONDS = 5.0;
 
     @Nullable
-    private Integer activeTurnManeuverDegrees;
-    @Nullable
-    private Integer activeTurnManeuverTrackIndex;
+    private VoiceHint activeHint;
 
     void clear() {
-        activeTurnManeuverDegrees = null;
-        activeTurnManeuverTrackIndex = null;
+        activeHint = null;
     }
 
     @Nullable
-    Integer activeTurnManeuverDegrees() {
-        return activeTurnManeuverDegrees;
+    VoiceHint activeHint() {
+        return activeHint;
     }
 
-    @Nullable
-    Integer activeTurnManeuverTrackIndex() {
-        return activeTurnManeuverTrackIndex;
-    }
-
-    void update(@NonNull List<TurnEventPlanner.TurnSignal> signals) {
+    void update(@NonNull List<TurnEventPlanner.TurnSignal> signals, boolean singleInstructionMode) {
         for (TurnEventPlanner.TurnSignal signal : signals) {
-            update(signal);
+            update(signal, singleInstructionMode);
         }
     }
 
     void clearIfPassed(@NonNull PolylineIndex polylineIndex, double alongTrackMeters) {
-        if (activeTurnManeuverTrackIndex == null) {
-            return;
-        }
-        if (alongTrackMeters >= polylineIndex.distanceAtPointIndex(activeTurnManeuverTrackIndex)) {
+        if (activeHint != null && alongTrackMeters >= polylineIndex.distanceAtPointIndex(activeHint.indexInTrack)) {
             clear();
         }
     }
@@ -56,20 +45,21 @@ final class NavigationTurnManeuverCueState {
         return NavigationArrivalTurnEvents.intermediateArrival(trackIndex);
     }
 
-    private void update(@NonNull TurnEventPlanner.TurnSignal signal) {
+    private void update(@NonNull TurnEventPlanner.TurnSignal signal, boolean singleInstructionMode) {
         if (signal.type == TurnEventPlanner.TurnSignal.Type.PASSED) {
             clear();
             return;
         }
-        if (isClosestTurnNotification(signal)) {
-            activeTurnManeuverDegrees = signal.hint.angleDegrees;
-            activeTurnManeuverTrackIndex = signal.hint.indexInTrack;
+        if (isClosestTurnNotification(signal, singleInstructionMode)) {
+            activeHint = signal.hint;
         }
     }
 
-    private static boolean isClosestTurnNotification(@NonNull TurnEventPlanner.TurnSignal signal) {
+    private static boolean isClosestTurnNotification(@NonNull TurnEventPlanner.TurnSignal signal,
+            boolean singleInstructionMode) {
         return signal.type == TurnEventPlanner.TurnSignal.Type.IMMINENT
-                && signal.timeSeconds <= TURN_CUE_NOTIFICATION_THRESHOLD_SECONDS
+                && !signal.preparatory
+                && (!singleInstructionMode || signal.timeSeconds <= TURN_CUE_NOTIFICATION_THRESHOLD_SECONDS)
                 && Double.isFinite(signal.timeSeconds)
                 && !isSyntheticArrivalHint(signal.hint);
     }

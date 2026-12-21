@@ -19,6 +19,8 @@ final class NavigationRouteBeelineState {
     private int minimumRouteSegmentIndex = -1;
     @Nullable
     private Leg activeLeg;
+    @Nullable
+    private NavigationBeelineReturnApproach returnApproach;
 
     void reset() {
         legs = NavigationRouteBeelineLegs.empty();
@@ -26,6 +28,7 @@ final class NavigationRouteBeelineState {
         nextLegIndex = 0;
         minimumRouteSegmentIndex = -1;
         activeLeg = null;
+        returnApproach = null;
     }
 
     void onRouteApplied(@NonNull GeoJsonRoute route, @NonNull PolylineIndex polylineIndex) {
@@ -59,7 +62,11 @@ final class NavigationRouteBeelineState {
             @NonNull NavigationLocation location,
             double reachedRadiusMeters
     ) {
-        if (activeLeg == null || polylineIndex == null || distanceToTargetMeters(location) > reachedRadiusMeters) {
+        if (activeLeg == null || polylineIndex == null) {
+            return null;
+        }
+        double distance = distanceToTargetMeters(location);
+        if (!NavigationBeelineReturnApproach.allowsCompletion(returnApproach, location, distance, reachedRadiusMeters)) {
             return null;
         }
         Leg completed = activeLeg;
@@ -69,7 +76,8 @@ final class NavigationRouteBeelineState {
                 completed.targetTrackIndex
         );
         activeLeg = null;
-        activateFollowingLeg(completed.targetTrackIndex);
+        returnApproach = null;
+        activateFollowingLeg(completed, location);
         return matchAtTarget(completed);
     }
 
@@ -171,13 +179,14 @@ final class NavigationRouteBeelineState {
                 && routeMatch.alongTrackMeters <= targetDistance + reachedRadiusMeters);
     }
 
-    private void activateFollowingLeg(int completedTargetTrackIndex) {
+    private void activateFollowingLeg(Leg completed, NavigationLocation fix) {
         if (nextLegIndex >= legs.size()) {
             return;
         }
         Leg next = legs.get(nextLegIndex);
-        if (next.startTrackIndex == completedTargetTrackIndex) {
+        if (next.startTrackIndex == completed.targetTrackIndex) {
             activeLeg = next;
+            returnApproach = NavigationBeelineReturnApproach.after(completed, next, fix, distanceToTargetMeters(fix));
         }
     }
 

@@ -28,13 +28,21 @@ public final class NavStateCompassHeadingComposer {
         if (compass == null) {
             return base;
         }
-        NavCompassState updated = NavCompassHeadingRefresh.apply(compass, heading, accuracy,
-                base.pauseStatus.paused ? NavigationHeadingSource.UNKNOWN : source);
+        NavigationHeadingSource displayedSource = base.pauseStatus.paused ? NavigationHeadingSource.UNKNOWN : source;
+        Float reference = localRouteReference(compass, displayedSource);
+        Double displayedHeading = reference == null ? heading : Double.valueOf(reference.doubleValue());
+        NavCompassState updated = NavCompassHeadingRefresh.apply(compass, displayedHeading, accuracy, displayedSource);
         if (updated == compass) {
             return base;
         }
         return new NavState(new NavRouteStatus(base.routeStatus.guidance, base.routeStatus.progress,
                 updated, base.routeStatus.speedLimit, base.routeStatus.blockedRoadActionAvailable),
                 base.gpsStatus, base.pauseStatus, base.tripStatus);
+    }
+
+    @Nullable
+    public static Float localRouteReference(@NonNull NavCompassState compass, @NonNull NavigationHeadingSource source) {
+        return source == NavigationHeadingSource.ROUTE && compass.orientationCue != null
+                ? compass.orientationCue.routeReferenceHeadingDegrees : null;
     }
 }

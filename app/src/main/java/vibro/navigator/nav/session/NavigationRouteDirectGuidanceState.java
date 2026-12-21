@@ -7,6 +7,7 @@ import vibro.navigator.geo.LatLon;
 import vibro.navigator.nav.guidance.NavigationBeelineTurnRecovery;
 import vibro.navigator.nav.guidance.BeelineNotificationTracker;
 import vibro.navigator.nav.location.NavigationLocation;
+import vibro.navigator.nav.location.NavigationMotionState;
 import vibro.navigator.nav.route.GeoJsonRoute;
 import vibro.navigator.nav.route.PolylineIndex;
 import vibro.navigator.nav.route.RouteStartApproach;
@@ -15,12 +16,12 @@ final class NavigationRouteDirectGuidanceState {
     final NavigationBeelineRecoveryState recovery = new NavigationBeelineRecoveryState();
     final BeelineNotificationTracker notifications = new BeelineNotificationTracker();
     final NavigationBeelineTurnRecovery turnRecovery = new NavigationBeelineTurnRecovery();
+    final NavigationRoadEntryEvidence roadEntry = new NavigationRoadEntryEvidence();
     @NonNull
     private final RouteStartApproachState routeStartApproachState = new RouteStartApproachState();
     @NonNull
     private final NavigationRouteBeelineState routeBeelineState = new NavigationRouteBeelineState();
     private boolean routeStartApproachCompletionPending;
-    private boolean destinationManuallySkipped;
 
     void reset() {
         routeStartApproachState.reset();
@@ -28,8 +29,8 @@ final class NavigationRouteDirectGuidanceState {
         recovery.reset();
         notifications.reset();
         turnRecovery.clear();
+        roadEntry.clear();
         routeStartApproachCompletionPending = false;
-        destinationManuallySkipped = false;
     }
 
     void applyRouteStartApproach(
@@ -38,7 +39,7 @@ final class NavigationRouteDirectGuidanceState {
     ) {
         routeStartApproachState.apply(plan);
         routeStartApproachCompletionPending = false;
-        destinationManuallySkipped = false;
+        roadEntry.clear();
         recovery.onRouteApplied(allowRecovery);
         notifications.reset();
         turnRecovery.clear();
@@ -109,6 +110,16 @@ final class NavigationRouteDirectGuidanceState {
         return routeBeelineState.activateIfReached(routeMatch, location, reachedRadiusMeters);
     }
 
+    void beginRoadEntry(LatLon target, PolylineIndex.Match match, NavigationLocation fix, float accuracy, long nowMs) {
+        if (!isRouteBeelineActive()) {
+            roadEntry.begin(target, match, fix, accuracy, nowMs);
+        }
+    }
+
+    boolean guidesRoadOn(NavigationLocation fix, long nowMs) {
+        return !isRouteBeelineActive() && NavigationMotionState.isFresh(fix.getElapsedRealtimeOrTimeMs(), nowMs);
+    }
+
     boolean isRouteBeelineActive() {
         return routeBeelineState.isActive();
     }
@@ -130,14 +141,6 @@ final class NavigationRouteDirectGuidanceState {
         return location == null
                 ? null
                 : routeBeelineState.completeIfReached(location, Double.POSITIVE_INFINITY);
-    }
-
-    boolean isDestinationManuallySkipped() {
-        return destinationManuallySkipped;
-    }
-
-    void markDestinationManuallySkipped() {
-        destinationManuallySkipped = true;
     }
 
     @NonNull

@@ -332,6 +332,7 @@
     <string name="nav_directions_unavailable">No hay direcciones próximas</string>
     <string name="title_nav_trip_stats">Estadísticas del viaje</string>
     <string name="format_nav_trip_stats_details">Transcurrido: %1$s\nDistancia: %2$s\nTiempo en movimiento: %3$s\nTiempo detenido: %4$s\nVelocidad promedio: %5$s\nPromedio en movimiento: %6$s\nVelocidad máxima: %7$s\nPantalla encendida: %8$s\nPantalla apagada: %9$s\nBatería utilizada: %10$s\nCaída de batería: %11$s</string>
+    <string name="format_turn_preview_speech">Luego, %1$s.</string>
     <string name="speech_off_route_recalculating">Fuera de ruta. Recalculando</string>
     <string name="speech_off_route">Fuera de ruta</string>
     <string name="speech_wrong_direction_turn_back">Dirección incorrecta. Da la vuelta</string>

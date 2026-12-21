@@ -133,7 +133,7 @@ public final class PolylineIndex {
     }
 
     @Nullable
-    private Match matchAtOrAfterDistance(@NonNull LatLon point, double minimumAlongTrackMeters) {
+    Match matchAtOrAfterDistance(@NonNull LatLon point, double minimumAlongTrackMeters) {
         Match best = null;
         for (int i = 0; i < pts.size() - 1; i++) {
             double end = distanceAtPointIndex(i + 1);
@@ -171,7 +171,7 @@ public final class PolylineIndex {
     }
 
     @Nullable
-    private Match findBestMatchInRange(@NonNull LatLon p, int start, int end) {
+    Match findBestMatchInRange(@NonNull LatLon p, int start, int end) {
         Match best = null;
         for (int i = start; i <= end; i++) {
             Match candidate = projectToSegment(p, pts.get(i), pts.get(i + 1), i, 0.0);

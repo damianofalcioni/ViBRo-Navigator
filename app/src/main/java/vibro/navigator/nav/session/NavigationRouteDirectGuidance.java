@@ -88,6 +88,10 @@ final class NavigationRouteDirectGuidance {
         if (activeMatch != null || location == null) {
             return activeMatch;
         }
+        PolylineIndex.Match retainedMatch = geometryState.matchContinuity().retainedRoadMatch(location);
+        if (retainedMatch != null) {
+            return retainedMatch;
+        }
         PolylineIndex.Match fallbackMatch = geometryState.match(location, accuracyMeters);
         return fallbackMatch == null
                 ? null

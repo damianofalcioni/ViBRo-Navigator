@@ -33,9 +33,29 @@ public class NavigationReadyRouteNotificationTest {
         fixture.confirm();
         assertEquals(Collections.singletonList(TURN), fixture.foreground.posts);
         assertEquals(3, fixture.foreground.command);
+        assertEquals(1, fixture.foreground.speechStopsBeforeTurn);
         assertEquals(1, fixture.fastRequests);
         assertEquals("calculationMs=700 callbackWaitMs=100 confirmationWaitMs=200 applicationMs=0 totalMs=1050",
                 fixture.snapshot.timing.applicationCompleted());
+    }
+
+    @Test
+    public void readyReplacementInsideTheInitialAccuracyCircleAnnouncesTheDueTurn() {
+        verifyCloseReplacement(false);
+        verifyCloseReplacement(true);
+    }
+
+    private static void verifyCloseReplacement(boolean singleInstruction) {
+        var reference = new Fixture(singleInstruction);
+        reference.confirm();
+        var at = reference.session.getLastFilteredLocation();
+        // Four meters to the turn with reported 5 m accuracy, directly on its incoming road.
+        var fixture = new Fixture(singleInstruction);
+        fixture.deliver(Fixture.route(at.getLatitude(), at.getLongitude() + 4.0 / 111_320));
+        fixture.confirm();
+        assertEquals(Collections.singletonList(TURN), fixture.foreground.posts);
+        assertEquals(3, fixture.foreground.command);
+        assertEquals(1, fixture.fastRequests);
     }
 
     @Test
@@ -58,6 +78,7 @@ public class NavigationReadyRouteNotificationTest {
         assertEquals(0, fixture.fastRequests);
         fixture.deliver();
         assertEquals(Arrays.asList(WARNING, TURN), fixture.foreground.posts);
+        assertEquals(1, fixture.foreground.speechStopsBeforeTurn);
         assertEquals("calculationMs=700 callbackWaitMs=500 confirmationWaitMs=0 applicationMs=0 totalMs=1250",
                 fixture.snapshot.timing.applicationCompleted());
     }
@@ -171,9 +192,13 @@ public class NavigationReadyRouteNotificationTest {
         }
 
         void deliver() {
+            deliver(route(.0003));
+        }
+
+        void deliver(GeoJsonRoute replacement) {
             nowMs = confirmed ? 13_200 : 12_800;
             snapshot.timing.resultReceived();
-            callback.onRouteApplied(snapshot, route(.0003), 12_100);
+            callback.onRouteApplied(snapshot, replacement, 12_100);
         }
 
         void confirm() {
@@ -200,7 +225,11 @@ public class NavigationReadyRouteNotificationTest {
         }
 
         private static GeoJsonRoute route(double north) {
-            return new GeoJsonRoute(Arrays.asList(new LatLon(north, 0), new LatLon(north, .001), new LatLon(north, .003)),
+            return route(north, .001);
+        }
+
+        private static GeoJsonRoute route(double north, double turnLongitude) {
+            return new GeoJsonRoute(Arrays.asList(new LatLon(north, 0), new LatLon(north, turnLongitude), new LatLon(north, .003)),
                     Collections.singletonList(new VoiceHint(1, 3, 0, 222, -90)), 300, 333);
         }
     }
@@ -209,6 +238,11 @@ public class NavigationReadyRouteNotificationTest {
         private final List<String> posts = new ArrayList<>();
         private NavigationRerouteNotice notice;
         private int command;
+        private int speechStops;
+        private int speechStopsBeforeTurn;
+        @Override public void clearReplacedRouteSpeech() {
+            speechStops++;
+        }
         @Override public void sendOffRouteNotification(NavigationRerouteNotice notice) {
             posts.add(WARNING);
             this.notice = notice;
@@ -216,6 +250,7 @@ public class NavigationReadyRouteNotificationTest {
         @Override public void sendImminentTurnNotification(VoiceHint hint, double distance, double time) {
             posts.add(TURN);
             command = hint.command;
+            speechStopsBeforeTurn = speechStops;
         }
     }
 }

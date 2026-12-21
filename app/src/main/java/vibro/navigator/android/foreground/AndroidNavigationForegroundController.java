@@ -19,11 +19,12 @@ import vibro.navigator.android.intent.AndroidNavigationRequestIntentContract;
 import vibro.navigator.logging.AppLogger;
 import vibro.navigator.android.time.AndroidElapsedRealtimeClock;
 import vibro.navigator.main.MainActivity;
-import vibro.navigator.nav.directions.DirectionInfo;
 import vibro.navigator.nav.directions.VoiceHintMapper;
 import vibro.navigator.nav.foreground.NavigationForegroundController;
 import vibro.navigator.nav.format.NavigationTextFormatter;
+import vibro.navigator.nav.format.NavigationTurnFollowUpText;
 import vibro.navigator.nav.guidance.NavigationRerouteNotice;
+import vibro.navigator.nav.guidance.NavigationTurnPreview;
 import vibro.navigator.nav.guidance.NavigationWrongDirectionNotice;
 import vibro.navigator.nav.model.NavigationRequest;
 import vibro.navigator.nav.orientation.StationaryOrientationAdvisor;
@@ -94,9 +95,24 @@ public final class AndroidNavigationForegroundController implements NavigationFo
         if (!canSendNavigationNotification()) {
             return;
         }
-        DirectionInfo directionInfo = VoiceHintMapper.toDirection(hint);
-        String channelId = AndroidNavigationNotificationChannels.turnChannel(directionInfo.kind);
-        sendTurnNotification(hint, distanceMeters, timeSeconds, channelId);
+        String message = NavigationTextFormatter.formatTurnNotification(service, hint, distanceMeters, timeSeconds);
+        var direction = VoiceHintMapper.toDirection(hint).kind;
+        sendGuidanceNotification(service.getString(R.string.app_name), message,
+                AndroidNavigationNotificationChannels.turnChannel(direction),
+                AndroidNavigationNotificationChannels.legacyTurnVibration(direction));
+    }
+
+    @Override
+    public void sendTurnPreviewNotification(@NonNull NavigationTurnPreview preview) {
+        if (!canSendNavigationNotification()) {
+            return;
+        }
+        String first = NavigationTextFormatter.formatTurnNotification(service, preview.first(),
+                preview.firstDistanceMeters(), preview.firstTimeSeconds());
+        String next = NavigationTurnFollowUpText.format(service, preview.followUp());
+        var vibration = preview.vibrationDirection();
+        sendGuidanceNotification(first, next, AndroidNavigationNotificationChannels.turnChannel(vibration),
+                AndroidNavigationNotificationChannels.legacyTurnVibration(vibration));
     }
 
     @Override
@@ -109,28 +125,9 @@ public final class AndroidNavigationForegroundController implements NavigationFo
                 : NavigationService.CHANNEL_ID_TURN_LEFT;
         String message = NavigationTextFormatter.formatStationaryOrientationNotification(service, decision);
 
-        NotificationCompat.Builder builder = AndroidNavigationNotificationChannels.guidanceAlert(service, channelId);
-        if (builder == null) {
-            return;
-        }
-        builder.setSmallIcon(R.drawable.ic_notification)
-                .setContentTitle(service.getString(R.string.app_name))
-                .setContentText(message)
-                .setStyle(new NotificationCompat.BigTextStyle().bigText(message))
-                .setAutoCancel(true);
-
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) {
-            builder.setVibrate(decision.turnRight()
-                    ? AndroidNavigationNotificationChannels.rightVibrationPattern()
-                    : AndroidNavigationNotificationChannels.leftVibrationPattern());
-        }
-
-        NotificationManager notificationManager = (NotificationManager) service.getSystemService(Service.NOTIFICATION_SERVICE);
-        if (notificationManager == null) {
-            AppLogger.w(TAG, "NotificationManager unavailable, cannot send stationary orientation notification");
-            return;
-        }
-        postTransientNotification(notificationManager, builder.build());
+        long[] vibration = decision.turnRight() ? AndroidNavigationNotificationChannels.rightVibrationPattern()
+                : AndroidNavigationNotificationChannels.leftVibrationPattern();
+        sendGuidanceNotification(service.getString(R.string.app_name), message, channelId, vibration);
         AppLogger.i(TAG, "Sent stationary orientation notification message=" + message);
     }
 
@@ -157,28 +154,8 @@ public final class AndroidNavigationForegroundController implements NavigationFo
     }
 
     private void sendAlertNotification(@NonNull String title, @NonNull String message) {
-        NotificationCompat.Builder builder = AndroidNavigationNotificationChannels.guidanceAlert(
-                service, NavigationService.CHANNEL_ID_ALERT);
-        if (builder == null) {
-            return;
-        }
-        builder.setSmallIcon(R.drawable.ic_notification)
-                .setContentTitle(title)
-                .setContentText(message)
-                .setStyle(new NotificationCompat.BigTextStyle().bigText(message))
-                .setAutoCancel(true);
-
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) {
-            builder.setVibrate(AndroidNavigationNotificationChannels.genericAlertVibrationPattern());
-        }
-
-        NotificationManager notificationManager =
-                (NotificationManager) service.getSystemService(Service.NOTIFICATION_SERVICE);
-        if (notificationManager == null) {
-            AppLogger.w(TAG, "NotificationManager unavailable, cannot send alert notification");
-            return;
-        }
-        postTransientNotification(notificationManager, builder.build());
+        sendGuidanceNotification(title, message, NavigationService.CHANNEL_ID_ALERT,
+                AndroidNavigationNotificationChannels.genericAlertVibrationPattern());
     }
 
     @NonNull
@@ -229,36 +206,28 @@ public final class AndroidNavigationForegroundController implements NavigationFo
         return enabled;
     }
 
-    private void sendTurnNotification(
-            @NonNull VoiceHint hint,
-            double distanceMeters,
-            double timeSeconds,
-            @NonNull String channelId
-    ) {
-        DirectionInfo directionInfo = VoiceHintMapper.toDirection(hint);
-        String message = NavigationTextFormatter.formatTurnNotification(service, hint, distanceMeters, timeSeconds);
-
+    private void sendGuidanceNotification(String title, String message, String channelId, long[] legacyVibration) {
         NotificationCompat.Builder builder = AndroidNavigationNotificationChannels.guidanceAlert(service, channelId);
         if (builder == null) {
             return;
         }
         builder.setSmallIcon(R.drawable.ic_notification)
-                .setContentTitle(service.getString(R.string.app_name))
+                .setContentTitle(title)
                 .setContentText(message)
                 .setStyle(new NotificationCompat.BigTextStyle().bigText(message))
                 .setAutoCancel(true);
 
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) {
-            builder.setVibrate(AndroidNavigationNotificationChannels.legacyTurnVibration(directionInfo.kind));
+            builder.setVibrate(legacyVibration);
         }
 
         NotificationManager notificationManager = (NotificationManager) service.getSystemService(Service.NOTIFICATION_SERVICE);
         if (notificationManager == null) {
-            AppLogger.w(TAG, "NotificationManager unavailable, cannot send turn notification");
+            AppLogger.w(TAG, "NotificationManager unavailable, cannot send guidance notification");
             return;
         }
         postTransientNotification(notificationManager, builder.build());
-        AppLogger.d(TAG, "Sent turn notification channel=" + channelId
+        AppLogger.d(TAG, "Sent guidance notification channel=" + channelId
                 + " notificationId=" + NavigationService.NOTIFICATION_ID_TURN
                 + " message=" + message);
     }

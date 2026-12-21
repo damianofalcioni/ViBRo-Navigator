@@ -332,6 +332,7 @@
     <string name="nav_directions_unavailable">Brak nadchodzących wskazówek</string>
     <string name="title_nav_trip_stats">Statystyki podróży</string>
     <string name="format_nav_trip_stats_details">Czas upłynął: %1$s\nOdległość: %2$s\nCzas w ruchu: %3$s\nCzas postoju: %4$s\nŚrednia prędkość: %5$s\nŚrednia w ruchu: %6$s\nMaksymalna prędkość: %7$s\nEkran włączony: %8$s\nEkran wyłączony: %9$s\nZużycie baterii: %10$s\nSpadek baterii: %11$s</string>
+    <string name="format_turn_preview_speech">Następnie %1$s.</string>
     <string name="speech_off_route_recalculating">Poza trasą. Przeliczanie</string>
     <string name="speech_off_route">Poza trasą</string>
     <string name="speech_wrong_direction_turn_back">Zły kierunek. Zawróć</string>

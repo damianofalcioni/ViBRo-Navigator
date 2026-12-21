@@ -50,7 +50,7 @@ final class NavigationBeelineCompletionPolicy {
         if (target == null || !intermediate.isCurrentTarget(target)) {
             return;
         }
-        Integer reached = intermediate.reachedTrackIndex(location, accuracy, nowMs);
+        Integer reached = intermediate.reachedDirectTarget(location, accuracy, nowMs);
         if (reached != null) {
             // Advance the required-stop barrier before considering another leg.
             // Its next target must gather its own independently timed confirmation.
@@ -66,9 +66,9 @@ final class NavigationBeelineCompletionPolicy {
                     !state.isRouteBeelineActive());
         }
         if (arrival.isDestinationReached(location, accuracy, completed.match, nowMs)) {
-            return NavigationRouteEvaluation.keepRoute(turnState.onDestinationReached(route), -1L, true);
+            return NavigationRouteEvaluation.destinationReached(turnState.onDestinationReached(route), true);
         }
-        Integer reached = intermediate.reachedTrackIndex(location, accuracy, nowMs);
+        Integer reached = intermediate.reachedAtRoadBoundary(location, accuracy, nowMs, completed.match);
         return reached == null ? null : NavigationRouteEvaluation.keepRoute(
                 turnState.onIntermediateDestinationReached(reached), DIRECT_GUIDANCE_INTERVAL_MS,
                 !state.isRouteBeelineActive());

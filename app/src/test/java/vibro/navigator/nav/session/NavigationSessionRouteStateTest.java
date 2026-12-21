@@ -25,6 +25,7 @@ import vibro.navigator.nav.compass.CompassRouteGeometry;
 import vibro.navigator.nav.format.NavigationTextResources;
 import vibro.navigator.nav.format.TestNavigationTextResources;
 import vibro.navigator.nav.route.GeoJsonRoute;
+import vibro.navigator.nav.route.PolylineIndex;
 import vibro.navigator.nav.route.VoiceHint;
 
 import org.junit.Test;
@@ -654,30 +655,18 @@ public class NavigationSessionRouteStateTest extends NavigationSessionRouteState
                 0f,
                 500L
         );
-        state.evaluateLocation(
-                location(0.0, 0.0005, 2_000L),
-                1f,
-                5f,
-                90.0,
-                2_000L,
-                0L
-        );
-        state.evaluateLocation(
-                location(0.000005, 0.000005, 3_000L),
-                1f,
-                5f,
-                225.0,
-                3_000L,
-                0L
-        );
+        // Ride the loop rather than teleporting from the outbound road to the finish.
+        var track = new PolylineIndex(loopRoute.track);
+        double end = track.totalLengthMeters();
+        long time = 2_000L;
+        for (double along = 12; along < end - 14; along += 12, time += 3_000L) {
+            var p = track.pointAtDistance(along);
+            state.evaluateLocation(location(p.lat, p.lon, time), 4f, 5f, null, time, 0L);
+        }
+        state.evaluateLocation(location(0.000005, 0.000005, time), 0f, 5f, null, time, 0L);
+        time += 3_000L;
         NavigationRouteEvaluation arrivalEvaluation = state.evaluateLocation(
-                location(0.000005, 0.000005, 6_000L),
-                1f,
-                5f,
-                225.0,
-                6_000L,
-                0L
-        );
+                location(0.000005, 0.000005, time), 0f, 5f, null, time, 0L);
 
         assertEquals(1, arrivalEvaluation.turnEvents.size());
         assertEquals(100, arrivalEvaluation.turnEvents.get(0).hint.command);

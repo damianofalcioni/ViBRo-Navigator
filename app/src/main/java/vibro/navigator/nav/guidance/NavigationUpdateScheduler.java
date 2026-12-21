@@ -7,6 +7,7 @@ import vibro.navigator.nav.route.GeoJsonRoute;
 import vibro.navigator.nav.route.PolylineIndex;
 import vibro.navigator.nav.route.VoiceHint;
 import vibro.navigator.nav.location.NavigationLocation;
+import vibro.navigator.nav.location.NavigationLocationController;
 
 public final class NavigationUpdateScheduler {
 
@@ -39,6 +40,10 @@ public final class NavigationUpdateScheduler {
     public void recordLocationQuality(NavigationLocation location, float accuracy) {
         qualityLocation = new NavigationLocation(location);
         qualityLocation.setAccuracy(accuracy);
+    }
+
+    double earliestApproachSeconds(double distanceMeters, float speedMps, long nowMs) {
+        return NavigationAcquisitionQuality.earliestApproachSeconds(distanceMeters, speedMps, qualityLocation, nowMs);
     }
 
     public long suggestUpdateInterval(
@@ -129,18 +134,21 @@ public final class NavigationUpdateScheduler {
         }
         long qualityCapMs = NavigationAcquisitionQuality.limit(MAX_UPDATE_INTERVAL_MS,
                 Math.max(0, targetAlongTrackMeters - alongTrackMeters), speedMps, qualityLocation, nowMs);
-        return qualityLimitedInterval(intervalFromTimeToTarget(timeToNextSeconds), qualityCapMs, nowMs);
-    }
-
-    private long qualityLimitedInterval(long routeIntervalMs, long qualityCapMs, long nowMs) {
+        long routeIntervalMs = intervalFromTimeToTarget(timeToNextSeconds);
         long recoveredCapMs = qualityRecovery.limit(qualityCapMs, qualityLocation, nowMs);
         intervalReason = NavigationGuidanceDiagnostics.limitingIntervalReason(
                 intervalReason, routeIntervalMs, qualityCapMs, recoveredCapMs);
         return Math.min(routeIntervalMs, recoveredCapMs);
     }
 
-    long applyPostManeuverIntervalRamp(long suggestedIntervalMs, boolean passedInstruction, long nowMs) {
-        long intervalMs = postManeuverIntervalRamp.apply(suggestedIntervalMs, passedInstruction, nowMs);
+    long resolveRouteInterval(long suggestedIntervalMs, boolean passedInstruction, long nowMs,
+            @Nullable String fastIntervalReason) {
+        long intervalMs = postManeuverIntervalRamp.resolve(
+                suggestedIntervalMs, passedInstruction, nowMs, fastIntervalReason != null);
+        if (fastIntervalReason != null) {
+            intervalReason = fastIntervalReason;
+            return intervalMs;
+        }
         if (intervalMs < suggestedIntervalMs) {
             intervalReason = "post_maneuver_ramp";
         }
@@ -256,21 +264,33 @@ public final class NavigationUpdateScheduler {
 
     private static final class PostManeuverIntervalRamp {
         private boolean active;
+        private boolean pollingFastForManeuvers;
         private long currentMaximumIntervalMs = MIN_UPDATE_INTERVAL_MS;
         private long currentBucketStartedAtMs;
 
         void reset() {
             active = false;
+            pollingFastForManeuvers = false;
             currentMaximumIntervalMs = MIN_UPDATE_INTERVAL_MS;
             currentBucketStartedAtMs = 0L;
         }
 
-        long apply(long suggestedIntervalMs, boolean passedInstruction, long nowMs) {
+        long resolve(long suggestedIntervalMs, boolean passedInstruction, long nowMs, boolean pollFast) {
+            if (pollFast) {
+                pollingFastForManeuvers = true;
+                return Math.min(suggestedIntervalMs, NavigationLocationController.STARTUP_UPDATE_INTERVAL_MS);
+            }
+            boolean restartRamp = passedInstruction || pollingFastForManeuvers;
+            pollingFastForManeuvers = false;
+            return apply(suggestedIntervalMs, restartRamp, nowMs);
+        }
+
+        private long apply(long suggestedIntervalMs, boolean restartRamp, long nowMs) {
             if (suggestedIntervalMs <= 0L) {
                 reset();
                 return suggestedIntervalMs;
             }
-            if (passedInstruction) {
+            if (restartRamp) {
                 return restart(suggestedIntervalMs, nowMs);
             }
             if (!active) {

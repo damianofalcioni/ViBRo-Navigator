@@ -48,6 +48,11 @@ public final class NavigationSessionHeadingResolver {
         routeHeadingFallback.reset();
     }
 
+    void rememberDisplayedRouteHeading(double headingDegrees) {
+        lastHeading = new Selection(headingDegrees, lastHeading.headingAccuracyDegrees, NavigationHeadingSource.ROUTE);
+        lastTravelHeading = lastHeading;
+    }
+
     private void synchronizeMotion() {
         if (motionRevision != locationState.motionRevision()) {
             routeHeadingFallback.reset();
@@ -134,18 +139,16 @@ public final class NavigationSessionHeadingResolver {
             boolean beelineGuidance
     ) {
         if (!beelineGuidance) {
-            return routeHeadingDegrees != null && Double.isFinite(routeHeadingDegrees)
-                    ? selectRouteHeading(location, nowMs, routeHeadingDegrees) : noRouteHeading();
+            if (routeHeadingDegrees != null && Double.isFinite(routeHeadingDegrees)) {
+                return selectRouteHeading(location, nowMs, routeHeadingDegrees);
+            }
+            routeHeadingFallback.reset();
+            return Selection.none();
         }
         routeHeadingFallback.reset();
         long ageMs = nowMs - location.getElapsedRealtimeOrTimeMs();
         return ageMs >= 0L && ageMs <= MAX_LIVE_TRAVEL_HEADING_AGE_MS
                 ? selectLocationHeading(location) : Selection.none();
-    }
-
-    private Selection noRouteHeading() {
-        routeHeadingFallback.reset();
-        return Selection.none();
     }
 
     private Selection selectRouteHeading(NavigationLocation location, long nowMs, double routeHeading) {

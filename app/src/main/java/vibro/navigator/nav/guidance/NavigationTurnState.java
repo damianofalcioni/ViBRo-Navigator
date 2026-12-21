@@ -6,6 +6,7 @@ import androidx.annotation.Nullable;
 import vibro.navigator.geo.LatLon;
 import vibro.navigator.nav.route.GeoJsonRoute;
 import vibro.navigator.nav.route.PolylineIndex;
+import vibro.navigator.nav.route.VoiceHint;
 import vibro.navigator.nav.location.NavigationLocation;
 
 import java.util.List;
@@ -16,6 +17,7 @@ public final class NavigationTurnState {
     private final NavigationGuidanceHintSequence guidanceHints = new NavigationGuidanceHintSequence();
     private final NavigationTurnManeuverCueState maneuverCueState = new NavigationTurnManeuverCueState();
     private final NavigationGuidanceDiagnostics diagnostics = new NavigationGuidanceDiagnostics();
+    private final NavigationCloseManeuvers closeManeuvers = new NavigationCloseManeuvers();
 
     private int nextHintIdx;
     private int routeHintCount;
@@ -41,14 +43,20 @@ public final class NavigationTurnState {
         startupIntervalRampPending = false;
         updateScheduler.resetPostManeuverIntervalRamp();
         maneuverCueState.clear();
+        closeManeuvers.reset();
     }
 
     public int getNextHintIdx() {
         return nextHintIdx;
     }
 
-    public void recordLocationQuality(NavigationLocation location, float accuracy) {
+    public void recordLocation(NavigationLocation location, float accuracy, boolean stationary, boolean moving, long nowMs) {
         updateScheduler.recordLocationQuality(location, accuracy);
+        closeManeuvers.recordMotion(location, stationary, moving, nowMs);
+    }
+
+    public void onGuidancePaused() {
+        closeManeuvers.onGuidancePaused();
     }
 
     public boolean isDestinationReached() {
@@ -60,23 +68,9 @@ public final class NavigationTurnState {
     }
 
     @Nullable
-    public Integer getActiveTurnManeuverDegrees() {
-        return maneuverCueState.activeTurnManeuverDegrees();
-    }
-
-    @Nullable
-    public Integer getActiveTurnManeuverTrackIndex() {
-        return maneuverCueState.activeTurnManeuverTrackIndex();
-    }
-
-    @Nullable
-    public Integer getNextTurnManeuverDegrees() {
-        return guidanceHints.nextTurnManeuverDegrees();
-    }
-
-    @Nullable
-    public Integer getNextTurnManeuverTrackIndex() {
-        return guidanceHints.nextTurnManeuverTrackIndex();
+    public VoiceHint maneuverCueHint(boolean showNextManeuverCue, @NonNull PolylineIndex index, double alongTrack) {
+        VoiceHint active = maneuverCueState.activeHint();
+        return active != null || !showNextManeuverCue ? active : guidanceHints.nextTurnManeuverHint(index, alongTrack);
     }
 
     @NonNull
@@ -148,7 +142,11 @@ public final class NavigationTurnState {
             long fastChecksUntilMs,
             boolean singleInstructionMode
     ) {
-        TurnEventPlanner.Progress progress = turnEventPlanner.advance(
+        var notificationPlan = TurnNotificationPlan.from(singleInstructionMode);
+        var travel = new NavigationCloseManeuvers.Travel(route, polylineIndex, alongTrackMeters, currentSegmentIndex,
+                RouteMotionEstimate.withAcceleration(speedMps, accelerationMps2));
+        float alertSpeedMps = closeManeuvers.closePairSpeed(guidanceHints, travel, canAnnounce);
+        var progress = turnEventPlanner.advance(
                 route,
                 polylineIndex,
                 guidanceHints.hints(),
@@ -158,27 +156,28 @@ public final class NavigationTurnState {
                 notified5,
                 alongTrackMeters,
                 currentSegmentIndex,
-                speedMps,
+                alertSpeedMps,
                 accelerationMps2,
                 canAdvance,
                 canAnnounce,
-                TurnNotificationPlan.from(singleInstructionMode)
+                notificationPlan
         );
         guidanceHints.advanceTo(progress.nextHintIdx);
         syncNextRouteHintIndex(route);
+        progress = closeManeuvers.reconcileProgress(progress, maneuverCueState, singleInstructionMode);
         notified20 = progress.notified20;
         notified5 = progress.notified5;
-        maneuverCueState.update(progress.signals);
         if (canAdvance) {
             maneuverCueState.clearIfPassed(polylineIndex, alongTrackMeters);
             clearIntermediateDestinationReachedIfPassed(polylineIndex, alongTrackMeters);
         }
+        VoiceHint nextHint = guidanceHints.nextHint();
         long naturalUpdateIntervalMs = updateScheduler.suggestUpdateInterval(
                 nowMs,
                 fastChecksUntilMs,
                 route,
                 polylineIndex,
-                guidanceHints.nextHint(),
+                nextHint,
                 guidanceHints.nextAlongTrackMeters(),
                 alongTrackMeters,
                 currentSegmentIndex,
@@ -193,14 +192,22 @@ public final class NavigationTurnState {
                 & !startupIntervalRampTriggered
                 & !progress.advancedPastInstruction;
         boolean restartIntervalRamp = progress.advancedPastInstruction | startupIntervalRampTriggered;
-        long suggestedUpdateIntervalMs = updateScheduler.applyPostManeuverIntervalRamp(
+        long suggestedUpdateIntervalMs = updateScheduler.resolveRouteInterval(
                 naturalUpdateIntervalMs,
                 restartIntervalRamp,
-                nowMs
+                nowMs,
+                closeManeuvers.fastIntervalReason(guidanceHints, route, polylineIndex, alongTrackMeters,
+                        currentSegmentIndex, RouteMotionEstimate.withAcceleration(speedMps, accelerationMps2), progress,
+                        updateScheduler.earliestApproachSeconds(progress.decision.distanceMeters, speedMps, nowMs),
+                        NavigationAcquisitionQuality.approachingIntermediateStop(guidanceHints, alongTrackMeters,
+                                distance -> updateScheduler.earliestApproachSeconds(distance, speedMps, nowMs)),
+                        notificationPlan)
         );
+        var events = closeManeuvers.turnEvents(progress, guidanceHints, route, polylineIndex, alongTrackMeters,
+                currentSegmentIndex, alertSpeedMps, canAdvance && canAnnounce, nowMs);
         diagnostics.record(progress.decision, suggestedUpdateIntervalMs, updateScheduler.intervalReason(),
-                canAnnounce, progress.signals.size(), nowMs);
-        return new Progress(NavigationTurnSignalEvents.convert(progress.signals), suggestedUpdateIntervalMs);
+                canAnnounce, events.size(), nowMs);
+        return new Progress(events, suggestedUpdateIntervalMs);
     }
 
     @NonNull
@@ -225,6 +232,7 @@ public final class NavigationTurnState {
         startupIntervalRampPending = true;
         updateScheduler.resetPostManeuverIntervalRamp();
         maneuverCueState.clear();
+        closeManeuvers.reset();
         return buildInitialTurnEventIfNeeded(
                 route,
                 polylineIndex,
@@ -251,6 +259,7 @@ public final class NavigationTurnState {
         startupIntervalRampPending = false;
         updateScheduler.resetPostManeuverIntervalRamp();
         maneuverCueState.clear();
+        closeManeuvers.reset();
         return NavigationTurnManeuverCueState.destinationArrival(route.track.size() - 1);
     }
 
@@ -264,6 +273,7 @@ public final class NavigationTurnState {
         startupIntervalRampPending = false;
         updateScheduler.resetPostManeuverIntervalRamp();
         maneuverCueState.clear();
+        closeManeuvers.reset();
         guidanceHints.advancePastIntermediateDestination(trackIndex);
         syncNextRouteHintIndex();
         return NavigationTurnManeuverCueState.intermediateArrival(trackIndex);
@@ -297,6 +307,20 @@ public final class NavigationTurnState {
         return buildInitialTurn(route, polylineIndex, match.alongTrackMeters, match.segmentIndex, speedMps, accuracyMeters);
     }
 
+    /** On a replacement, a fresh position on the incoming road can have just one chance for the due turn. */
+    public List<NavigationTurnEvent> announceDueTurnAtRouteHandoff(GeoJsonRoute route, PolylineIndex index,
+            PolylineIndex.Match match, float speedMps, float accuracyMeters, boolean singleInstructionMode) {
+        var signal = TurnNotificationPlan.from(singleInstructionMode).buildDueHandoffSignal(
+                guidanceHints, route, index, match, speedMps, accuracyMeters, notified5);
+        if (signal == null) {
+            return noTurnEvents();
+        }
+        notified20 = true;
+        notified5 = true;
+        maneuverCueState.update(java.util.Collections.singletonList(signal), singleInstructionMode);
+        return recordInitialEvents(NavigationTurnSignalEvents.single(signal));
+    }
+
     public void deferInitialTurn() {
         initialTurnDeferred = true;
     }
@@ -322,11 +346,7 @@ public final class NavigationTurnState {
 
     private List<NavigationTurnEvent> buildInitialTurn(GeoJsonRoute route, PolylineIndex polylineIndex,
             double alongTrackMeters, int segmentIndex, float speedMps, float accuracyMeters) {
-        var hint = guidanceHints.nextHint();
-        if (initialTurnNotificationSent || hint == null || NavigationTurnManeuverCueState.isSyntheticArrivalHint(hint)) {
-            return noTurnEvents();
-        }
-        TurnEventPlanner.TurnSignal initialSignal = turnEventPlanner.buildInitialSignal(
+        var initialSignal = turnEventPlanner.buildInitialSignal(
                 route,
                 polylineIndex,
                 guidanceHints.hints(),
@@ -338,12 +358,15 @@ public final class NavigationTurnState {
                 speedMps,
                 accuracyMeters
         );
-        if (initialSignal == null) {
-            return noTurnEvents();
+        return recordInitialEvents(NavigationTurnSignalEvents.single(initialSignal));
+    }
+
+    private List<NavigationTurnEvent> recordInitialEvents(List<NavigationTurnEvent> events) {
+        if (!events.isEmpty()) {
+            initialTurnNotificationSent = true;
+            initialTurnDeferred = false;
         }
-        initialTurnNotificationSent = true;
-        initialTurnDeferred = false;
-        return NavigationTurnSignalEvents.single(initialSignal);
+        return events;
     }
 
     private void syncNextRouteHintIndex(@NonNull GeoJsonRoute route) {

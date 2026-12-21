@@ -332,6 +332,7 @@
     <string name="nav_directions_unavailable">Geen aankomende routeaanwijzingen</string>
     <string name="title_nav_trip_stats">Reisstatistieken</string>
     <string name="format_nav_trip_stats_details">Verstreken: %1$s\nAfstand: %2$s\nBewegende tijd: %3$s\nStilstaan tijd: %4$s\nGemiddelde snelheid: %5$s\nGemiddelde beweging: %6$s\nMaximale snelheid: %7$s\nScherm aan: %8$s\nScherm uit: %9$s\nBatterij gebruikt: %10$s\nBatterij daling: %11$s</string>
+    <string name="format_turn_preview_speech">Daarna %1$s.</string>
     <string name="speech_off_route_recalculating">Buiten route. Herberekenen</string>
     <string name="speech_off_route">Buiten de route</string>
     <string name="speech_wrong_direction_turn_back">Verkeerde richting. Keer om</string>

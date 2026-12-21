@@ -55,8 +55,13 @@ public final class RouteDeviationPolicy {
             @Nullable Double actualBearingDegrees,
             double expectedBearingDegrees
     ) {
-        double safeAccuracyMeters = accuracyMeters > 0.0 ? accuracyMeters : DEFAULT_ACCURACY_METERS;
-        double offTrackThresholdMeters = resolveOffTrackThresholdMeters(safeAccuracyMeters);
+        return evaluate(distanceToTrackMeters, accuracyMeters, actualBearingDegrees, expectedBearingDegrees,
+                accuracyMeters);
+    }
+
+    Decision evaluate(double distanceToTrackMeters, double accuracyMeters, @Nullable Double actualBearingDegrees,
+            double expectedBearingDegrees, double bearingAccuracyMeters) {
+        double offTrackThresholdMeters = resolveOffTrackThresholdMeters(safeAccuracy(accuracyMeters));
         if (distanceToTrackMeters > offTrackThresholdMeters) {
             return new Decision(
                     Reason.OFF_TRACK,
@@ -78,7 +83,7 @@ public final class RouteDeviationPolicy {
                     null
             );
         }
-        if (safeAccuracyMeters > MAX_TRUSTED_BEARING_ACCURACY_METERS) {
+        if (safeAccuracy(bearingAccuracyMeters) > MAX_TRUSTED_BEARING_ACCURACY_METERS) {
             return new Decision(
                     Reason.NONE,
                     distanceToTrackMeters,
@@ -108,6 +113,10 @@ public final class RouteDeviationPolicy {
                 actualBearingDegrees,
                 bearingDiffDegrees
         );
+    }
+
+    private static double safeAccuracy(double accuracyMeters) {
+        return accuracyMeters > 0.0 ? accuracyMeters : DEFAULT_ACCURACY_METERS;
     }
 
     public static double resolveOffTrackThresholdMeters(double accuracyMeters) {

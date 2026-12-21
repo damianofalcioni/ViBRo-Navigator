@@ -8,6 +8,7 @@ import vibro.navigator.nav.route.VoiceHint;
 
 final class TurnHintAdvancePolicy {
     private static final double PASSED_HINT_BUFFER_METERS = 5.0;
+    private static final double OUTGOING_ROAD_BUFFER_METERS = 1.0;
 
     private TurnHintAdvancePolicy() {
     }
@@ -20,6 +21,7 @@ final class TurnHintAdvancePolicy {
             boolean notified20,
             boolean notified5,
             double alongTrackMeters,
+            int currentSegmentIndex,
             @NonNull List<TurnEventPlanner.TurnSignal> signals
     ) {
         int updatedHintIdx = nextHintIdx;
@@ -31,7 +33,11 @@ final class TurnHintAdvancePolicy {
                 break;
             }
             double hintAlongTrackMetersValue = hintAlongTrackMeters.get(updatedHintIdx);
-            boolean passed = hasPassedHint(hintAlongTrackMetersValue, alongTrackMeters);
+            var hint = hints.get(updatedHintIdx);
+            boolean onOutgoingRoad = hint.isRoadManeuver() && !hint.isRoundabout()
+                    && currentSegmentIndex >= hint.indexInTrack && hasFollowingRoadTurn(hints, updatedHintIdx);
+            boolean passed = alongTrackMeters >= hintAlongTrackMetersValue + PASSED_HINT_BUFFER_METERS
+                    || (onOutgoingRoad && alongTrackMeters > hintAlongTrackMetersValue + OUTGOING_ROAD_BUFFER_METERS);
             boolean retired = shouldRetireAlreadyNotifiedHint(
                     hintAlongTrackMetersValue,
                     alongTrackMeters,
@@ -40,9 +46,7 @@ final class TurnHintAdvancePolicy {
             if (!passed && !retired) {
                 break;
             }
-            if (passed) {
-                signals.add(TurnEventPlanner.TurnSignal.passed(hints.get(updatedHintIdx)));
-            }
+            signals.add(TurnEventPlanner.TurnSignal.passed(hints.get(updatedHintIdx)));
             advancedPastInstruction = true;
             updatedHintIdx++;
             updatedNotified20 = false;
@@ -51,11 +55,8 @@ final class TurnHintAdvancePolicy {
         return new Result(updatedHintIdx, updatedNotified20, updatedNotified5, advancedPastInstruction);
     }
 
-    private static boolean hasPassedHint(
-            double hintAlongTrackMeters,
-            double alongTrackMeters
-    ) {
-        return alongTrackMeters >= hintAlongTrackMeters + PASSED_HINT_BUFFER_METERS;
+    private static boolean hasFollowingRoadTurn(List<VoiceHint> hints, int current) {
+        return current + 1 < hints.size() && hints.get(current + 1).isRoadManeuver();
     }
 
     private static boolean shouldRetireAlreadyNotifiedHint(

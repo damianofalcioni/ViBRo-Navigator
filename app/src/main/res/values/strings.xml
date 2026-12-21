@@ -387,6 +387,7 @@
     <string name="nav_instruction_separator" translatable="false">" - "</string>
     <string name="format_turn_notification" translatable="false">%1$s %2$s - %3$s - %4$s</string>
     <string name="format_turn_speech" translatable="false">%1$s, %2$s</string>
+    <string name="format_turn_preview_speech">Then %1$s.</string>
     <string name="speech_off_route_recalculating">Off route. Recalculating</string>
     <string name="speech_off_route">Off route</string>
     <string name="speech_wrong_direction_turn_back">Wrong direction. Turn back</string>

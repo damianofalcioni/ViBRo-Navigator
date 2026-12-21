@@ -9,6 +9,7 @@ import vibro.navigator.nav.location.NavigationLocation;
 import vibro.navigator.nav.guidance.RouteDeviationPolicy;
 
 final class NavigationRouteGeometryMetrics {
+    private static final double ROUND_TRIP_FINISH_WINDOW_METERS = 25.0;
     private NavigationRouteGeometryMetrics() {
     }
 
@@ -55,5 +56,14 @@ final class NavigationRouteGeometryMetrics {
             return route.trackLengthMeters;
         }
         return polylineIndex == null ? 0.0 : polylineIndex.totalLengthMeters();
+    }
+
+    static boolean isNearRouteEnd(PolylineIndex index, @Nullable PolylineIndex.Match match, double radiusMeters) {
+        return match != null && match.alongTrackMeters >= finishStartMeters(index, radiusMeters)
+                && match.distanceToTrackMeters <= radiusMeters;
+    }
+
+    static double finishStartMeters(PolylineIndex index, double radiusMeters) {
+        return Math.max(0.0, index.totalLengthMeters() - Math.max(radiusMeters, ROUND_TRIP_FINISH_WINDOW_METERS));
     }
 }

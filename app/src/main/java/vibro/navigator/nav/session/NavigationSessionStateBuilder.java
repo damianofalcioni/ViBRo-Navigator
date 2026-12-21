@@ -183,6 +183,7 @@ final class NavigationSessionStateBuilder {
         baseState = NavStateResourceComposer.withPauseState(textResources, baseState, paused);
         baseState = NavStateCompassHeadingComposer.withHeading(baseState, snapshot.headingDegrees,
                 snapshot.headingAccuracyDegrees, snapshot.headingSource);
+        rememberDisplayedRouteHeading(baseState);
         return NavStateComposer.withTripStatus(baseState, tripStatsTracker.snapshot());
     }
 
@@ -203,12 +204,26 @@ final class NavigationSessionStateBuilder {
                 displayHeadingAccuracyDegrees,
                 nowMs
         );
-        return NavStateCompassHeadingComposer.withHeading(
+        NavState display = NavStateCompassHeadingComposer.withHeading(
                 base,
                 heading.headingDegrees,
                 heading.headingAccuracyDegrees,
                 heading.headingSource
         );
+        rememberDisplayedRouteHeading(display);
+        return display;
+    }
+
+    private void rememberDisplayedRouteHeading(@NonNull NavState display) {
+        var compass = display.routeStatus.compassState;
+        if (compass == null) {
+            return;
+        }
+        Float localHeading = NavStateCompassHeadingComposer.localRouteReference(compass, compass.displayMode.headingSource);
+        if (localHeading != null) {
+            // Hold the heading the rider was seeing when they stop.
+            headingResolver.rememberDisplayedRouteHeading(localHeading);
+        }
     }
 
     @NonNull

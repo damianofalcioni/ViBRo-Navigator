@@ -9,6 +9,18 @@ import vibro.navigator.nav.route.VoiceHint;
 public interface NavigationAlertSpeaker {
     void speakTurn(@NonNull VoiceHint hint, double timeSeconds);
 
+    default void speakPreparatoryTurn(@NonNull VoiceHint hint, double timeSeconds) {
+        speakTurn(hint, timeSeconds);
+    }
+
+    void speakTurnPreview(@NonNull VoiceHint hint, double timeSeconds);
+
+    void speakTurnUnlessPreviewFinished(@NonNull VoiceHint hint, double timeSeconds, boolean preparatory);
+
+    void onTurnPassed(@NonNull VoiceHint hint);
+
+    void clearReplacedRouteSpeech();
+
     void speakStationaryOrientation(@NonNull StationaryOrientationAdvisor.Decision decision);
 
     void speakOffRoute(@NonNull NavigationRerouteNotice rerouteNotice);

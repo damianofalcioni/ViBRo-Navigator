@@ -1,9 +1,7 @@
 package vibro.navigator.nav.voice;
 
 import android.content.Context;
-import android.os.Bundle;
 import android.speech.tts.TextToSpeech;
-import android.speech.tts.UtteranceProgressListener;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
@@ -13,6 +11,8 @@ import vibro.navigator.nav.guidance.NavigationRerouteNotice;
 import vibro.navigator.nav.orientation.StationaryOrientationAdvisor;
 import vibro.navigator.nav.route.VoiceHint;
 import vibro.navigator.settings.AppSettings;
+import vibro.navigator.nav.voice.NavigationSpeechPlayback.Kind;
+import vibro.navigator.nav.voice.NavigationSpeechPlayback.Utterance;
 
 public final class NavigationManeuverSpeaker implements NavigationAlertSpeaker {
     private static final String TAG = "NavManeuverSpeaker";
@@ -20,69 +20,110 @@ public final class NavigationManeuverSpeaker implements NavigationAlertSpeaker {
     @NonNull
     private final Context appContext;
     @NonNull
-    private final NavigationSpeechAudioFocus audioFocus;
+    private final NavigationSpeechPlayback playback;
     @NonNull
     private final NavigationManeuverVoiceApplier voiceApplier;
+    private final PendingSpeech pending = new PendingSpeech();
     @Nullable
     private TextToSpeech tts;
-    @Nullable
-    private String pendingUtterance;
     private boolean initCallbackReceived;
     private boolean ready;
     private int initStatus = TextToSpeech.ERROR;
-    private int utteranceSequence;
 
     public NavigationManeuverSpeaker(@NonNull Context context) {
         appContext = context.getApplicationContext();
-        audioFocus = new NavigationSpeechAudioFocus(appContext);
+        playback = new NavigationSpeechPlayback(appContext);
         voiceApplier = new NavigationManeuverVoiceApplier(appContext);
         prepareEngineIfEnabled();
     }
 
     @Override
     public void speakTurn(@NonNull VoiceHint hint, double timeSeconds) {
-        speakUtterance(NavigationManeuverSpeechFormatter.formatTurnSpeech(appContext, hint, timeSeconds));
+        speakRoadInstruction(hint, timeSeconds, Kind.IMMEDIATE);
+    }
+
+    @Override
+    public void speakPreparatoryTurn(@NonNull VoiceHint hint, double timeSeconds) {
+        speakRoadInstruction(hint, timeSeconds, Kind.PREPARATORY);
+    }
+
+    @Override
+    public void speakTurnPreview(@NonNull VoiceHint hint, double timeSeconds) {
+        speakUtterance(Utterance.roadInstruction(
+                NavigationManeuverSpeechFormatter.formatTurnPreview(appContext, hint), Kind.FOLLOW_UP, hint, timeSeconds));
+    }
+
+    @Override
+    public void speakTurnUnlessPreviewFinished(@NonNull VoiceHint hint, double timeSeconds, boolean preparatory) {
+        speakUtterance(new Utterance(NavigationManeuverSpeechFormatter.formatTurnSpeech(appContext, hint, timeSeconds),
+                preparatory ? Kind.PREPARATORY : Kind.IMMEDIATE, hint, timeSeconds, true));
+    }
+
+    private void speakRoadInstruction(VoiceHint hint, double timeSeconds, Kind kind) {
+        speakUtterance(Utterance.roadInstruction(
+                NavigationManeuverSpeechFormatter.formatTurnSpeech(appContext, hint, timeSeconds), kind, hint, timeSeconds));
     }
 
     @Override
     public void speakStationaryOrientation(@NonNull StationaryOrientationAdvisor.Decision decision) {
-        speakUtterance(NavigationManeuverSpeechFormatter.formatStationaryOrientationSpeech(appContext, decision));
+        speakImmediate(NavigationManeuverSpeechFormatter.formatStationaryOrientationSpeech(appContext, decision));
     }
 
     @Override
     public void speakOffRoute(@NonNull NavigationRerouteNotice rerouteNotice) {
-        speakUtterance(NavigationManeuverSpeechFormatter.formatOffRouteSpeech(appContext, rerouteNotice));
+        speakUtterance(new Utterance(NavigationManeuverSpeechFormatter.formatOffRouteSpeech(appContext, rerouteNotice),
+                rerouteNotice.routeRecalculationExpected ? Kind.OFF_ROUTE_WARNING : Kind.IMMEDIATE));
     }
 
     @Override
     public void speakWrongDirection() {
-        speakUtterance(NavigationManeuverSpeechFormatter.formatWrongDirectionSpeech(appContext));
+        speakImmediate(NavigationManeuverSpeechFormatter.formatWrongDirectionSpeech(appContext));
     }
 
-    private void speakUtterance(@NonNull String utterance) {
+    private void speakImmediate(@NonNull String utterance) {
+        speakUtterance(new Utterance(utterance, Kind.IMMEDIATE));
+    }
+
+    private synchronized void speakUtterance(@NonNull Utterance utterance) {
         if (!AppSettings.isManeuverSpeechEnabled(appContext)) {
-            pendingUtterance = null;
             stop();
             releaseEngine();
             return;
         }
-        if (utterance.isEmpty()) {
+        if (!pending.offer(utterance)) {
             return;
         }
-        pendingUtterance = utterance;
         prepareEngineIfEnabled();
         speakPendingIfReady();
     }
 
-    public void stop() {
-        pendingUtterance = null;
+    @Override
+    public synchronized void onTurnPassed(@NonNull VoiceHint hint) {
+        playback.onTurnPassed(hint);
+        pending.onTurnPassed(hint);
+    }
+
+    @Override
+    public synchronized void clearReplacedRouteSpeech() {
+        pending.clearReplacedRouteSpeech();
+        if (playback.clearReplacedRouteSpeech()) {
+            stopEngine();
+        }
+    }
+
+    public synchronized void stop() {
+        pending.clear();
+        playback.reset();
+        stopEngine();
+    }
+
+    private void stopEngine() {
         if (tts != null) {
             tts.stop();
         }
-        audioFocus.abandonFocus();
     }
 
-    public void shutdown() {
+    public synchronized void shutdown() {
         stop();
         releaseEngine();
     }
@@ -103,7 +144,7 @@ public final class NavigationManeuverSpeaker implements NavigationAlertSpeaker {
         }
     }
 
-    private void onTextToSpeechInit(int status) {
+    private synchronized void onTextToSpeechInit(int status) {
         initStatus = status;
         initCallbackReceived = true;
         handleTextToSpeechInitIfReady();
@@ -118,74 +159,19 @@ public final class NavigationManeuverSpeaker implements NavigationAlertSpeaker {
             releaseEngine();
             return;
         }
-        configureEngineAudio();
+        playback.configureEngine(tts);
         ready = true;
         speakPendingIfReady();
     }
 
     private void speakPendingIfReady() {
-        if (!ready || tts == null || pendingUtterance == null) {
+        if (!ready || tts == null || pending.isEmpty()) {
             return;
         }
-        if (!voiceApplier.applyConfiguredVoice(tts, this::restartEngine, this::clearPendingUtterance)) {
+        if (!voiceApplier.applyConfiguredVoice(tts, this::restartEngine, pending::clear)) {
             return;
         }
-        if (!audioFocus.requestTransientMayDuckFocus()) {
-            pendingUtterance = null;
-            AppLogger.w(TAG, "Audio focus unavailable for maneuver speech");
-            return;
-        }
-        String utterance = pendingUtterance;
-        pendingUtterance = null;
-        int result = tts.speak(
-                utterance,
-                TextToSpeech.QUEUE_FLUSH,
-                new Bundle(),
-                "maneuver-" + (++utteranceSequence)
-        );
-        if (result == TextToSpeech.ERROR) {
-            audioFocus.abandonFocus();
-            AppLogger.w(TAG, "TextToSpeech failed to speak maneuver utterance");
-        }
-    }
-
-    private void configureEngineAudio() {
-        if (tts == null) {
-            return;
-        }
-        int attributesResult = tts.setAudioAttributes(audioFocus.audioAttributes());
-        if (attributesResult == TextToSpeech.ERROR) {
-            AppLogger.w(TAG, "TextToSpeech rejected navigation audio attributes");
-        }
-        int listenerResult = tts.setOnUtteranceProgressListener(new UtteranceProgressListener() {
-            @Override
-            public void onStart(String utteranceId) {
-            }
-
-            @Override
-            public void onDone(String utteranceId) {
-                audioFocus.abandonFocus();
-            }
-
-            @Override
-            @SuppressWarnings("deprecation")
-            public void onError(String utteranceId) {
-                audioFocus.abandonFocus();
-            }
-
-            @Override
-            public void onError(String utteranceId, int errorCode) {
-                audioFocus.abandonFocus();
-            }
-
-            @Override
-            public void onStop(String utteranceId, boolean interrupted) {
-                audioFocus.abandonFocus();
-            }
-        });
-        if (listenerResult == TextToSpeech.ERROR) {
-            AppLogger.w(TAG, "TextToSpeech rejected maneuver progress listener");
-        }
+        pending.play(tts, playback);
     }
 
     private void restartEngine() {
@@ -193,12 +179,8 @@ public final class NavigationManeuverSpeaker implements NavigationAlertSpeaker {
         prepareEngineIfEnabled();
     }
 
-    private void clearPendingUtterance() {
-        pendingUtterance = null;
-    }
-
     private void releaseEngine() {
-        audioFocus.abandonFocus();
+        playback.reset();
         if (tts != null) {
             tts.shutdown();
             tts = null;
@@ -207,5 +189,60 @@ public final class NavigationManeuverSpeaker implements NavigationAlertSpeaker {
         initCallbackReceived = false;
         initStatus = TextToSpeech.ERROR;
         voiceApplier.reset();
+    }
+
+    /** Keeps the current turn ahead of its preview while the speech engine starts. */
+    private static final class PendingSpeech {
+        @Nullable private Utterance first;
+        @Nullable private Utterance preview;
+
+        boolean isEmpty() {
+            return first == null;
+        }
+
+        boolean offer(Utterance utterance) {
+            if (!utterance.canReplace(first)) {
+                return false;
+            }
+            if (utterance.kind() == Kind.FOLLOW_UP && first != null) {
+                preview = utterance;
+            } else {
+                first = utterance;
+                preview = null;
+            }
+            return true;
+        }
+
+        void onTurnPassed(VoiceHint hint) {
+            if (preview != null && preview.maneuver() == hint) {
+                preview = null;
+            }
+            if (first != null && first.maneuver() == hint) {
+                first = preview;
+                preview = null;
+            }
+        }
+
+        void clearReplacedRouteSpeech() {
+            if (first != null && first.kind() != Kind.OFF_ROUTE_WARNING) {
+                first = null;
+            }
+            preview = null;
+        }
+
+        void clear() {
+            first = null;
+            preview = null;
+        }
+
+        void play(TextToSpeech tts, NavigationSpeechPlayback playback) {
+            Utterance current = first;
+            Utterance followUp = preview;
+            clear();
+            playback.speak(tts, current);
+            if (followUp != null) {
+                playback.speak(tts, followUp);
+            }
+        }
     }
 }

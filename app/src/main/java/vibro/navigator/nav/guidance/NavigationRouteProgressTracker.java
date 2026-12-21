@@ -7,11 +7,14 @@ import java.util.ArrayDeque;
 import java.util.Arrays;
 import java.util.Objects;
 import vibro.navigator.nav.location.NavigationLocation;
+import vibro.navigator.nav.route.NavigationRouteBearingAmbiguity;
+import vibro.navigator.nav.route.NavigationRouteMatchContinuity;
+import vibro.navigator.nav.route.PolylineIndex;
 
 public final class NavigationRouteProgressTracker {
 
     private static final long MAX_ACCURACY_SAMPLE_AGE_MS = 5_000L;
-    private static final long MAX_DIRECTION_PROGRESS_SAMPLE_AGE_MS = 10_000L;
+    public static final long MAX_DIRECTION_PROGRESS_SAMPLE_AGE_MS = 10_000L;
 
     private final ArrayDeque<AccuracySample> recentAccuracySamples = new ArrayDeque<>();
     private final ArrayDeque<RouteProgressSample> recentAlongTrackSamples = new ArrayDeque<>();
@@ -20,9 +23,13 @@ public final class NavigationRouteProgressTracker {
 
     public void reset() {
         recentAccuracySamples.clear();
+        clearRoadProgress();
+        motionProvider = null;
+    }
+
+    private void clearRoadProgress() {
         recentAlongTrackSamples.clear();
         etaHistory.reset();
-        motionProvider = null;
     }
 
     public double rememberAndResolveSmoothedAccuracyMeters(float accuracyMeters, long nowMs) {
@@ -62,8 +69,7 @@ public final class NavigationRouteProgressTracker {
     private void recordProvider(@Nullable String provider) {
         if (motionProvider != null && !Objects.equals(motionProvider, provider)) {
             // A correction between provider coordinate frames is not route progress.
-            recentAlongTrackSamples.clear();
-            etaHistory.reset();
+            clearRoadProgress();
         }
         motionProvider = provider;
     }
@@ -71,6 +77,17 @@ public final class NavigationRouteProgressTracker {
     @NonNull
     public DirectionAssessment assessDirection(double alongTrackMeters, long nowMs) {
         return assessDirection(alongTrackMeters, nowMs, Long.MIN_VALUE);
+    }
+
+    public DirectionAssessment assessRoadDirection(PolylineIndex index, NavigationLocation fix,
+            PolylineIndex.Match match, double accuracy, @Nullable Double actualBearing, long nowMs,
+            NavigationRouteMatchContinuity continuity, int lastEligibleSegment) {
+        if (continuity.roadMatchReanchored()) {
+            clearRoadProgress();
+            return DirectionAssessment.unknown();
+        }
+        return NavigationRouteBearingAmbiguity.resolve(index, fix, match, accuracy, actualBearing,
+                assessDirection(match.alongTrackMeters, nowMs), continuity, lastEligibleSegment);
     }
 
     @NonNull

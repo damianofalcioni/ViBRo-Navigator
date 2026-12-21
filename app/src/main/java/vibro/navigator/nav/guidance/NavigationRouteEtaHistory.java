@@ -85,6 +85,18 @@ public final class NavigationRouteEtaHistory {
     public GuidanceTiming resolveForGuidance(NavigationLocation location, PolylineIndex.Match match, float accuracy,
             boolean confirmedMoving, @Nullable Double actualBearingDegrees, long nowMs, boolean recoveryEligible,
             NavigationRouteDeviationHandler.Decision deviation) {
+        return resolveForGuidance(location, match, accuracy, confirmedMoving, actualBearingDegrees, nowMs,
+                recoveryEligible, deviation, false);
+    }
+
+    public GuidanceTiming resolveForGuidance(NavigationLocation location, PolylineIndex.Match match, float accuracy,
+            boolean confirmedMoving, @Nullable Double actualBearingDegrees, long nowMs, boolean recoveryEligible,
+            NavigationRouteDeviationHandler.Decision deviation, boolean roadMatchReanchored) {
+        if (roadMatchReanchored) {
+            boolean stable = deviation.isStableOnRouteSample();
+            return new GuidanceTiming(RouteMotionEstimate.speedOnly(
+                    NavigationAcquisitionQuality.trustworthyNativeSpeedMps(location)), stable, stable);
+        }
         var estimate = resolve(location, match.alongTrackMeters, accuracy, confirmedMoving, nowMs);
         boolean stable = deviation.isStableOnRouteSample();
         boolean bearingHold = deviation.isBearingDirectionPending();
@@ -113,7 +125,14 @@ public final class NavigationRouteEtaHistory {
                 && match.distanceToTrackMeters <= RouteDeviationPolicy.resolveOffTrackThresholdMeters(accuracy);
     }
 
-    public record GuidanceTiming(RouteMotionEstimate estimate, boolean canAdvance, boolean canAnnounce) { }
+    public record GuidanceTiming(RouteMotionEstimate estimate, boolean canAdvance, boolean canAnnounce) {
+        public GuidanceTiming withConnectedTurn(NavigationRouteDeviationHandler.Decision deviation, boolean forward) {
+            // Position-derived course can lag through a bend. Guide from the connected road without
+            // promoting the observation to stable progress or putting recovery speed in live ETA.
+            return !canAnnounce && forward && deviation.isBearingDirectionPending()
+                    ? new GuidanceTiming(RouteMotionEstimate.speedOnly(0f), true, true) : this;
+        }
+    }
 
     private boolean reversesLatestProgress(long measuredMs, double alongMeters) {
         return !samples.isEmpty() && measuredMs > samples.peekLast().timeMs

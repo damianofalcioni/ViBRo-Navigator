@@ -332,6 +332,7 @@
     <string name="nav_directions_unavailable">No hi ha pròximes direccions</string>
     <string name="title_nav_trip_stats">Estadístiques del viatge</string>
     <string name="format_nav_trip_stats_details">Transcorregut: %1$s\nDistància: %2$s\nTemps en moviment: %3$s\nTemps estacionari: %4$s\nVelocitat mitjana: %5$s\nMitjana en moviment: %6$s\nVelocitat màxima: %7$s\nPantalla encesa: %8$s\nPantalla apagada: %9$s\nBateria consumida: %10$s\nCaiguda de bateria: %11$s</string>
+    <string name="format_turn_preview_speech">Després, %1$s.</string>
     <string name="speech_off_route_recalculating">Fora de ruta. Recalculant</string>
     <string name="speech_off_route">Fora de ruta</string>
     <string name="speech_wrong_direction_turn_back">Direcció incorrecta. Torna enrere</string>

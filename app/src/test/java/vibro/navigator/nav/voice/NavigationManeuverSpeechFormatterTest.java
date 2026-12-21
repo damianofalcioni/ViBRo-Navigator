@@ -36,6 +36,12 @@ public class NavigationManeuverSpeechFormatterTest {
     }
 
     @Test
+    public void imminentRoundaboutSpeechStartsWithTheExitInstruction() {
+        assertEquals("Roundabout, exit 3", NavigationManeuverSpeechFormatter.formatTurnSpeech(
+                RESOURCES, new VoiceHint(0, 13, 3, 0.0, 0), 1.2));
+    }
+
+    @Test
     public void formatTurnSpeech_usesSingularSeconds() {
         String message = NavigationManeuverSpeechFormatter.formatTurnSpeech(
                 RESOURCES,

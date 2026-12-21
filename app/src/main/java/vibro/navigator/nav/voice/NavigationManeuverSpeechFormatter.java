@@ -9,6 +9,7 @@ import java.util.Locale;
 import vibro.navigator.R;
 import vibro.navigator.nav.format.AndroidNavigationTextResources;
 import vibro.navigator.nav.format.NavigationOrientationDegreeFormatter;
+import vibro.navigator.nav.format.NavigationTurnFollowUpText;
 import vibro.navigator.nav.format.NavigationTextResources;
 import vibro.navigator.nav.directions.DirectionInfo;
 import vibro.navigator.nav.directions.VoiceHintMapper;
@@ -20,6 +21,7 @@ import vibro.navigator.nav.route.VoiceHint;
 public final class NavigationManeuverSpeechFormatter {
     private static final int ARRIVAL_COMMAND = 100;
     private static final int INTERMEDIATE_ARRIVAL_COMMAND = 101;
+    private static final double IMMINENT_EXIT_SECONDS = 2.0;
 
     private NavigationManeuverSpeechFormatter() {
     }
@@ -31,6 +33,16 @@ public final class NavigationManeuverSpeechFormatter {
             double timeSeconds
     ) {
         return formatTurnSpeech(new AndroidNavigationTextResources(context), hint, timeSeconds);
+    }
+
+    @NonNull
+    static String formatTurnPreview(@NonNull Context context, @NonNull VoiceHint hint) {
+        return NavigationTurnFollowUpText.format(context, hint);
+    }
+
+    @NonNull
+    static String formatTurnDirection(@NonNull Context context, @NonNull VoiceHint hint) {
+        return formatDirectionText(new AndroidNavigationTextResources(context), VoiceHintMapper.toDirection(hint));
     }
 
     @NonNull
@@ -61,7 +73,11 @@ public final class NavigationManeuverSpeechFormatter {
             double timeSeconds
     ) {
         DirectionInfo direction = VoiceHintMapper.toDirection(hint);
-        String directionText = firstCharLowercase(formatDirectionText(resources, direction));
+        String directionText = formatDirectionText(resources, direction);
+        if (hint.isRoundabout() && timeSeconds >= 0.0 && timeSeconds <= IMMINENT_EXIT_SECONDS) {
+            return directionText;
+        }
+        directionText = firstCharLowercase(directionText);
         if (isReachedArrival(hint) && timeSeconds <= 0.0) {
             return directionText;
         }

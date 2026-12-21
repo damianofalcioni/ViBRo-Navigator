@@ -333,6 +333,7 @@
     <string name="nav_directions_unavailable">Nessuna indicazione imminente</string>
     <string name="title_nav_trip_stats">Statistiche del viaggio</string>
     <string name="format_nav_trip_stats_details">Tempo trascorso: %1$s\nDistanza: %2$s\nTempo in movimento: %3$s\nTempo da fermo: %4$s\nVelocità media: %5$s\nMedia in movimento: %6$s\nVelocità massima: %7$s\nSchermo acceso: %8$s\nSchermo spento: %9$s\nBatteria usata: %10$s\nCalo della batteria: %11$s</string>
+    <string name="format_turn_preview_speech">Poi %1$s.</string>
     <string name="speech_off_route_recalculating">Fuori percorso. Ricalcolo</string>
     <string name="speech_off_route">Fuori percorso</string>
     <string name="speech_wrong_direction_turn_back">Direzione errata. Torna indietro</string>

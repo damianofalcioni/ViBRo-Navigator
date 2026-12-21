@@ -332,6 +332,7 @@
     <string name="nav_directions_unavailable">无即将到来的路径指示</string>
     <string name="title_nav_trip_stats">行程统计</string>
     <string name="format_nav_trip_stats_details">已用时间：%1$s\n 距离：%2$s\n 移动时间：%3$s\n 静止时间：%4$s\n 平均速度：%5$s\n 移动平均速度：%6$s\n 最高速度：%7$s\n 屏幕开启时间：%8$s\n 屏幕关闭时间：%9$s\n 电池使用量：%10$s\n 电池下降：%11$s</string>
+    <string name="format_turn_preview_speech">随后，%1$s。</string>
     <string name="speech_off_route_recalculating">偏离路线。正在重新计算</string>
     <string name="speech_off_route">偏离路线</string>
     <string name="speech_wrong_direction_turn_back">方向错误。请掉头</string>

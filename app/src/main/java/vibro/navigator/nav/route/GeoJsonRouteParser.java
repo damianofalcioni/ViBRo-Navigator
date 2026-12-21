@@ -11,6 +11,7 @@ import org.json.JSONObject;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 
 public final class GeoJsonRouteParser {
     private static final String DEFAULT_ROUTE_METRIC = "0";
@@ -50,11 +51,12 @@ public final class GeoJsonRouteParser {
         if (track == null) {
             return emptyRoute();
         }
+        JSONArray messages = props != null ? props.optJSONArray("messages") : null;
         return new GeoJsonRoute(
                 track,
-                parseVoiceHints(props, track.size()),
+                parseVoiceHints(props, track.size(), GeoJsonRoundaboutParser.exitIndexes(messages, track)),
                 GeoJsonRouteTimesParser.parse(props != null ? props.optJSONArray("times") : null),
-                GeoJsonRouteSpeedLimitParser.parse(props != null ? props.optJSONArray("messages") : null),
+                GeoJsonRouteSpeedLimitParser.parse(messages),
                 parseRouteMetricDouble(routeMetric(props, "total-time")),
                 parseRouteMetricDouble(routeMetric(props, "track-length"))
         );
@@ -69,14 +71,15 @@ public final class GeoJsonRouteParser {
     }
 
     @NonNull
-    private static List<VoiceHint> parseVoiceHints(JSONObject props, int trackSize) {
+    private static List<VoiceHint> parseVoiceHints(JSONObject props, int trackSize,
+            Map<Integer, Integer> roundaboutExits) {
         List<VoiceHint> voiceHints = new ArrayList<>();
         JSONArray rawHints = props != null ? props.optJSONArray("voicehints") : null;
         if (rawHints == null || trackSize <= 0) {
             return voiceHints;
         }
         for (int i = 0; i < rawHints.length(); i++) {
-            VoiceHint voiceHint = parseVoiceHint(rawHints.optJSONArray(i), trackSize);
+            VoiceHint voiceHint = parseVoiceHint(rawHints.optJSONArray(i), trackSize, roundaboutExits);
             if (voiceHint != null) {
                 voiceHints.add(voiceHint);
             }
@@ -84,7 +87,8 @@ public final class GeoJsonRouteParser {
         return voiceHints;
     }
 
-    private static VoiceHint parseVoiceHint(JSONArray hint, int trackSize) {
+    private static VoiceHint parseVoiceHint(JSONArray hint, int trackSize,
+            Map<Integer, Integer> roundaboutExits) {
         if (hint == null || hint.length() < 5) {
             return null;
         }
@@ -101,7 +105,8 @@ public final class GeoJsonRouteParser {
                 hint.optInt(1, 0),
                 hint.optInt(2, 0),
                 distanceToNextMeters,
-                hint.optInt(4, 0)
+                hint.optInt(4, 0),
+                roundaboutExits.get(indexInTrack)
         );
     }
 

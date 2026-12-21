@@ -49,6 +49,16 @@ public class NavigationSessionHeadingResolverTest {
     }
 
     @Test
+    public void stoppingKeepsTheDisplayedLocalRouteHeading() {
+        NavigationLocation location = movingLocation(5f, 108f);
+        assertEquals(154.0, resolver.selectHeading(location, false, 180.0, 5f, 1_000L, 154.0, false)
+                .headingDegrees, 0.0);
+        resolver.rememberDisplayedRouteHeading(108.0);
+        assertEquals(108.0, resolver.selectHeading(location, true, 180.0, 5f, 2_000L, 154.0, false)
+                .headingDegrees, 0.0);
+    }
+
+    @Test
     public void substantialTurnDuringStopThenResumingUsesTravelHeadingAgain() {
         NavigationLocation location = movingLocation(15f, 84f);
         selectHeading(location, false, 180.0, 5f, 1_000L);

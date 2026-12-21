@@ -29,7 +29,7 @@ public class NavigationUpdateSchedulerTest {
         location.setTime(100_000, 100_000);
         location.setSpeed(10);
         location.setSpeedAccuracyMetersPerSecond(0.1f);
-        turns.recordLocationQuality(location, 5);
+        turns.recordLocation(location, 5, false, true, 100_000L);
         NavigationTurnState.Progress decision = turns.evaluate(route, index, index.totalLengthMeters() - 100,
                 0, 1, Float.NaN, true, 100_000, 0, false);
         assertEquals(3_000, decision.suggestedUpdateIntervalMs);
@@ -265,12 +265,23 @@ public class NavigationUpdateSchedulerTest {
     }
 
     @Test
-    public void applyPostManeuverIntervalRamp_holdsCurrentBucketUntilElapsed() {
-        assertEquals(3000L, scheduler.applyPostManeuverIntervalRamp(20_000L, true, 1_000L));
-        assertEquals(3000L, scheduler.applyPostManeuverIntervalRamp(20_000L, false, 3_999L));
-        assertEquals(5000L, scheduler.applyPostManeuverIntervalRamp(20_000L, false, 4_000L));
-        assertEquals(5000L, scheduler.applyPostManeuverIntervalRamp(20_000L, false, 8_999L));
-        assertEquals(8000L, scheduler.applyPostManeuverIntervalRamp(20_000L, false, 9_000L));
+    public void resolveRouteInterval_holdsCurrentBucketUntilElapsed() {
+        assertEquals(3000L, scheduler.resolveRouteInterval(20_000L, true, 1_000L, null));
+        assertEquals(3000L, scheduler.resolveRouteInterval(20_000L, false, 3_999L, null));
+        assertEquals(5000L, scheduler.resolveRouteInterval(20_000L, false, 4_000L, null));
+        assertEquals(5000L, scheduler.resolveRouteInterval(20_000L, false, 8_999L, null));
+        assertEquals(8000L, scheduler.resolveRouteInterval(20_000L, false, 9_000L, null));
+    }
+
+    @Test
+    public void shortRoundaboutOverrideRestartsTheRampAtExit() {
+        assertEquals(1_000L, scheduler.resolveRouteInterval(20_000L, true, 1_000L, "short_roundabout"));
+        assertEquals(1_000L, scheduler.resolveRouteInterval(20_000L, false, 4_000L, "short_roundabout"));
+        assertEquals(1_000L, scheduler.resolveRouteInterval(20_000L, false, 8_000L, "short_roundabout"));
+        assertEquals(3_000L, scheduler.resolveRouteInterval(20_000L, false, 9_000L, null));
+        assertEquals(3_000L, scheduler.resolveRouteInterval(20_000L, false, 10_000L, null));
+        assertEquals(3_000L, scheduler.resolveRouteInterval(20_000L, false, 11_999L, null));
+        assertEquals(5_000L, scheduler.resolveRouteInterval(20_000L, false, 12_000L, null));
     }
 
     private static GeoJsonRoute route(List<LatLon> track, List<VoiceHint> voiceHints) {

@@ -30,6 +30,7 @@ public final class NavigationSessionRouteState {
 
     void clearMotionEvidence(boolean preserveRecoveryAnchor) {
         if (preserveRecoveryAnchor) {
+            components.turnState.onGuidancePaused();
             components.progressTracker.etaHistory().preserveRecoveryAnchor();
         }
         components.deviationHandler.reset();
@@ -71,7 +72,7 @@ public final class NavigationSessionRouteState {
                         snapshot.lastFiltered,
                         snapshot.accuracyMeters
                 ),
-                components.displayState.targetsForDetails()
+                components.displayState.targetsForDetails(components.intermediateArrivalTracker.completedCount())
         );
     }
 
@@ -155,7 +156,7 @@ public final class NavigationSessionRouteState {
             boolean verifyReacquiredPosition
     ) {
         return evaluateLocation(filtered, speedMps, likelyStationary, confirmedMoving, accuracyMeters,
-                actualBearingDegrees, nowMs, fastChecksUntilMs, verifyReacquiredPosition, false, false);
+                actualBearingDegrees, nowMs, fastChecksUntilMs, verifyReacquiredPosition, false, false, null);
     }
 
     @NonNull
@@ -170,7 +171,8 @@ public final class NavigationSessionRouteState {
             long fastChecksUntilMs,
             boolean verifyReacquiredPosition,
             boolean recoveryTurnTiming,
-            boolean scheduledTripGap
+            boolean scheduledTripGap,
+            @Nullable NavigationLocation selectedLocation
     ) {
         boolean wasBeeline = isBeelineGuidanceActive();
         NavigationRouteEvaluation evaluation = components.routeEvaluator.evaluateLocation(
@@ -185,7 +187,8 @@ public final class NavigationSessionRouteState {
                 verifyReacquiredPosition,
                 recoveryTurnTiming,
                 singleInstructionMode,
-                scheduledTripGap
+                scheduledTripGap,
+                selectedLocation
         );
         components.headingHandoff.onLocationEvaluated(wasBeeline, filtered,
                 likelyStationary, evaluation, nowMs);
@@ -334,7 +337,8 @@ public final class NavigationSessionRouteState {
                         snapshot.lastFiltered,
                         snapshot.accuracyMeters
                 ),
-                showNextManeuverCue
+                showNextManeuverCue,
+                components.intermediateArrivalTracker.completedCount()
         );
         if (components.turnState.isDestinationReached()) {
             state = NavStateComposer.withBlockedRoadActionAvailable(state, false);

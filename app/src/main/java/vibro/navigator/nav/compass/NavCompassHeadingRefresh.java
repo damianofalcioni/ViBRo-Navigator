@@ -23,9 +23,12 @@ public final class NavCompassHeadingRefresh {
             NavigationHeadingSource headingSource) {
         float resolvedHeadingDegrees = normalizeHeading(headingDegrees);
         Float resolvedAccuracyDegrees = sanitizeHeadingAccuracy(headingAccuracyDegrees);
+        CompassOrientationCue orientationCue = source.orientationCue == null ? null
+                : source.orientationCue.withDisplayHeading(resolvedHeadingDegrees, headingSource);
         if (Float.compare(source.displayMode.headingDegrees, resolvedHeadingDegrees) == 0
                 && sameAccuracy(source.displayMode.headingAccuracyDegrees, resolvedAccuracyDegrees)
-                && source.displayMode.headingSource == headingSource) {
+                && source.displayMode.headingSource == headingSource
+                && source.orientationCue == orientationCue) {
             return source;
         }
         return new NavCompassState(
@@ -44,7 +47,7 @@ public final class NavCompassHeadingRefresh {
                 ),
                 source.streetOverlay,
                 source.routeStartApproachProjection,
-                source.orientationCue
+                orientationCue
         );
     }
 

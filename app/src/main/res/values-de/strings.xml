@@ -332,6 +332,7 @@
     <string name="nav_directions_unavailable">Keine bevorstehenden Richtungsanweisungen</string>
     <string name="title_nav_trip_stats">Fahrtstatistik</string>
     <string name="format_nav_trip_stats_details">Vergangene Zeit: %1$s\nEntfernung: %2$s\nBewegungszeit: %3$s\nStillstandszeit: %4$s\nDurchschnittsgeschwindigkeit: %5$s\nBewegungsdurchschnitt: %6$s\nHöchstgeschwindigkeit: %7$s\nBildschirm an: %8$s\nBildschirm aus: %9$s\nAkkuverbrauch: %10$s\nAkkuabnahme: %11$s</string>
+    <string name="format_turn_preview_speech">Dann %1$s.</string>
     <string name="speech_off_route_recalculating">Abseits der Route. Neuberechnung</string>
     <string name="speech_off_route">Abseits der Route</string>
     <string name="speech_wrong_direction_turn_back">Falsche Richtung. Kehre um</string>

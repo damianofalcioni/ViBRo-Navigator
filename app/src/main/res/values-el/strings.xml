@@ -332,6 +332,7 @@
     <string name="nav_directions_unavailable">Καμία επερχόμενη οδηγία</string>
     <string name="title_nav_trip_stats">Στατιστικά ταξιδιού</string>
     <string name="format_nav_trip_stats_details">Εκπνεύσας χρόνος: %1$s\nΑπόσταση: %2$s\nΧρόνος κίνησης: %3$s\nΧρόνος ακινησίας: %4$s\nΜέση ταχύτητα: %5$s\nΜέση ταχύτητα σε κίνηση: %6$s\nΜέγιστη ταχύτητα: %7$s\nΟθόνη ενεργή: %8$s\nΟθόνη ανενεργή: %9$s\nΧρήση μπαταρίας: %10$s\nΠτώση μπαταρίας: %11$s</string>
+    <string name="format_turn_preview_speech">Στη συνέχεια, %1$s.</string>
     <string name="speech_off_route_recalculating">Εκτός διαδρομής. Υπολογισμός ξανά</string>
     <string name="speech_off_route">Εκτός διαδρομής</string>
     <string name="speech_wrong_direction_turn_back">Λάθος κατεύθυνση. Επιστροφή</string>
