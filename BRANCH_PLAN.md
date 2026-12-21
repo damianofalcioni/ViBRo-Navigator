@@ -6,6 +6,16 @@ The user approved keeping the cue and favored route-following guidance for short
 
 Base is main at `158e0770`. Work on `codex/roundabout-compass-cue`. `GeoJsonRoundaboutParser` attaches a verified exit index to the BRouter voice hint. The beeline appender remaps bounds when inserting a stop before a roundabout and discards bounds if the inserted geometry interrupts it. `RoundaboutOrientationCue` applies the shared display policy. The specification covers the three geometry cases and Round Trip mode.
 
+## Additional regression review on `79614801`
+
+Compared `79614801` with `main` at `ffe48b9c`, focusing on additional high-impact regressions in ordinary Route use. No new high-impact regression was confirmed in these raw-location JVM replays:
+
+- **First isolated turn when a route loads while moving:** In 6,912 walking and cycling replays, no new false reroute or missed arrival. All 3,416 cases with at least 8 m of directional notice on `main` kept at least 2 m on the branch.
+- **Rejoining farther along the route after taking the next street:** In 2,304 block detours and 2,304 on-route controls, no new false reroute after rejoining, missed arrival, or loss of actionable notice at the next turn. The branch requested a reroute in 28 additional cases during real departures. In eight phase-sensitive dynamic cases, `main` rerouted during the detour and the branch did not; the rider rejoined within 31 m of the baseline warning point and received the next direction and arrival on both builds. No separate high-impact failure was established.
+- **Finishing on an off-road spur:** All 6,912 replays of straight and right-angle final beelines confirmed arrival on both builds, with no new false reroute, material premature arrival, or loss of actionable notice at the preceding road turn.
+
+Replay source, paired CSVs and comparison script are in `%TEMP%\vibro-head-79614801-review`. Compile `OrdinaryJourneyReview.java` against `current-cp.txt` from `%TEMP%\vibro-current-importance-audit` into the replay directory. With that directory prepended to `main-cp.txt` and `current-cp.txt` from the same location, run `vibro.navigator.nav.session.OrdinaryJourneyReview` separately with `startup`, `rejoin`, `final-spur`, and `side-spur`; save stdout as `main-<scenario>.csv` and `current-<scenario>.csv`. Run `node compare.cjs` to summarize. Counts are synthetic configurations, not real-world frequencies. No production code, existing tests or lint changed or reran. No device validation was performed.
+
 ## Follow-up review on `5ace8fc5`
 
 Compared `5ace8fc5` (production code `629bc59a`) with `main` at `ffe48b9c`. No additional very high-impact regression was confirmed in the ordinary workflows examined. The same-street turnaround finding below was fixed in the subsequent implementation pass.
