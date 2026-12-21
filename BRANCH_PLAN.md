@@ -6,6 +6,15 @@ The user approved keeping the cue and favored route-following guidance for short
 
 Base is main at `158e0770`. Work on `codex/roundabout-compass-cue`. `GeoJsonRoundaboutParser` attaches a verified exit index to the BRouter voice hint. The beeline appender remaps bounds when inserting a stop before a roundabout and discards bounds if the inserted geometry interrupts it. `RoundaboutOrientationCue` applies the shared display policy. The specification covers the three geometry cases and Round Trip mode.
 
+## Follow-up review on `5ace8fc5`
+
+Compared `5ace8fc5` (production code `629bc59a`) with `main` at `ffe48b9c`. No additional very high-impact regression was confirmed in the ordinary workflows examined. The same-street turnaround finding below remains open.
+
+- **Correcting a missed junction without waiting for a replacement:** 5,882 baseline-completing, no-reroute replays covered going straight or turning the wrong way at an ordinary junction and then returning to the route. The branch requested a reroute during 107 actual departures where `main` did not; those were not on-route false reroutes. In the remaining 5,775, none newly rerouted after rejoining or lost arrival. Two configurations, the same position-only 20 m corner at one callback phase in both instruction modes, lost actionable notice for the first turn after rejoining. This did not establish a separate regression in ordinary use. All 2,304 comparable no-detour controls kept their arrival, reroute behavior, and actionable turn notices.
+- **Turning onto the destination street:** Across 12,260 comparable walks and rides ending shortly after an ordinary turn, none gained a false reroute, lost arrival, or confirmed at least 3 m before the final turn where `main` did not. No actionable turn notice was lost by the comparison threshold (at least 8 m on `main`, less than 2 m on the branch). Simulated playback also found no new loss of baseline advance speech where the branch still offered the direction at least 9 m ahead and `main` finished the spoken direction at least 6 m ahead.
+
+Replay sources and paired CSVs are in `%TEMP%\vibro-followup-5ace8fc`. Run `vibro.navigator.nav.session.CorrectedJunctionReview` without arguments with that directory prepended to `main-cp.txt` and `current-cp.txt` from `%TEMP%\vibro-current-importance-audit`. Run `vibro.navigator.nav.session.LastTurnJourneyReview` without arguments with the new replay directory and `%TEMP%\vibro-19079b8c-review` prepended to that earlier review's `base-cp.txt` and `head-cp.txt`, respectively. Compare with `node compare-correction.cjs` and `node compare-last-turn.cjs`. These are replay configurations, not real-world frequencies; the speech comparison models utterance timing and does not check hardware. No production code, existing tests, or lint changed or reran. No device validation was performed.
+
 ## Same-street destination turnaround review on `629bc59a`
 
 Compared `629bc59a` with `main` at `ffe48b9c`. Confirmed one additional high-impact arrival regression:
