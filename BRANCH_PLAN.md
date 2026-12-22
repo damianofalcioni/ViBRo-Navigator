@@ -20,6 +20,11 @@
 - **Approved layout decision (not yet implemented):** keep the collapsed title exactly as it is, including the maneuver symbol, distance, ETA, and instruction in their current order. Keep the following instruction underneath when available, with no “Then” prefix. In the expanded standard notification, show the full next instruction as wrapping body text, followed by the full second instruction when available. The next instruction must still be readable when there is no second instruction.
 - No scrolling, custom notification layout, or timer-driven text replacement: Android owns and may clip the collapsed title, and the user can expand it to read the full text. Preserve silent updates on the existing navigation callbacks and retain single-status and paused behavior. Verify both layouts with a long localized maneuver at normal and larger font sizes, with and without a second instruction. Decision recorded only; no app code changed, no installation, and no lint/test rerun.
 
+## Final high-impact review pass
+
+- No additional very high-impact regression found against `main` in ordinary navigation. Rechecked foreground start and stop, notification tap and restoration, pause and resume, route-result refresh, and separation from transient alerts, speech, and Android Auto. The previously recorded findings and approved expanded layout remain open; this pass did not implement fixes.
+- Static review only. Lint and tests were not rerun, and no phone was connected for a notification-shade or lock-screen check.
+
 ## Two-line follow-up
 
 - Follow-up request: make the first instruction the prominent notification title instead of “Navigation running” and show the following instruction underneath, explicitly without “Then”.
