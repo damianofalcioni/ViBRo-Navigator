@@ -1,5 +1,11 @@
 # Ongoing next-turn notification
 
+## Regression review against `main`
+
+- **Important: long routed trips now calculate ETAs for every remaining maneuver on the main thread, even with the navigation UI closed.** `NavigationService.java:275` refreshes the notification before the UI-visibility gate. The two-line limit is applied only after `NavUpcomingHintCollector.java:104–151` estimates every remaining maneuver; for routes with per-point times, `RouteTimeEstimator.java:247` scans the track from the start for each interpolation. That cost is paid even when the resulting notification text has not changed. The visible UI can also repeat the same calculation on the same update. `main` did not do this work in the background. This can make foreground navigation less responsive and adds repeated CPU work with the screen off.
+- Evidence: a standalone desktop JVM timing check called the shipped two-hint collector at one-quarter route progress with per-point times and live speed. Median was ~8 ms for 20,000 track points / 400 maneuvers and ~90 ms for 40,000 / 800. These are synthetic inputs (~100 km and ~200 km at 5 m point spacing), not phone measurements. No other high-impact regression was found by static review; existing lint and tests were not rerun.
+- Recommended next step: preserve turn/stop/arrival ordering, select the two candidates before estimating ETAs, and avoid recomputing the same guidance for the UI and notification. Verify the update cost on a long route with the screen both on and off. Review only; no app code changed.
+
 ## Two-line follow-up
 
 - Follow-up request: make the first instruction the prominent notification title instead of “Navigation running” and show the following instruction underneath, explicitly without “Then”.
