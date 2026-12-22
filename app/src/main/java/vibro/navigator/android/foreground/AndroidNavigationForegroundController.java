@@ -13,6 +13,7 @@ import vibro.navigator.logging.AppLogger;
 import vibro.navigator.android.time.AndroidElapsedRealtimeClock;
 import vibro.navigator.nav.directions.VoiceHintMapper;
 import vibro.navigator.nav.foreground.NavigationForegroundController;
+import vibro.navigator.nav.foreground.NavigationNotificationText;
 import vibro.navigator.nav.format.NavigationTextFormatter;
 import vibro.navigator.nav.format.NavigationTurnFollowUpText;
 import vibro.navigator.nav.guidance.NavigationRerouteNotice;
@@ -47,13 +48,13 @@ public final class AndroidNavigationForegroundController implements NavigationFo
     }
 
     @Override
-    public void promoteToForeground(@NonNull NavigationRequest request, boolean paused, @NonNull String instruction) {
-        ongoingNotification.promoteToForeground(request, paused, instruction);
+    public void promoteToForeground(@NonNull NavigationRequest request, boolean paused, @NonNull NavigationNotificationText text) {
+        ongoingNotification.promoteToForeground(request, paused, text);
     }
 
     @Override
-    public void updateOngoingInstruction(@NonNull NavigationRequest request, @NonNull String instruction) {
-        ongoingNotification.updateOngoingInstruction(request, instruction);
+    public void updateOngoingInstruction(@NonNull NavigationRequest request, @NonNull NavigationNotificationText text) {
+        ongoingNotification.updateOngoingInstruction(request, text);
     }
 
     @Override

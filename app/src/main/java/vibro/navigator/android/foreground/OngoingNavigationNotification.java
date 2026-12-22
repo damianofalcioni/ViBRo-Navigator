@@ -19,6 +19,7 @@ import vibro.navigator.R;
 import vibro.navigator.android.intent.AndroidNavigationRequestIntentContract;
 import vibro.navigator.logging.AppLogger;
 import vibro.navigator.main.MainActivity;
+import vibro.navigator.nav.foreground.NavigationNotificationText;
 import vibro.navigator.nav.model.NavigationRequest;
 import vibro.navigator.nav.service.NavigationService;
 import vibro.navigator.nav.ui.NavigationActivity;
@@ -29,14 +30,14 @@ final class OngoingNavigationNotification {
     @Nullable
     private NavigationRequest activeNotificationRequest;
     @NonNull
-    private String ongoingInstruction = "";
+    private NavigationNotificationText postedText = NavigationNotificationText.EMPTY;
 
     OngoingNavigationNotification(@NonNull Service service) {
         this.service = service;
     }
 
-    void promoteToForeground(@NonNull NavigationRequest request, boolean paused, @NonNull String instruction) {
-        Notification notification = buildOngoingNotification(request, paused, instruction);
+    void promoteToForeground(@NonNull NavigationRequest request, boolean paused, @NonNull NavigationNotificationText text) {
+        Notification notification = buildOngoingNotification(request, paused, text);
         ServiceCompat.startForeground(
                 service,
                 NavigationService.NOTIFICATION_ID_ONGOING,
@@ -44,19 +45,19 @@ final class OngoingNavigationNotification {
                 foregroundServiceType()
         );
         activeNotificationRequest = paused ? null : request;
-        ongoingInstruction = instruction;
+        postedText = text;
     }
 
-    void updateOngoingInstruction(@NonNull NavigationRequest request, @NonNull String instruction) {
-        if (activeNotificationRequest != request || ongoingInstruction.equals(instruction)) {
+    void updateOngoingInstruction(@NonNull NavigationRequest request, @NonNull NavigationNotificationText text) {
+        if (activeNotificationRequest != request || postedText.equals(text)) {
             return;
         }
         NotificationManager manager = service.getSystemService(NotificationManager.class);
         // Refresh in place only; the foreground coordinator owns restoration and dismissal.
         if (manager != null && isVisible(manager)) {
             manager.notify(NavigationService.NOTIFICATION_ID_ONGOING,
-                    buildOngoingNotification(request, false, instruction));
-            ongoingInstruction = instruction;
+                    buildOngoingNotification(request, false, text));
+            postedText = text;
         }
     }
 
@@ -91,7 +92,7 @@ final class OngoingNavigationNotification {
 
     @NonNull
     private Notification buildOngoingNotification(@NonNull NavigationRequest request, boolean paused,
-            @NonNull String instruction) {
+            @NonNull NavigationNotificationText text) {
         Intent stopNavigationIntent = new Intent(service, NavigationService.class);
         stopNavigationIntent.setAction(NavigationService.ACTION_STOP);
         PendingIntent stopNavigationPendingIntent = PendingIntent.getService(
@@ -115,21 +116,27 @@ final class OngoingNavigationNotification {
                 PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
         );
 
-        String message = paused ? service.getString(R.string.notification_nav_paused_text) : instruction;
-        return new NotificationCompat.Builder(service, NavigationService.CHANNEL_ID_NAV)
+        String message = paused ? service.getString(R.string.notification_nav_paused_text) : text.body();
+        var builder = new NotificationCompat.Builder(service, NavigationService.CHANNEL_ID_NAV)
                 .setSmallIcon(R.drawable.ic_notification)
-                .setContentTitle(service.getString(
-                        paused ? R.string.notification_nav_paused : R.string.notification_nav_running
-                ))
-                .setContentText(message)
-                .setStyle(new NotificationCompat.BigTextStyle().bigText(message))
+                .setContentTitle(resolveTitle(paused, text))
                 .setOnlyAlertOnce(true)
                 .setShowWhen(false)
                 .setOngoing(true)
                 .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
                 .setDeleteIntent(stopNavigationPendingIntent)
-                .setContentIntent(openNavigationPendingIntent)
-                .build();
+                .setContentIntent(openNavigationPendingIntent);
+        if (!message.isEmpty()) {
+            builder.setContentText(message).setStyle(new NotificationCompat.BigTextStyle().bigText(message));
+        }
+        return builder.build();
+    }
+
+    private String resolveTitle(boolean paused, NavigationNotificationText text) {
+        if (paused) {
+            return service.getString(R.string.notification_nav_paused);
+        }
+        return text.title().isEmpty() ? service.getString(R.string.notification_nav_running) : text.title();
     }
 
     private static int foregroundServiceType() {

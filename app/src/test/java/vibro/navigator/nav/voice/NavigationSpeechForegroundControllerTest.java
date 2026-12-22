@@ -11,6 +11,7 @@ import java.util.Collections;
 
 import vibro.navigator.geo.LatLon;
 import vibro.navigator.nav.foreground.NavigationForegroundController;
+import vibro.navigator.nav.foreground.NavigationNotificationText;
 import vibro.navigator.nav.guidance.NavigationRerouteNotice;
 import vibro.navigator.nav.guidance.NavigationTurnPreview;
 import vibro.navigator.nav.guidance.NavigationWrongDirectionNotice;
@@ -237,11 +238,11 @@ public class NavigationSpeechForegroundControllerTest {
         }
 
         @Override
-        public void promoteToForeground(@NonNull NavigationRequest request, boolean paused, @NonNull String instruction) {
+        public void promoteToForeground(@NonNull NavigationRequest request, boolean paused, @NonNull NavigationNotificationText text) {
         }
 
         @Override
-        public void updateOngoingInstruction(@NonNull NavigationRequest request, @NonNull String instruction) {
+        public void updateOngoingInstruction(@NonNull NavigationRequest request, @NonNull NavigationNotificationText text) {
         }
 
         @Override

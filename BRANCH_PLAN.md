@@ -1,5 +1,14 @@
 # Ongoing next-turn notification
 
+## Two-line follow-up
+
+- Follow-up request: make the first instruction the prominent notification title instead of “Navigation running” and show the following instruction underneath, explicitly without “Then”.
+- Change: the existing compass-free direction-details read now returns at most two lines. The first is the notification title; the second is the optional notification body, verbatim with relative distance/time. Waiting/calculating/error/arrival remain single-line statuses, and pause retains its own title/body. No changes to the Android Auto notification, transient alerts, or speech.
+- Test: verify two exact direction lines, no prefix, background updates, restore, one-line fallback after skipping a stop, and paused title/body in `AndroidLocationModeNavigationTest`.
+- Validation passed: `testFdroidDebugUnitTest` and `testGplayDebugUnitTest` (filters `*AndroidLocationModeNavigationTest`, `*NavigationForegroundControllerTest`, `*NavDirectionDetailsTextFactoryTest`, `*NavigationSpeechForegroundControllerTest`; 25 tests passed per flavor), `lintFdroidDebug`, `lintGplayDebug` and `complexityCheck` with `--max-workers=3 --continue --warning-mode all --console=plain`. Final log: `build/ongoing-notification-two-lines-verified.log`. Initial PMD coupling findings were resolved by moving notification presentation coordination to the existing `NavigationServiceForegroundHost`. No build remains active. Manual phone review still pending; `adb devices -l` now shows a connected phone, but installation has not been approved.
+
+## Initial single-line change (commit 19c1d9f)
+
 - Request: replace the generic background-running text in the persistent navigation notification with the next instruction, reusing the existing maneuver symbol and showing distance and time.
 - Branch: `codex/ongoing-next-turn`, based on `main`; no merge or push requested.
 - Scope: both Android flavors; next road or direct target instruction (or confirmed arrival), shared localized direction text and selected units, on normal navigation updates even with the navigation UI closed. Keep paused/loading/waiting status and preserve the foreground notification ID, channel, resume/stop behavior and independent transient alerts/speech. No new update timer or device installation without approval.

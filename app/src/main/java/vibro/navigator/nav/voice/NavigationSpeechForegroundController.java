@@ -3,6 +3,7 @@ package vibro.navigator.nav.voice;
 import androidx.annotation.NonNull;
 
 import vibro.navigator.nav.foreground.NavigationForegroundController;
+import vibro.navigator.nav.foreground.NavigationNotificationText;
 import vibro.navigator.nav.guidance.NavigationRerouteNotice;
 import vibro.navigator.nav.guidance.NavigationTurnPreview;
 import vibro.navigator.nav.guidance.NavigationWrongDirectionNotice;
@@ -30,13 +31,13 @@ public final class NavigationSpeechForegroundController implements NavigationFor
     }
 
     @Override
-    public void promoteToForeground(@NonNull NavigationRequest request, boolean paused, @NonNull String instruction) {
-        delegate.promoteToForeground(request, paused, instruction);
+    public void promoteToForeground(@NonNull NavigationRequest request, boolean paused, @NonNull NavigationNotificationText text) {
+        delegate.promoteToForeground(request, paused, text);
     }
 
     @Override
-    public void updateOngoingInstruction(@NonNull NavigationRequest request, @NonNull String instruction) {
-        delegate.updateOngoingInstruction(request, instruction);
+    public void updateOngoingInstruction(@NonNull NavigationRequest request, @NonNull NavigationNotificationText text) {
+        delegate.updateOngoingInstruction(request, text);
     }
 
     @Override

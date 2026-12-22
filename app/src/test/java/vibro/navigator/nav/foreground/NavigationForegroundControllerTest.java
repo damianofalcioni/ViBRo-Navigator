@@ -80,7 +80,8 @@ public class NavigationForegroundControllerTest {
         TestService service = serviceController.get();
         NavigationForegroundController controller = new AndroidNavigationForegroundController(service);
         controller.ensureChannels();
-        controller.promoteToForeground(new NavigationRequest(null, null, null, Collections.emptyList()), false, "");
+        var request = new NavigationRequest(null, null, null, Collections.emptyList());
+        controller.promoteToForeground(request, false, NavigationNotificationText.EMPTY);
 
         Notification notification = shadowOf(service).getLastForegroundNotification();
         assertNotNull(notification);

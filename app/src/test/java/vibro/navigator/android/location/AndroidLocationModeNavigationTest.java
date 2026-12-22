@@ -3,6 +3,7 @@ package vibro.navigator.android.location;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotEquals;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 import static org.robolectric.Shadows.shadowOf;
 
@@ -56,16 +57,15 @@ public class AndroidLocationModeNavigationTest {
         var controller = Robolectric.buildService(NavigationService.class).create();
         try {
             var service = controller.get();
-            var binder = startService(service, new LatLon(48.002, 16.004), List.of());
-            assertEquals(service.getString(R.string.nav_waiting_for_location_title), ongoingText());
+            var binder = startService(service, new LatLon(48.002, 16.004), List.of(new LatLon(48.001, 16.002)));
+            assertEquals(service.getString(R.string.nav_waiting_for_location_title), ongoingTitle());
+            assertNull(ongoingNotification().extras.getCharSequence(Notification.EXTRA_TEXT));
 
             deliverMovingFix(16.0);
-            String first = ongoingText();
-            assertEquals(binder.buildCurrentDirectionDetails().get(0), first);
+            String first = assertOngoingDirectionLines(binder);
             shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(3));
             deliverMovingFix(16.0005);
-            String updated = ongoingText();
-            assertEquals(binder.buildCurrentDirectionDetails().get(0), updated);
+            String updated = assertOngoingDirectionLines(binder);
             assertNotEquals(first, updated);
             assertFalse(updated.contains(service.getString(R.string.nav_status_unavailable)));
 
@@ -75,22 +75,40 @@ public class AndroidLocationModeNavigationTest {
             deliverMovingFix(16.0007);
             assertEquals(0, manager.getActiveNotifications().length);
             binder.ensureForegroundNotification();
-            assertEquals(binder.buildCurrentDirectionDetails().get(0), ongoingText());
+            assertOngoingDirectionLines(binder);
+
+            binder.addBlockedWaypoint();
+            assertEquals(binder.buildCurrentDirectionDetails().get(0), ongoingTitle());
+            assertNull(ongoingNotification().extras.getCharSequence(Notification.EXTRA_TEXT));
 
             binder.pause();
-            assertEquals(service.getString(R.string.notification_nav_paused_text), ongoingText());
+            assertEquals(service.getString(R.string.notification_nav_paused), ongoingTitle());
+            assertEquals(service.getString(R.string.notification_nav_paused_text),
+                    ongoingNotification().extras.getCharSequence(Notification.EXTRA_TEXT));
         } finally {
             controller.destroy();
         }
     }
 
-    private String ongoingText() {
+    private String assertOngoingDirectionLines(NavigationServiceBinder binder) {
+        var lines = binder.buildCurrentDirectionDetails();
+        var extras = ongoingNotification().extras;
+        assertEquals(lines.get(0), extras.getCharSequence(Notification.EXTRA_TITLE));
+        assertEquals(lines.get(1), extras.getCharSequence(Notification.EXTRA_TEXT));
+        return lines.get(0);
+    }
+
+    private String ongoingTitle() {
+        return ongoingNotification().extras.getCharSequence(Notification.EXTRA_TITLE).toString();
+    }
+
+    private Notification ongoingNotification() {
         var notifications = app.getSystemService(NotificationManager.class).getActiveNotifications();
         assertEquals(1, notifications.length);
         assertEquals(NavigationService.NOTIFICATION_ID_ONGOING, notifications[0].getId());
         var notification = notifications[0].getNotification();
         assertTrue((notification.flags & Notification.FLAG_ONLY_ALERT_ONCE) != 0);
-        return notification.extras.getCharSequence(Notification.EXTRA_TEXT).toString();
+        return notification;
     }
 
     @Test

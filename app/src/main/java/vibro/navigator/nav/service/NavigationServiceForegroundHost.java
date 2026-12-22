@@ -1,10 +1,16 @@
 package vibro.navigator.nav.service;
 
 
-import vibro.navigator.nav.foreground.NavigationForegroundController;
-import vibro.navigator.nav.foreground.NavigationForegroundCoordinator;
+import android.content.Context;
+
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+
+import vibro.navigator.nav.foreground.NavigationForegroundController;
+import vibro.navigator.nav.foreground.NavigationForegroundCoordinator;
+import vibro.navigator.nav.foreground.NavigationNotificationText;
+import vibro.navigator.nav.session.NavigationSession;
+import vibro.navigator.nav.session.NavigationSessionContextResources;
 
 public final class NavigationServiceForegroundHost implements NavigationForegroundCoordinator.Host {
     public interface ForegroundControllerSupplier {
@@ -27,6 +33,23 @@ public final class NavigationServiceForegroundHost implements NavigationForegrou
         this.foregroundPromotion = foregroundPromotion;
         this.navigationStop = navigationStop;
         this.serviceStop = serviceStop;
+    }
+
+    static void promoteNotification(Context context, NavigationSession session, NavigationServiceRuntime runtime) {
+        runtime.foregroundController().promoteToForeground(
+                session.currentNavigationRequest(), session.isPaused(), ongoingInstruction(context, session, runtime));
+    }
+
+    static void updateOngoingInstruction(Context context, NavigationSession session, NavigationServiceRuntime runtime) {
+        runtime.foregroundController().updateOngoingInstruction(
+                session.currentNavigationRequest(), ongoingInstruction(context, session, runtime));
+    }
+
+    private static NavigationNotificationText ongoingInstruction(
+            Context context, NavigationSession session, NavigationServiceRuntime runtime
+    ) {
+        return NavigationSessionContextResources.buildOngoingInstruction(
+                session, context, runtime.elapsedRealtimeMs(), runtime.locationRecovery.isWaitingForFix());
     }
 
     @Override

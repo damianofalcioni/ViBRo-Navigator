@@ -11,6 +11,7 @@ import vibro.navigator.nav.time.NavigationDisplayTime;
 import vibro.navigator.logging.AppLogger;
 import vibro.navigator.nav.format.AndroidNavigationTextResources;
 import vibro.navigator.nav.format.NavigationTextResources;
+import vibro.navigator.nav.foreground.NavigationNotificationText;
 import vibro.navigator.nav.location.NavigationLocationController;
 import vibro.navigator.nav.location.NavigationLocation;
 import vibro.navigator.nav.location.NavigationLocationUpdateResult;
@@ -51,19 +52,25 @@ public final class NavigationSessionContextResources {
     }
 
     @NonNull
-    public static String buildOngoingInstruction(@NonNull NavigationSession session, @NonNull Context context,
+    public static NavigationNotificationText buildOngoingInstruction(@NonNull NavigationSession session, @NonNull Context context,
             long nowElapsedMs, boolean waitingForFix) {
         if (!session.isStarted() || session.isPaused()) {
-            return "";
+            return NavigationNotificationText.EMPTY;
         }
         var resources = textResources(session, context);
         if (!isDestinationReached(session)) {
             int status = ongoingStatusResource(session, waitingForFix);
             if (status != 0) {
-                return resources.getString(status);
+                return new NavigationNotificationText(resources.getString(status));
             }
         }
-        return session.components.directionDetailsBuilder.buildNextLine(resources, session.currentRequest, nowElapsedMs);
+        var lines = session.components.directionDetailsBuilder.buildUpcomingLines(
+                resources, session.currentRequest, nowElapsedMs);
+        if (lines.isEmpty()) {
+            return NavigationNotificationText.EMPTY;
+        }
+        String followUp = lines.size() > 1 ? lines.get(1) : "";
+        return new NavigationNotificationText(lines.get(0), followUp);
     }
 
     private static int ongoingStatusResource(NavigationSession session, boolean waitingForFix) {

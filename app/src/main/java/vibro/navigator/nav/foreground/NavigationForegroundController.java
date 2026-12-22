@@ -13,8 +13,8 @@ public interface NavigationForegroundController {
 
     void ensureChannels();
 
-    void promoteToForeground(@NonNull NavigationRequest request, boolean paused, @NonNull String instruction);
-    void updateOngoingInstruction(@NonNull NavigationRequest request, @NonNull String instruction);
+    void promoteToForeground(@NonNull NavigationRequest request, boolean paused, @NonNull NavigationNotificationText text);
+    void updateOngoingInstruction(@NonNull NavigationRequest request, @NonNull NavigationNotificationText text);
 
     void stopForegroundService();
 

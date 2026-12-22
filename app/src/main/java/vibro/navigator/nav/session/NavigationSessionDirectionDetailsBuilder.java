@@ -36,10 +36,9 @@ final class NavigationSessionDirectionDetailsBuilder {
     }
 
     @NonNull
-    String buildNextLine(@NonNull NavigationTextResources textResources,
+    List<String> buildUpcomingLines(@NonNull NavigationTextResources textResources,
             @NonNull NavigationRequest currentRequest, long nowMs) {
-        List<String> lines = build(textResources, currentRequest, nowMs, 1);
-        return lines.isEmpty() ? "" : lines.get(0);
+        return build(textResources, currentRequest, nowMs, 2);
     }
 
     @NonNull
