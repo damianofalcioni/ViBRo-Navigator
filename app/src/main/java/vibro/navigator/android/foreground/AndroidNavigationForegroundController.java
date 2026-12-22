@@ -2,23 +2,15 @@ package vibro.navigator.android.foreground;
 
 import android.app.Notification;
 import android.app.NotificationManager;
-import android.app.PendingIntent;
 import android.app.Service;
-import android.content.Intent;
-import android.content.pm.ServiceInfo;
 import android.os.Build;
-import android.service.notification.StatusBarNotification;
 
 import androidx.annotation.NonNull;
-import androidx.annotation.RequiresApi;
 import androidx.core.app.NotificationCompat;
-import androidx.core.app.ServiceCompat;
 
 import vibro.navigator.R;
-import vibro.navigator.android.intent.AndroidNavigationRequestIntentContract;
 import vibro.navigator.logging.AppLogger;
 import vibro.navigator.android.time.AndroidElapsedRealtimeClock;
-import vibro.navigator.main.MainActivity;
 import vibro.navigator.nav.directions.VoiceHintMapper;
 import vibro.navigator.nav.foreground.NavigationForegroundController;
 import vibro.navigator.nav.format.NavigationTextFormatter;
@@ -30,7 +22,6 @@ import vibro.navigator.nav.model.NavigationRequest;
 import vibro.navigator.nav.orientation.StationaryOrientationAdvisor;
 import vibro.navigator.nav.route.VoiceHint;
 import vibro.navigator.nav.service.NavigationService;
-import vibro.navigator.nav.ui.NavigationActivity;
 import vibro.navigator.settings.AppNotificationSettings;
 
 public final class AndroidNavigationForegroundController implements NavigationForegroundController {
@@ -41,9 +32,12 @@ public final class AndroidNavigationForegroundController implements NavigationFo
     private final Service service;
     @NonNull
     private final TransientNotificationTimeout transientNotificationTimeout;
+    @NonNull
+    private final OngoingNavigationNotification ongoingNotification;
 
     public AndroidNavigationForegroundController(@NonNull Service service) {
         this.service = service;
+        this.ongoingNotification = new OngoingNavigationNotification(service);
         this.transientNotificationTimeout = TransientNotificationTimeout.forService(service);
     }
 
@@ -53,41 +47,24 @@ public final class AndroidNavigationForegroundController implements NavigationFo
     }
 
     @Override
-    public void promoteToForeground(@NonNull NavigationRequest request, boolean paused) {
-        Notification notification = buildOngoingNotification(request, paused);
-        ServiceCompat.startForeground(
-                service,
-                NavigationService.NOTIFICATION_ID_ONGOING,
-                notification,
-                foregroundServiceType()
-        );
+    public void promoteToForeground(@NonNull NavigationRequest request, boolean paused, @NonNull String instruction) {
+        ongoingNotification.promoteToForeground(request, paused, instruction);
+    }
+
+    @Override
+    public void updateOngoingInstruction(@NonNull NavigationRequest request, @NonNull String instruction) {
+        ongoingNotification.updateOngoingInstruction(request, instruction);
     }
 
     @Override
     public void stopForegroundService() {
         transientNotificationTimeout.cancel();
-        ServiceCompat.stopForeground(service, ServiceCompat.STOP_FOREGROUND_REMOVE);
+        ongoingNotification.stopForegroundService();
     }
 
     @Override
     public boolean isOngoingNotificationVisible() {
-        NotificationManager notificationManager = service.getSystemService(NotificationManager.class);
-        if (notificationManager == null) {
-            AppLogger.w(TAG, "NotificationManager unavailable while checking foreground notification");
-            return true;
-        }
-        try {
-            StatusBarNotification[] notifications = notificationManager.getActiveNotifications();
-            for (StatusBarNotification notification : notifications) {
-                if (notification.getId() == NavigationService.NOTIFICATION_ID_ONGOING) {
-                    return true;
-                }
-            }
-            return false;
-        } catch (Exception e) {
-            AppLogger.w(TAG, "Failed to query active notifications", e);
-            return true;
-        }
+        return ongoingNotification.isOngoingNotificationVisible();
     }
 
     @Override
@@ -158,46 +135,6 @@ public final class AndroidNavigationForegroundController implements NavigationFo
                 AndroidNavigationNotificationChannels.genericAlertVibrationPattern());
     }
 
-    @NonNull
-    private Notification buildOngoingNotification(@NonNull NavigationRequest request, boolean paused) {
-        Intent stopNavigationIntent = new Intent(service, NavigationService.class);
-        stopNavigationIntent.setAction(NavigationService.ACTION_STOP);
-        PendingIntent stopNavigationPendingIntent = PendingIntent.getService(
-                service,
-                1,
-                stopNavigationIntent,
-                PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
-        );
-
-        Intent openNavigationIntent = new Intent(service, MainActivity.class);
-        openNavigationIntent.putExtra(MainActivity.EXTRA_OPEN_NAVIGATION, true);
-        openNavigationIntent.putExtra(NavigationActivity.EXTRA_RESUME_EXISTING, true);
-        openNavigationIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK
-                | Intent.FLAG_ACTIVITY_CLEAR_TOP
-                | Intent.FLAG_ACTIVITY_SINGLE_TOP);
-        AndroidNavigationRequestIntentContract.putInto(openNavigationIntent, request);
-        PendingIntent openNavigationPendingIntent = PendingIntent.getActivity(
-                service,
-                0,
-                openNavigationIntent,
-                PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
-        );
-
-        return new NotificationCompat.Builder(service, NavigationService.CHANNEL_ID_NAV)
-                .setSmallIcon(R.drawable.ic_notification)
-                .setContentTitle(service.getString(
-                        paused ? R.string.notification_nav_paused : R.string.notification_nav_running
-                ))
-                .setContentText(service.getString(
-                        paused ? R.string.notification_nav_paused_text : R.string.notification_nav_running_text
-                ))
-                .setOngoing(true)
-                .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
-                .setDeleteIntent(stopNavigationPendingIntent)
-                .setContentIntent(openNavigationPendingIntent)
-                .build();
-    }
-
     private boolean canSendNavigationNotification() {
         boolean enabled = AppNotificationSettings.areNavigationNotificationsEnabled(service);
         if (!enabled) {
@@ -243,19 +180,5 @@ public final class AndroidNavigationForegroundController implements NavigationFo
                 + " postCallDurationMs=" + (AndroidElapsedRealtimeClock.INSTANCE.elapsedRealtimeMs() - postStartedMs)
                 + " deliveryReceipt=unobserved");
         transientNotificationTimeout.schedule();
-    }
-
-    private static int foregroundServiceType() {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            return ForegroundServiceTypes.location();
-        }
-        return 0;
-    }
-
-    @RequiresApi(Build.VERSION_CODES.Q)
-    private static final class ForegroundServiceTypes {
-        private static int location() {
-            return ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION;
-        }
     }
 }

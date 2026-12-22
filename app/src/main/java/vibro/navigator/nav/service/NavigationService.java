@@ -165,11 +165,19 @@ public class NavigationService extends AndroidLocalizedService {
     }
 
     private void promoteToForeground() {
-        runtime().promoteToForeground(
+        var runtime = runtime();
+        runtime.foregroundController().promoteToForeground(
                 navigationSession.currentNavigationRequest(),
-                navigationSession.isPaused()
+                navigationSession.isPaused(),
+                ongoingInstruction(runtime)
         );
         foregroundCoordinator.startMonitoring();
+    }
+
+    @NonNull
+    private String ongoingInstruction(@NonNull NavigationServiceRuntime runtime) {
+        return NavigationSessionContextResources.buildOngoingInstruction(
+                navigationSession, this, runtime.elapsedRealtimeMs(), runtime.locationRecovery.isWaitingForFix());
     }
 
     private void readNavRequest(@NonNull Intent intent) {
@@ -274,6 +282,10 @@ public class NavigationService extends AndroidLocalizedService {
                     navigationSession,
                     runtime.batterySnapshotReader.read()
             );
+            if (hasRunningNavigationSession()) {
+                runtime.foregroundController().updateOngoingInstruction(
+                        navigationSession.currentNavigationRequest(), ongoingInstruction(runtime));
+            }
         }
         if (!uiVisibility.canDispatchNavigationState()) {
             return;

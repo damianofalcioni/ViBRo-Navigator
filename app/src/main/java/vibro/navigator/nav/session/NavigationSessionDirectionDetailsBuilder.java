@@ -32,15 +32,29 @@ final class NavigationSessionDirectionDetailsBuilder {
             @NonNull NavigationRequest currentRequest,
             long nowMs
     ) {
+        return build(textResources, currentRequest, nowMs, Integer.MAX_VALUE);
+    }
+
+    @NonNull
+    String buildNextLine(@NonNull NavigationTextResources textResources,
+            @NonNull NavigationRequest currentRequest, long nowMs) {
+        List<String> lines = build(textResources, currentRequest, nowMs, 1);
+        return lines.isEmpty() ? "" : lines.get(0);
+    }
+
+    @NonNull
+    private List<String> build(@NonNull NavigationTextResources textResources,
+            @NonNull NavigationRequest currentRequest, long nowMs, int maxLines) {
         NavigationDisplaySnapshot snapshot = buildSnapshot(textResources, nowMs);
         return currentRequest.isStraightLine()
                 ? StraightLineNavigationGuidanceText.buildDetailLines(
                         currentRequest,
                         snapshot,
                         straightLineState.isDestinationReachedForDisplay(),
-                        straightLineState.nextStopIndexForDisplay()
+                        straightLineState.nextStopIndexForDisplay(),
+                        maxLines
                 )
-                : routeState.buildDirectionDetails(snapshot);
+                : routeState.buildDirectionDetails(snapshot, maxLines);
     }
 
     @NonNull

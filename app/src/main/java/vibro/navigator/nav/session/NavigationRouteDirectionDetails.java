@@ -27,7 +27,8 @@ final class NavigationRouteDirectionDetails {
             @NonNull NavigationRouteProgressTracker progressTracker,
             @Nullable LatLon directGuidanceTarget,
             @Nullable PolylineIndex.Match routeMatchOverride,
-            @NonNull List<NavTarget> targets
+            @NonNull List<NavTarget> targets,
+            int maxLines
     ) {
         if (snapshot.lastFiltered == null) {
             return new ArrayList<>();
@@ -37,9 +38,7 @@ final class NavigationRouteDirectionDetails {
         if (route == null || polylineIndex == null) {
             return new ArrayList<>();
         }
-        PolylineIndex.Match match = routeMatchOverride != null
-                ? routeMatchOverride
-                : geometryState.match(snapshot.lastFiltered, snapshot.accuracyMeters);
+        PolylineIndex.Match match = resolveMatch(snapshot, geometryState, routeMatchOverride);
         if (match == null) {
             return new ArrayList<>();
         }
@@ -59,11 +58,22 @@ final class NavigationRouteDirectionDetails {
                 turnState.isDestinationReached(),
                 turnState.getIntermediateDestinationReachedTrackIndex(),
                 targets,
-                snapshot.textResources
+                snapshot.textResources,
+                directGuidanceTarget == null ? maxLines : maxLines - 1
         );
         if (directGuidanceTarget != null) {
             lines.add(0, NavigationRouteStartApproachText.buildLine(snapshot, directGuidanceTarget));
         }
         return lines;
+    }
+
+    @Nullable
+    private static PolylineIndex.Match resolveMatch(
+            @NonNull NavigationDisplaySnapshot snapshot,
+            @NonNull NavigationRouteGeometryState geometryState,
+            @Nullable PolylineIndex.Match routeMatchOverride
+    ) {
+        return routeMatchOverride != null ? routeMatchOverride
+                : geometryState.match(snapshot.lastFiltered, snapshot.accuracyMeters);
     }
 }

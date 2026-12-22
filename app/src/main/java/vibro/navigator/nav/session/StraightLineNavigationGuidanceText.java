@@ -67,7 +67,8 @@ final class StraightLineNavigationGuidanceText {
             @NonNull NavigationRequest request,
             @NonNull NavigationDisplaySnapshot snapshot,
             boolean destinationReached,
-            int nextStopIndex
+            int nextStopIndex,
+            int maxLines
     ) {
         if (destinationReached) {
             List<String> lines = new ArrayList<>(1);
@@ -78,7 +79,7 @@ final class StraightLineNavigationGuidanceText {
             return new ArrayList<>();
         }
         List<LatLon> targets = StraightLineNavigationProgress.remainingTargets(request, false, nextStopIndex);
-        return targets.isEmpty() ? new ArrayList<>() : formatRemainingTargetLines(snapshot, targets);
+        return formatRemainingTargetLines(snapshot, targets, maxLines);
     }
 
     @NonNull
@@ -121,11 +122,13 @@ final class StraightLineNavigationGuidanceText {
     @NonNull
     private static List<String> formatRemainingTargetLines(
             @NonNull NavigationDisplaySnapshot snapshot,
-            @NonNull List<LatLon> targets
+            @NonNull List<LatLon> targets,
+            int maxLines
     ) {
-        List<String> lines = new ArrayList<>(targets.size());
+        int count = Math.min(maxLines, targets.size());
+        List<String> lines = new ArrayList<>(count);
         LatLon cursor = new LatLon(snapshot.lastFiltered.getLatitude(), snapshot.lastFiltered.getLongitude());
-        for (int i = 0; i < targets.size(); i++) {
+        for (int i = 0; i < count; i++) {
             LatLon target = targets.get(i);
             lines.add(formatTargetDirectionLine(
                     snapshot,

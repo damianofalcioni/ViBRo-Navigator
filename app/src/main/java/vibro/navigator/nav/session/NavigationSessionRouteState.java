@@ -61,7 +61,7 @@ public final class NavigationSessionRouteState {
     }
 
     @NonNull
-    public List<String> buildDirectionDetails(@NonNull NavigationDisplaySnapshot snapshot) {
+    List<String> buildDirectionDetails(@NonNull NavigationDisplaySnapshot snapshot, int maxLines) {
         return NavigationRouteDirectionDetails.build(
                 snapshot,
                 components.geometryState,
@@ -72,7 +72,8 @@ public final class NavigationSessionRouteState {
                         snapshot.lastFiltered,
                         snapshot.accuracyMeters
                 ),
-                components.displayState.targetsForDetails(components.intermediateArrivalTracker.completedCount())
+                components.displayState.targetsForDetails(components.intermediateArrivalTracker.completedCount()),
+                maxLines
         );
     }
 

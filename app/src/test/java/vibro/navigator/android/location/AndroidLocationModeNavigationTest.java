@@ -2,11 +2,14 @@ package vibro.navigator.android.location;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertTrue;
 import static org.robolectric.Shadows.shadowOf;
 
 import android.Manifest;
 import android.app.Application;
+import android.app.Notification;
+import android.app.NotificationManager;
 import android.content.Intent;
 import android.location.Location;
 import android.location.LocationManager;
@@ -37,6 +40,7 @@ import vibro.navigator.nav.model.NavigationRequest;
 import vibro.navigator.nav.model.NavigationRoutingMode;
 import vibro.navigator.nav.service.NavigationService;
 import vibro.navigator.nav.service.NavigationServiceBinder;
+import vibro.navigator.settings.AppNotificationSettings;
 import vibro.navigator.settings.AppSettings;
 
 @RunWith(RobolectricTestRunner.class)
@@ -44,6 +48,50 @@ import vibro.navigator.settings.AppSettings;
 public class AndroidLocationModeNavigationTest {
     private final Application app = ApplicationProvider.getApplicationContext();
     private final ShadowLocationManager location = shadowOf(app.getSystemService(LocationManager.class));
+
+    @Test
+    public void ongoingInstructionUpdatesWithoutUiOrTransientAlerts() {
+        prepareLocation();
+        AppNotificationSettings.setNavigationNotificationsEnabled(app, false);
+        var controller = Robolectric.buildService(NavigationService.class).create();
+        try {
+            var service = controller.get();
+            var binder = startService(service, new LatLon(48.002, 16.004), List.of());
+            assertEquals(service.getString(R.string.nav_waiting_for_location_title), ongoingText());
+
+            deliverMovingFix(16.0);
+            String first = ongoingText();
+            assertEquals(binder.buildCurrentDirectionDetails().get(0), first);
+            shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(3));
+            deliverMovingFix(16.0005);
+            String updated = ongoingText();
+            assertEquals(binder.buildCurrentDirectionDetails().get(0), updated);
+            assertNotEquals(first, updated);
+            assertFalse(updated.contains(service.getString(R.string.nav_status_unavailable)));
+
+            var manager = app.getSystemService(NotificationManager.class);
+            manager.cancel(NavigationService.NOTIFICATION_ID_ONGOING);
+            shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(1));
+            deliverMovingFix(16.0007);
+            assertEquals(0, manager.getActiveNotifications().length);
+            binder.ensureForegroundNotification();
+            assertEquals(binder.buildCurrentDirectionDetails().get(0), ongoingText());
+
+            binder.pause();
+            assertEquals(service.getString(R.string.notification_nav_paused_text), ongoingText());
+        } finally {
+            controller.destroy();
+        }
+    }
+
+    private String ongoingText() {
+        var notifications = app.getSystemService(NotificationManager.class).getActiveNotifications();
+        assertEquals(1, notifications.length);
+        assertEquals(NavigationService.NOTIFICATION_ID_ONGOING, notifications[0].getId());
+        var notification = notifications[0].getNotification();
+        assertTrue((notification.flags & Notification.FLAG_ONLY_ALERT_ONCE) != 0);
+        return notification.extras.getCharSequence(Notification.EXTRA_TEXT).toString();
+    }
 
     @Test
     public void switchPausesTheServiceAndOnlyANewUsableFixResumesGuidance() {
@@ -315,14 +363,18 @@ public class AndroidLocationModeNavigationTest {
 
     private NavigationServiceBinder start(NavigationService service, AtomicReference<NavState> state,
             LatLon destination, List<LatLon> stops) {
+        var binder = startService(service, destination, stops);
+        binder.setNavigationUiVisible(true);
+        binder.registerListener(state::set);
+        return binder;
+    }
+
+    private NavigationServiceBinder startService(NavigationService service, LatLon destination, List<LatLon> stops) {
         Intent start = new Intent(NavigationService.ACTION_START);
         AndroidNavigationRequestIntentContract.putInto(start, new NavigationRequest(NavigationRoutingMode.STRAIGHT_LINE,
                 null, "Destination", destination, stops));
         service.onStartCommand(start, 0, 1);
-        var binder = (NavigationServiceBinder) service.onBind(new Intent());
-        binder.setNavigationUiVisible(true);
-        binder.registerListener(state::set);
-        return binder;
+        return (NavigationServiceBinder) service.onBind(new Intent());
     }
 
     private void setLocation(boolean enabled) {

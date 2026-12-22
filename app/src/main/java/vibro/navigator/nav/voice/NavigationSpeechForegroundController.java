@@ -30,8 +30,13 @@ public final class NavigationSpeechForegroundController implements NavigationFor
     }
 
     @Override
-    public void promoteToForeground(@NonNull NavigationRequest request, boolean paused) {
-        delegate.promoteToForeground(request, paused);
+    public void promoteToForeground(@NonNull NavigationRequest request, boolean paused, @NonNull String instruction) {
+        delegate.promoteToForeground(request, paused, instruction);
+    }
+
+    @Override
+    public void updateOngoingInstruction(@NonNull NavigationRequest request, @NonNull String instruction) {
+        delegate.updateOngoingInstruction(request, instruction);
     }
 
     @Override

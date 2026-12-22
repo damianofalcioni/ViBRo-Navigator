@@ -4,6 +4,7 @@ import android.content.Context;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import vibro.navigator.R;
 import vibro.navigator.nav.compass.CompassOrientationCue;
 import vibro.navigator.nav.model.NavState;
 import vibro.navigator.nav.time.NavigationDisplayTime;
@@ -47,6 +48,37 @@ public final class NavigationSessionContextResources {
         session.components.routeState.setSingleInstructionMode(isSingleInstructionModeEnabled(context));
         return session.components.locationEvaluator.onRecoveryLocation(textResources(session, context),
                 session.currentRequest, location, nowMs, expectedUpdateIntervalMs, onAccepted);
+    }
+
+    @NonNull
+    public static String buildOngoingInstruction(@NonNull NavigationSession session, @NonNull Context context,
+            long nowElapsedMs, boolean waitingForFix) {
+        if (!session.isStarted() || session.isPaused()) {
+            return "";
+        }
+        var resources = textResources(session, context);
+        if (!isDestinationReached(session)) {
+            int status = ongoingStatusResource(session, waitingForFix);
+            if (status != 0) {
+                return resources.getString(status);
+            }
+        }
+        return session.components.directionDetailsBuilder.buildNextLine(resources, session.currentRequest, nowElapsedMs);
+    }
+
+    private static int ongoingStatusResource(NavigationSession session, boolean waitingForFix) {
+        if (waitingForFix) {
+            return R.string.nav_waiting_for_location_title;
+        }
+        var routeRequests = session.components.routeRequestManager;
+        if (routeRequests.isVisibleRouteCalculationInProgress()) {
+            return R.string.nav_calculating_route_title;
+        }
+        if (!session.hasActiveRoute() && routeRequests.getLastRouteFailure() != null) {
+            return R.string.nav_route_unavailable_title;
+        }
+        return session.components.locationState.getLastFilteredLocation() == null || !session.hasActiveRoute()
+                ? R.string.nav_waiting_for_location_title : 0;
     }
 
     @NonNull

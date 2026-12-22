@@ -13,8 +13,6 @@ import vibro.navigator.nav.route.PolylineIndex;
 import vibro.navigator.nav.route.VoiceHint;
 
 public final class NavDirectionDetailsTextFactory {
-    private static final int ALL_UPCOMING_HINTS = Integer.MAX_VALUE;
-
     private NavDirectionDetailsTextFactory() {
     }
 
@@ -29,9 +27,10 @@ public final class NavDirectionDetailsTextFactory {
             boolean destinationReached,
             int intermediateDestinationReachedTrackIndex,
             @NonNull List<NavTarget> targets,
-            @NonNull NavigationTextResources textResources
+            @NonNull NavigationTextResources textResources,
+            int maxLines
     ) {
-        if (route.track.isEmpty()) {
+        if (maxLines <= 0 || route.track.isEmpty()) {
             return new ArrayList<>();
         }
         if (destinationReached) {
@@ -46,7 +45,7 @@ public final class NavDirectionDetailsTextFactory {
                 speedMps,
                 targets,
                 intermediateDestinationReachedTrackIndex,
-                ALL_UPCOMING_HINTS
+                maxLines
         );
         return formatRelativeLines(route, index, upcomingHints, textResources);
     }

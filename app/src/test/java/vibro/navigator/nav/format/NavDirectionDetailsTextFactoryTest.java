@@ -52,9 +52,16 @@ public class NavDirectionDetailsTextFactoryTest {
                 false,
                 -1,
                 Collections.singletonList(new NavTarget(DESTINATION, 333.0)),
-                context
+                context,
+                Integer.MAX_VALUE
         );
 
+        List<String> nextLine = NavDirectionDetailsTextFactory.buildRelativeLines(
+                route, new PolylineIndex(route.track), 0.0, 0, 0, 0f, false, -1,
+                Collections.singletonList(new NavTarget(DESTINATION, 333.0)), context, 1
+        );
+
+        assertEquals(Collections.singletonList(lines.get(0)), nextLine);
         assertEquals(3, lines.size());
         assertLineContains(lines.get(0), "20 s");
         assertLineContains(lines.get(1), "25 s");

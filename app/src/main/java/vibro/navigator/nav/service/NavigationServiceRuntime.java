@@ -16,7 +16,6 @@ import vibro.navigator.nav.compass.NavCompassState;
 import vibro.navigator.nav.location.NavigationLocation;
 import vibro.navigator.nav.location.NavigationLocationStallMonitor;
 import vibro.navigator.android.location.AndroidNavigationLocationRecoveryAlarm;
-import vibro.navigator.nav.model.NavigationRequest;
 import vibro.navigator.nav.model.NavState;
 import vibro.navigator.nav.routing.NavigationRouteRequestSnapshot;
 
@@ -70,10 +69,6 @@ final class NavigationServiceRuntime {
     @NonNull
     NavigationForegroundController foregroundController() {
         return foregroundController;
-    }
-
-    void promoteToForeground(@NonNull NavigationRequest request, boolean paused) {
-        foregroundController.promoteToForeground(request, paused);
     }
 
     void resetTrackingState() {

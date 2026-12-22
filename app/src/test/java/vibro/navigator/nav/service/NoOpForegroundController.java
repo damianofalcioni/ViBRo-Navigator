@@ -15,7 +15,11 @@ class NoOpForegroundController implements NavigationForegroundController {
     }
 
     @Override
-    public void promoteToForeground(@NonNull NavigationRequest request, boolean paused) {
+    public void promoteToForeground(@NonNull NavigationRequest request, boolean paused, @NonNull String instruction) {
+    }
+
+    @Override
+    public void updateOngoingInstruction(@NonNull NavigationRequest request, @NonNull String instruction) {
     }
 
     @Override

@@ -1,0 +1,148 @@
+package vibro.navigator.android.foreground;
+
+import android.app.Notification;
+import android.app.NotificationManager;
+import android.app.PendingIntent;
+import android.app.Service;
+import android.content.Intent;
+import android.content.pm.ServiceInfo;
+import android.os.Build;
+import android.service.notification.StatusBarNotification;
+
+import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
+import androidx.annotation.RequiresApi;
+import androidx.core.app.NotificationCompat;
+import androidx.core.app.ServiceCompat;
+
+import vibro.navigator.R;
+import vibro.navigator.android.intent.AndroidNavigationRequestIntentContract;
+import vibro.navigator.logging.AppLogger;
+import vibro.navigator.main.MainActivity;
+import vibro.navigator.nav.model.NavigationRequest;
+import vibro.navigator.nav.service.NavigationService;
+import vibro.navigator.nav.ui.NavigationActivity;
+
+final class OngoingNavigationNotification {
+    private static final String TAG = "OngoingNavNotification";
+    private final Service service;
+    @Nullable
+    private NavigationRequest activeNotificationRequest;
+    @NonNull
+    private String ongoingInstruction = "";
+
+    OngoingNavigationNotification(@NonNull Service service) {
+        this.service = service;
+    }
+
+    void promoteToForeground(@NonNull NavigationRequest request, boolean paused, @NonNull String instruction) {
+        Notification notification = buildOngoingNotification(request, paused, instruction);
+        ServiceCompat.startForeground(
+                service,
+                NavigationService.NOTIFICATION_ID_ONGOING,
+                notification,
+                foregroundServiceType()
+        );
+        activeNotificationRequest = paused ? null : request;
+        ongoingInstruction = instruction;
+    }
+
+    void updateOngoingInstruction(@NonNull NavigationRequest request, @NonNull String instruction) {
+        if (activeNotificationRequest != request || ongoingInstruction.equals(instruction)) {
+            return;
+        }
+        NotificationManager manager = service.getSystemService(NotificationManager.class);
+        // Refresh in place only; the foreground coordinator owns restoration and dismissal.
+        if (manager != null && isVisible(manager)) {
+            manager.notify(NavigationService.NOTIFICATION_ID_ONGOING,
+                    buildOngoingNotification(request, false, instruction));
+            ongoingInstruction = instruction;
+        }
+    }
+
+    void stopForegroundService() {
+        activeNotificationRequest = null;
+        ServiceCompat.stopForeground(service, ServiceCompat.STOP_FOREGROUND_REMOVE);
+    }
+
+    boolean isOngoingNotificationVisible() {
+        NotificationManager notificationManager = service.getSystemService(NotificationManager.class);
+        if (notificationManager == null) {
+            AppLogger.w(TAG, "NotificationManager unavailable while checking foreground notification");
+            return true;
+        }
+        return isVisible(notificationManager);
+    }
+
+    private static boolean isVisible(@NonNull NotificationManager manager) {
+        try {
+            StatusBarNotification[] notifications = manager.getActiveNotifications();
+            for (StatusBarNotification notification : notifications) {
+                if (notification.getId() == NavigationService.NOTIFICATION_ID_ONGOING) {
+                    return true;
+                }
+            }
+            return false;
+        } catch (Exception e) {
+            AppLogger.w(TAG, "Failed to query active notifications", e);
+            return true;
+        }
+    }
+
+    @NonNull
+    private Notification buildOngoingNotification(@NonNull NavigationRequest request, boolean paused,
+            @NonNull String instruction) {
+        Intent stopNavigationIntent = new Intent(service, NavigationService.class);
+        stopNavigationIntent.setAction(NavigationService.ACTION_STOP);
+        PendingIntent stopNavigationPendingIntent = PendingIntent.getService(
+                service,
+                1,
+                stopNavigationIntent,
+                PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
+        );
+
+        Intent openNavigationIntent = new Intent(service, MainActivity.class);
+        openNavigationIntent.putExtra(MainActivity.EXTRA_OPEN_NAVIGATION, true);
+        openNavigationIntent.putExtra(NavigationActivity.EXTRA_RESUME_EXISTING, true);
+        openNavigationIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK
+                | Intent.FLAG_ACTIVITY_CLEAR_TOP
+                | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+        AndroidNavigationRequestIntentContract.putInto(openNavigationIntent, request);
+        PendingIntent openNavigationPendingIntent = PendingIntent.getActivity(
+                service,
+                0,
+                openNavigationIntent,
+                PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
+        );
+
+        String message = paused ? service.getString(R.string.notification_nav_paused_text) : instruction;
+        return new NotificationCompat.Builder(service, NavigationService.CHANNEL_ID_NAV)
+                .setSmallIcon(R.drawable.ic_notification)
+                .setContentTitle(service.getString(
+                        paused ? R.string.notification_nav_paused : R.string.notification_nav_running
+                ))
+                .setContentText(message)
+                .setStyle(new NotificationCompat.BigTextStyle().bigText(message))
+                .setOnlyAlertOnce(true)
+                .setShowWhen(false)
+                .setOngoing(true)
+                .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
+                .setDeleteIntent(stopNavigationPendingIntent)
+                .setContentIntent(openNavigationPendingIntent)
+                .build();
+    }
+
+    private static int foregroundServiceType() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            return ForegroundServiceTypes.location();
+        }
+        return 0;
+    }
+
+    @RequiresApi(Build.VERSION_CODES.Q)
+    private static final class ForegroundServiceTypes {
+        private static int location() {
+            return ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION;
+        }
+    }
+}
