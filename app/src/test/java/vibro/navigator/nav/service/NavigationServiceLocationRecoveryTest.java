@@ -147,8 +147,13 @@ public class NavigationServiceLocationRecoveryTest {
     @Test
     public void fusedProgressUsesStreamStallDeadlineWithoutGpsHealthAlarm() {
         Fixture fixture = new Fixture(true);
+        fixture.enableSleep(() -> { });
         fixture.clock.nowMs = 11_000L;
         fixture.accept(FUSED_PROVIDER);
+        assertEquals(21_000L, fixture.alarm.deadlineMs);
+        fixture.clock.nowMs = 21_000L;
+        assertTrue(fixture.recovery.recoverIfStalled());
+        assertTrue(fixture.recovery.isInstructionFixExpired());
         assertEquals(41_000L, fixture.alarm.deadlineMs);
         assertEquals(0, fixture.provider.requests);
         int scheduledBefore = fixture.alarm.scheduleCalls;
@@ -160,12 +165,13 @@ public class NavigationServiceLocationRecoveryTest {
         assertTrue(fixture.recovery.isWaitingForFix());
         fixture.accept(GPS_PROVIDER);
         assertFalse(fixture.recovery.isWaitingForFix());
+        assertFalse(fixture.recovery.isInstructionFixExpired());
     }
 
     @Test
     public void legacySleepRemovesRequestsAndDoesNotTriggerStallRecovery() {
         Fixture fixture = new Fixture(false);
-        fixture.enableSleep();
+        fixture.enableSleep(() -> { });
         fixture.stationaryStop();
         assertTrue(fixture.controller.isStationarySuspended());
         assertEquals("none", fixture.controller.activeProviderSummary());
@@ -175,6 +181,7 @@ public class NavigationServiceLocationRecoveryTest {
         fixture.recovery.recoverIfStalled();
         assertEquals(requests, fixture.provider.requests);
         assertFalse(fixture.recovery.isWaitingForFix());
+        assertFalse(fixture.recovery.isInstructionFixExpired());
         assertEquals(52_000L, fixture.alarm.deadlineMs);
         fixture.controller.requestLocationUpdates(3_000L);
         fixture.controller.requestCurrentLocationSeeds();
@@ -356,10 +363,14 @@ public class NavigationServiceLocationRecoveryTest {
         }
 
         void enableSleep() {
+            enableSleep(null);
+        }
+
+        void enableSleep(Runnable onInstructionExpired) {
             recovery.enableStationarySleep(motion, scheduler, nowMs -> {
                 departureResets++;
                 sleepEndedAtMs = nowMs;
-            });
+            }, onInstructionExpired);
         }
 
         void stationaryStop() {

@@ -18,7 +18,18 @@ public final class NavigationRouteDeviationHandler {
     private final OffTrackPositionVerification positionVerification = new OffTrackPositionVerification();
     private final OffTrackPositionVerification tripPositionVerification = new OffTrackPositionVerification(true);
 
+    private boolean wrongDirectionConfirmed;
+
+    public boolean isWrongDirectionConfirmed() {
+        return wrongDirectionConfirmed;
+    }
+
     public void reset() {
+        wrongDirectionConfirmed = false;
+        resetMotionEvidence();
+    }
+
+    public void resetMotionEvidence() {
         clearDeviationEvidence();
         positionVerification.reset();
         tripPositionVerification.reset();
@@ -86,6 +97,8 @@ public final class NavigationRouteDeviationHandler {
                 bearingAccuracyMeters
         );
 
+        observeProgress(deviationDecision.reason, directionOfProgress.status);
+
         Decision bearingMismatchProgress = evaluateBearingMismatchProgress(
                 deviationDecision,
                 directionOfProgress,
@@ -108,6 +121,9 @@ public final class NavigationRouteDeviationHandler {
             return Decision.waitForDeviationConfirmation(deviationDecision.reason);
         }
 
+        if (deviationDecision.reason == RouteDeviationPolicy.Reason.BEARING_MISMATCH) {
+            wrongDirectionConfirmed = true;
+        }
         logConfirmedDeviation(deviationDecision, directionOfProgress, match, expectedBearingDegrees, actualBearingDegrees);
         clearDeviationEvidence();
         progressTracker.rememberAlongTrackSample(match.alongTrackMeters, nowMs);
@@ -148,6 +164,13 @@ public final class NavigationRouteDeviationHandler {
                 location,
                 bearingAccuracyMeters
         );
+    }
+
+    private void observeProgress(RouteDeviationPolicy.Reason reason, NavigationRouteProgressTracker.DirectionStatus progress) {
+        if (reason != RouteDeviationPolicy.Reason.OFF_TRACK
+                && progress == NavigationRouteProgressTracker.DirectionStatus.FORWARD) {
+            wrongDirectionConfirmed = false;
+        }
     }
 
     private boolean supportsDeparture(RouteDeviationPolicy.Decision decision,

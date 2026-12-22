@@ -33,7 +33,7 @@ public final class NavigationSessionRouteState {
             components.turnState.onGuidancePaused();
             components.progressTracker.etaHistory().preserveRecoveryAnchor();
         }
-        components.deviationHandler.reset();
+        components.deviationHandler.resetMotionEvidence();
         components.progressTracker.reset();
         components.geometryState.clearArrivalEvidence();
         components.intermediateArrivalTracker.clearArrivalEvidence();
@@ -73,7 +73,8 @@ public final class NavigationSessionRouteState {
                         snapshot.accuracyMeters
                 ),
                 components.displayState.targetsForDetails(components.intermediateArrivalTracker.completedCount()),
-                components.displayState.corridorAccuracyMeters(snapshot)
+                components.displayState.corridorAccuracyMeters(snapshot),
+                components.deviationHandler.isWrongDirectionConfirmed()
         );
     }
 
@@ -339,7 +340,8 @@ public final class NavigationSessionRouteState {
                         snapshot.accuracyMeters
                 ),
                 showNextManeuverCue,
-                components.intermediateArrivalTracker.completedCount()
+                components.intermediateArrivalTracker.completedCount(),
+                components.deviationHandler.isWrongDirectionConfirmed()
         );
         if (components.turnState.isDestinationReached()) {
             state = NavStateComposer.withBlockedRoadActionAvailable(state, false);

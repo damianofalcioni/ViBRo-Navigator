@@ -8,6 +8,15 @@ import java.util.Collections;
 import java.util.List;
 
 public final class NavGuidanceStatus {
+    public enum RoadState {
+        NORMAL, OFF_ROUTE, WRONG_DIRECTION, PROJECTED_END;
+
+        public boolean isInterruption() {
+            return this == OFF_ROUTE || this == WRONG_DIRECTION;
+        }
+    }
+
+    @NonNull public final RoadState roadState;
     @NonNull
     public final String nextLine;
     @NonNull
@@ -41,12 +50,24 @@ public final class NavGuidanceStatus {
 
     public NavGuidanceStatus(@NonNull String nextLine, @NonNull String afterNextLine, boolean nextUncertain,
             boolean afterNextUncertain, @NonNull List<NavManeuver> maneuvers, @Nullable NavManeuver followingPreview) {
+        this(nextLine, afterNextLine, nextUncertain, afterNextUncertain, maneuvers, followingPreview, RoadState.NORMAL);
+    }
+
+    private NavGuidanceStatus(String nextLine, String afterNextLine, boolean nextUncertain,
+            boolean afterNextUncertain, List<NavManeuver> maneuvers, @Nullable NavManeuver followingPreview,
+            RoadState roadState) {
+        this.roadState = roadState;
         this.nextLine = nextLine;
         this.afterNextLine = afterNextLine;
         this.nextUncertain = nextUncertain;
         this.afterNextUncertain = afterNextUncertain;
         this.maneuvers = Collections.unmodifiableList(new ArrayList<>(maneuvers));
         this.followingPreview = followingPreview;
+    }
+
+    @NonNull
+    public static NavGuidanceStatus roadStatus(@NonNull String line, @NonNull RoadState roadState) {
+        return new NavGuidanceStatus(line, "", false, false, Collections.emptyList(), null, roadState);
     }
 
     @NonNull

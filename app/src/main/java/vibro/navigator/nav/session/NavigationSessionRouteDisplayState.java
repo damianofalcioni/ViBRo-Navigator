@@ -68,7 +68,8 @@ public final class NavigationSessionRouteDisplayState {
                 null,
                 null,
                 false,
-                0
+                0,
+                false
         );
     }
 
@@ -81,7 +82,8 @@ public final class NavigationSessionRouteDisplayState {
             @Nullable LatLon directGuidanceTarget,
             @Nullable PolylineIndex.Match routeMatchOverride,
             boolean showNextManeuverCue,
-            int completedStops
+            int completedStops,
+            boolean wrongDirection
     ) {
         if (snapshot.lastFiltered == null) {
             return NavigationNoRouteDisplayState.waitingForLocation(snapshot);
@@ -95,7 +97,8 @@ public final class NavigationSessionRouteDisplayState {
 
         float compassAccuracyMeters = corridorAccuracyMeters(snapshot);
         var directions = NavigationRouteDirectionDetails.match(snapshot, geometryState, turnState, progressTracker,
-                directGuidanceTarget, routeMatchOverride, targetsForDetails(completedStops), compassAccuracyMeters);
+                directGuidanceTarget, routeMatchOverride, targetsForDetails(completedStops), compassAccuracyMeters,
+                wrongDirection);
         if (directions == null) {
             return NavigationNoRouteDisplayState.unmatched(snapshot);
         }
@@ -112,7 +115,7 @@ public final class NavigationSessionRouteDisplayState {
                 (float) geometryState.displayBearingDegrees(match),
                 showNextManeuverCue,
                 directGuidanceTarget,
-                directions.outsideCorridor()
+                directions.holdsRoadGuidance()
         );
         NavCompassStateInput compassInput = NavCompassStateInput.builder(route, polylineIndex, snapshot.lastFiltered)
                 .routeProgress(match.alongTrackMeters)
@@ -228,14 +231,13 @@ public final class NavigationSessionRouteDisplayState {
             float routeDisplayBearing,
             boolean showNextManeuverCue,
             @Nullable LatLon directGuidanceTarget,
-            boolean outsideCorridor
+            boolean holdRoadGuidance
     ) {
         if (directGuidanceTarget != null && snapshot.lastFiltered != null) {
             return compassMemory.resolveDirectGuidanceCue(snapshot.lastFiltered, directGuidanceTarget);
         }
-        if (outsideCorridor) {
-            // A projected road turn is misleading while the user is outside the visible corridor,
-            // including the interval before a speculative reroute is confirmed and applied.
+        if (holdRoadGuidance) {
+            // A projected turn is misleading outside the corridor or while traveling in reverse.
             compassMemory.clearTurnManeuverCue();
             return null;
         }

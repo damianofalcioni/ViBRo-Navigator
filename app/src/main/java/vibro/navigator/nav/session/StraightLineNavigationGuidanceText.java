@@ -39,10 +39,12 @@ final class StraightLineNavigationGuidanceText {
         if (targets.isEmpty()) {
             return new NavGuidanceStatus("", "");
         }
-        return new NavGuidanceStatus(
-                formatNextTargetLine(snapshot, targets),
-                formatFollowingTargetLine(snapshot, targets)
-        ).withManeuvers(maneuvers(snapshot, targets));
+        var following = targets.size() < 2 ? null
+                : maneuver(snapshot, commandForTarget(targets, 1), distanceMeters(targets.get(0), targets.get(1)));
+        return new NavGuidanceStatus(formatNextTargetLine(snapshot, targets),
+                following == null ? "" : NavigationTextFormatter.formatTurnNotification(snapshot.textResources,
+                        following.hint, following.distanceMeters, following.timeSeconds),
+                false, false, maneuvers(snapshot, targets), following);
     }
 
     private static List<NavManeuver> maneuvers(NavigationDisplaySnapshot snapshot, List<LatLon> targets) {
@@ -51,15 +53,17 @@ final class StraightLineNavigationGuidanceText {
         double distance = 0;
         for (int i = 0; i < Math.min(2, targets.size()); i++) {
             distance += distanceMeters(cursor, targets.get(i));
-            VoiceHint hint = new VoiceHint(0, commandForTarget(targets, i), 0, 0, 0);
-            Double seconds = StraightLineNavigationProgress.estimateSeconds(
-                    distance, snapshot.speedMps, snapshot.likelyStationary);
-            result.add(new NavManeuver(hint,
-                    NavigationTextFormatter.maneuverInstruction(snapshot.textResources, hint),
-                    distance, seconds == null ? Double.NaN : seconds));
+            result.add(maneuver(snapshot, commandForTarget(targets, i), distance));
             cursor = targets.get(i);
         }
         return result;
+    }
+
+    private static NavManeuver maneuver(NavigationDisplaySnapshot snapshot, int command, double distance) {
+        VoiceHint hint = new VoiceHint(0, command, 0, 0, 0);
+        Double seconds = StraightLineNavigationProgress.estimateSeconds(distance, snapshot.speedMps, snapshot.likelyStationary);
+        return new NavManeuver(hint, NavigationTextFormatter.maneuverInstruction(snapshot.textResources, hint),
+                distance, seconds == null ? Double.NaN : seconds);
     }
 
     @NonNull
@@ -101,21 +105,6 @@ final class StraightLineNavigationGuidanceText {
                 snapshot,
                 StraightLineNavigationProgress.distanceMeters(snapshot.lastFiltered, targets.get(0)),
                 commandForTarget(targets, 0)
-        );
-    }
-
-    @NonNull
-    private static String formatFollowingTargetLine(
-            @NonNull NavigationDisplaySnapshot snapshot,
-            @NonNull List<LatLon> targets
-    ) {
-        if (targets.size() <= 1) {
-            return "";
-        }
-        return formatTargetDirectionLine(
-                snapshot,
-                distanceMeters(targets.get(0), targets.get(1)),
-                commandForTarget(targets, 1)
         );
     }
 

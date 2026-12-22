@@ -29,13 +29,14 @@ record NavigationRouteDirectionDetails(
         @NonNull List<NavTarget> targets,
         @Nullable LatLon directTarget,
         float etaSpeedMps,
-        boolean outsideCorridor
+        @NonNull NavGuidanceStatus.RoadState roadState
 ) {
     @Nullable
     static NavigationRouteDirectionDetails match(@NonNull NavigationDisplaySnapshot snapshot,
             @NonNull NavigationRouteGeometryState geometryState, @NonNull NavigationTurnState turnState,
             @NonNull NavigationRouteProgressTracker progressTracker, @Nullable LatLon directTarget,
-            @Nullable PolylineIndex.Match matchOverride, @NonNull List<NavTarget> targets, float corridorAccuracyMeters) {
+            @Nullable PolylineIndex.Match matchOverride, @NonNull List<NavTarget> targets, float corridorAccuracyMeters,
+            boolean wrongDirection) {
         GeoJsonRoute route = geometryState.route();
         PolylineIndex index = geometryState.polylineIndex();
         if (snapshot.lastFiltered == null || route == null || index == null) {
@@ -45,9 +46,15 @@ record NavigationRouteDirectionDetails(
         if (match == null) {
             return null;
         }
-        boolean outside = !(match.distanceToTrackMeters <= RouteDeviationPolicy.resolveOffTrackThresholdMeters(corridorAccuracyMeters));
         return new NavigationRouteDirectionDetails(snapshot, route, index, match, turnState, targets, directTarget,
-                etaSpeed(snapshot, match, progressTracker), outside);
+                etaSpeed(snapshot, match, progressTracker), roadState(match, corridorAccuracyMeters, wrongDirection));
+    }
+
+    private static NavGuidanceStatus.RoadState roadState(PolylineIndex.Match match, float accuracy, boolean wrongDirection) {
+        if (!(match.distanceToTrackMeters <= RouteDeviationPolicy.resolveOffTrackThresholdMeters(accuracy))) {
+            return NavGuidanceStatus.RoadState.OFF_ROUTE;
+        }
+        return wrongDirection ? NavGuidanceStatus.RoadState.WRONG_DIRECTION : NavGuidanceStatus.RoadState.NORMAL;
     }
 
     private static float etaSpeed(@NonNull NavigationDisplaySnapshot snapshot, @NonNull PolylineIndex.Match match,
@@ -58,22 +65,29 @@ record NavigationRouteDirectionDetails(
 
     @NonNull
     NavGuidanceStatus upcoming() {
-        if (suppressRoadGuidance()) {
-            return new NavGuidanceStatus(offRouteLine(), "");
+        if (holdsRoadGuidance()) {
+            return NavGuidanceStatus.roadStatus(statusLine(), roadState);
         }
         NavGuidanceStatus road = NavStateTextFactory.buildGuidanceStatus(route, index, match.alongTrackMeters,
                 turnState.getNextHintIdx(), match.segmentIndex, etaSpeedMps, snapshot.accuracyMeters,
                 turnState.isDestinationReached(), turnState.getIntermediateDestinationReachedTrackIndex(),
                 targets, snapshot.textResources);
-        return directTarget == null || turnState.isDestinationReached() ? road : road.withDirectGuidance(
-                NavigationRouteStartApproachText.buildLine(snapshot, directTarget),
-                NavigationRouteStartApproachText.maneuver(snapshot, directTarget));
+        if (directTarget != null && !turnState.isDestinationReached()) {
+            return road.withDirectGuidance(
+                    NavigationRouteStartApproachText.buildLine(snapshot, directTarget),
+                    NavigationRouteStartApproachText.maneuver(snapshot, directTarget));
+        }
+        if (road.nextLine.isEmpty() && match.alongTrackMeters >= index.totalLengthMeters()
+                && !turnState.isDestinationReached()) {
+            return NavGuidanceStatus.roadStatus("", NavGuidanceStatus.RoadState.PROJECTED_END);
+        }
+        return road;
     }
 
     @NonNull
     List<String> allLines() {
-        if (suppressRoadGuidance()) {
-            return Collections.singletonList(offRouteLine());
+        if (holdsRoadGuidance()) {
+            return Collections.singletonList(statusLine());
         }
         List<String> lines = NavDirectionDetailsTextFactory.buildRelativeLines(
                 route, index, match.alongTrackMeters, turnState.getNextHintIdx(), match.segmentIndex,
@@ -85,11 +99,12 @@ record NavigationRouteDirectionDetails(
         return lines;
     }
 
-    private boolean suppressRoadGuidance() {
-        return outsideCorridor && directTarget == null && !turnState.isDestinationReached();
+    boolean holdsRoadGuidance() {
+        return roadState.isInterruption() && directTarget == null && !turnState.isDestinationReached();
     }
 
-    private String offRouteLine() {
-        return snapshot.textResources.getString(R.string.notification_off_route_title);
+    private String statusLine() {
+        return snapshot.textResources.getString(roadState == NavGuidanceStatus.RoadState.WRONG_DIRECTION
+                ? R.string.notification_wrong_direction_title : R.string.notification_off_route_title);
     }
 }

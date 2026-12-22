@@ -85,6 +85,7 @@ public final class TestNavigationTextResources implements NavigationTextResource
         strings.put(R.string.direction_exit_right, "Exit right");
         strings.put(R.string.direction_offroute, "Off route");
         strings.put(R.string.direction_arrive, "Destination reached");
+        strings.put(R.string.label_destination, "Destination");
         strings.put(R.string.direction_intermediate_arrive, "Intermediate destination reached");
         strings.put(R.string.direction_unknown, "Unknown direction");
         strings.put(R.string.direction_side_left, "left");

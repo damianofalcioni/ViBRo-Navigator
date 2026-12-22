@@ -10,6 +10,7 @@ import java.util.TimeZone;
 import vibro.navigator.nav.model.NavManeuver;
 import vibro.navigator.nav.model.NavGuidanceStatus;
 import vibro.navigator.nav.model.NavState;
+import vibro.navigator.nav.route.VoiceHint;
 
 final class ViBRoCarTrip {
     private ViBRoCarTrip() { }
@@ -17,6 +18,13 @@ final class ViBRoCarTrip {
     static Trip from(NavState state, boolean imperial, @Nullable ViBRoCarManeuvers.Icons icons) {
         Trip.Builder trip = new Trip.Builder();
         NavGuidanceStatus guidance = state.routeStatus.guidance;
+        if (guidance.roadState.isInterruption()) {
+            // Publish a status cue, not a fictional road turn or a loading spinner.
+            int command = guidance.roadState == NavGuidanceStatus.RoadState.OFF_ROUTE ? 12 : 0;
+            var status = new NavManeuver(new VoiceHint(0, command, 0, 0, 0), guidance.nextLine, 0, Double.NaN);
+            return trip.addStep(ViBRoCarManeuvers.step(status, status.instruction, icons),
+                    stepEstimate(status, System.currentTimeMillis(), imperial)).build();
+        }
         if (guidance.maneuvers.isEmpty()) {
             return trip.setLoading(true).build();
         }

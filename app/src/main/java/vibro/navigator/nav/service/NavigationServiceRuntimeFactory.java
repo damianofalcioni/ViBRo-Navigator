@@ -41,7 +41,8 @@ final class NavigationServiceRuntimeFactory {
         runtime.locationRecovery.enableStationarySleep(
                 new AndroidNavigationMotionTrigger(service, uiScheduler),
                 uiScheduler,
-                nowMs -> NavigationSessionResourceAdapter.resumeAfterStationarySleep(navigationSession, nowMs)
+                nowMs -> NavigationSessionResourceAdapter.resumeAfterStationarySleep(navigationSession, nowMs),
+                stateEmitter
         );
         locationHandler.batteryLogger().useSnapshotReader(runtime.batterySnapshotReader);
         return runtime;

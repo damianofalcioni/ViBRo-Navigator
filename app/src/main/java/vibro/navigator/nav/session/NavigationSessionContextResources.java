@@ -13,6 +13,7 @@ import vibro.navigator.logging.AppLogger;
 import vibro.navigator.nav.format.AndroidNavigationTextResources;
 import vibro.navigator.nav.format.NavigationTextResources;
 import vibro.navigator.nav.foreground.NavigationNotificationText;
+import vibro.navigator.nav.foreground.NavigationOngoingInstructionText;
 import vibro.navigator.nav.location.NavigationLocationController;
 import vibro.navigator.nav.location.NavigationLocation;
 import vibro.navigator.nav.location.NavigationLocationUpdateResult;
@@ -59,17 +60,16 @@ public final class NavigationSessionContextResources {
             return NavigationNotificationText.EMPTY;
         }
         var resources = textResources(session, context);
-        if (!isDestinationReached(session)) {
-            int status = ongoingStatusResource(session, waitingForFix);
-            if (status != 0) {
-                return new NavigationNotificationText(resources.getString(status));
-            }
+        if (isDestinationReached(session)) {
+            return NavigationOngoingInstructionText.arrived(resources);
+        }
+        int status = ongoingStatusResource(session, waitingForFix);
+        if (status != 0) {
+            return new NavigationNotificationText(resources.getString(status));
         }
         NavGuidanceStatus guidance = visibleGuidance != null ? visibleGuidance
                 : session.components.directionDetailsBuilder.buildUpcoming(resources, session.currentRequest, nowElapsedMs);
-        // Only actionable instructions get a wrapping duplicate of the title in the expanded body.
-        return guidance.maneuvers.isEmpty() ? new NavigationNotificationText(guidance.nextLine)
-                : NavigationNotificationText.instructions(guidance.nextLine, guidance.afterNextLine);
+        return NavigationOngoingInstructionText.from(resources, guidance);
     }
 
     private static int ongoingStatusResource(NavigationSession session, boolean waitingForFix) {

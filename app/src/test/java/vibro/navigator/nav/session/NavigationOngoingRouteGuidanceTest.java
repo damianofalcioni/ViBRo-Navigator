@@ -19,9 +19,13 @@ import java.util.List;
 import vibro.navigator.R;
 import vibro.navigator.geo.LatLon;
 import vibro.navigator.nav.foreground.NavigationNotificationText;
+import vibro.navigator.nav.guidance.RouteDeviationPolicy;
 import vibro.navigator.nav.location.NavigationLocation;
+import vibro.navigator.nav.model.NavGuidanceStatus;
 import vibro.navigator.nav.model.NavState;
 import vibro.navigator.nav.model.NavigationRequest;
+import vibro.navigator.nav.model.NavigationRoutingMode;
+import vibro.navigator.nav.route.PolylineIndex;
 import vibro.navigator.nav.route.GeoJsonRoute;
 import vibro.navigator.nav.route.VoiceHint;
 
@@ -63,6 +67,68 @@ public class NavigationOngoingRouteGuidanceTest {
         assertTrue(ongoing(START_MS).title().contains(context.getString(R.string.direction_beeline)));
     }
 
+    @Test
+    public void confirmedRoundTripReversalHoldsRoadGuidanceUntilForwardProgress() {
+        LatLon origin = eastOfStart(0);
+        var points = List.of(origin, eastOfStart(200), new LatLon(0.002, 0.0018), new LatLon(0.002, 0), origin);
+        var loop = new GeoJsonRoute(points, List.of(new VoiceHint(1, 2, 0, 200, -90)),
+                160, new PolylineIndex(points).totalLengthMeters());
+        session.loadRequest(new NavigationRequest(NavigationRoutingMode.ROUND_TRIP, "trekking", null,
+                "Loop", origin, List.of(), 1400));
+        long nowMs = 100_000;
+        assertTrue(NavigationSessionResourceAdapter.start(session,
+                NavigationSessionContextResources.textResources(session, context), nowMs));
+        travel(0, 90, nowMs);
+        var request = session.prepareRouteRequest(true, nowMs);
+        assertNotNull(request);
+        session.applyRouteResult(context, request, loop, nowMs, nowMs);
+        for (int i = 1; i <= 10; i++) {
+            travel(i * 15, 90, nowMs += 3_000);
+        }
+        travel(140, 270, nowMs += 2_000);
+        assertEquals(NavGuidanceStatus.RoadState.NORMAL, guidance(nowMs).roadState);
+
+        boolean confirmed = false;
+        for (int east = 130; east >= 70; east -= 10) {
+            var update = travel(east, 270, nowMs += 2_000);
+            assertFalse(update.shouldRecalculateRoute());
+            confirmed |= update.getRerouteNotice() != null
+                    && update.getRerouteNotice().reason == RouteDeviationPolicy.Reason.BEARING_MISMATCH;
+            if (confirmed) {
+                assertStatus(R.string.notification_wrong_direction_title, nowMs);
+                assertTrue(guidance(nowMs).maneuvers.isEmpty());
+            }
+        }
+        assertTrue(confirmed);
+        var stationary = fix(eastOfStart(70), nowMs += 3_000);
+        stationary.setSpeed(0);
+        session.onRawLocationChanged(context, stationary, nowMs);
+        assertStatus(R.string.notification_wrong_direction_title, nowMs);
+
+        for (int east = 80; east <= 140; east += 10) {
+            travel(east, 90, nowMs += 2_000);
+        }
+        assertEquals(NavGuidanceStatus.RoadState.NORMAL, guidance(nowMs).roadState);
+        assertTrue(ongoing(nowMs).title().contains(context.getString(R.string.direction_turn_left)));
+    }
+
+    private vibro.navigator.nav.location.NavigationLocationUpdateResult travel(double east, float bearing, long nowMs) {
+        var location = fix(eastOfStart(east), nowMs);
+        location.setAccuracy(3);
+        location.setSpeedAccuracyMetersPerSecond(0.2f);
+        location.setBearing(bearing);
+        location.setBearingAccuracyDegrees(3);
+        return session.onRawLocationChanged(context, location, nowMs, 3_000);
+    }
+
+    private static LatLon eastOfStart(double meters) {
+        return new LatLon(0, meters / 111_320);
+    }
+
+    private NavGuidanceStatus guidance(long nowMs) {
+        return session.buildState(context, NavState.NO_DEADLINE, nowMs, null, null, null).routeStatus.guidance;
+    }
+
     private void startAt(LatLon point) {
         session.loadRequest(new NavigationRequest("trekking", "Destination", DESTINATION, List.of()));
         assertTrue(NavigationSessionResourceAdapter.start(session,
@@ -74,12 +140,13 @@ public class NavigationOngoingRouteGuidanceTest {
     }
 
     private void assertInstructionMatchesScreen(long nowMs) {
-        var displayed = session.buildState(context, NavState.NO_DEADLINE, nowMs, null, null, null).routeStatus.guidance;
+        var displayed = guidance(nowMs);
         assertFalse(displayed.maneuvers.isEmpty());
         var notification = ongoing(nowMs);
-        assertEquals(displayed.nextLine, notification.title());
-        assertEquals(displayed.afterNextLine, notification.collapsedBody());
-        assertEquals(displayed.nextLine + "\n" + displayed.afterNextLine, notification.expandedBody());
+        var resources = NavigationSessionContextResources.textResources(session, context);
+        assertEquals(vibro.navigator.nav.foreground.NavigationOngoingInstructionText.from(resources, displayed), notification);
+        assertEquals(notification, NavigationSessionContextResources.buildOngoingInstruction(
+                session, context, nowMs, false, displayed));
     }
 
     private void assertStatus(int resource, long nowMs) {

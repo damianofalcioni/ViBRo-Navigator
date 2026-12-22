@@ -266,7 +266,6 @@ public class NavigationService extends AndroidLocalizedService {
     private void emitState() {
         commandHandler.reportInitialRoute(navigationSession, uiScheduler);
         if (runtime != null) {
-            runtime.locationRecovery.onUpdateIntervalChanged();
             NavigationSessionResourceAdapter.recordBatterySnapshot(
                     navigationSession,
                     runtime.batterySnapshotReader.read()

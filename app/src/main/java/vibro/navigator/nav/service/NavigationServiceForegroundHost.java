@@ -50,7 +50,9 @@ public final class NavigationServiceForegroundHost implements NavigationForegrou
     private static NavigationNotificationText ongoingInstruction(Context context, NavigationSession session,
             NavigationServiceRuntime runtime, long nowElapsedMs, @Nullable NavGuidanceStatus visibleGuidance) {
         return NavigationSessionContextResources.buildOngoingInstruction(
-                session, context, nowElapsedMs, runtime.locationRecovery.isWaitingForFix(), visibleGuidance);
+                session, context, nowElapsedMs,
+                runtime.locationRecovery.isWaitingForFix() || runtime.locationRecovery.isInstructionFixExpired(),
+                visibleGuidance);
     }
 
     @Override

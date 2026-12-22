@@ -33,6 +33,7 @@ final class NavigationServiceLocationRecovery {
     private boolean waitingForFix;
     private boolean checking;
     @Nullable private NavigationStationarySleep stationarySleep;
+    private final NavigationInstructionFreshness instructionFreshness;
     private TaskScheduler scheduler = runnable -> { };
     private StationarySleepListener stationarySleepEnded = nowMs -> { };
     private final Runnable sleepCheck = () -> recoverIfStalled("awake_timer");
@@ -54,19 +55,21 @@ final class NavigationServiceLocationRecovery {
         this.stallMonitor = stallMonitor;
         recoveryScheduler = new NavigationLocationRecoveryScheduler(alarm, diagnostics);
         this.clock = clock;
+        instructionFreshness = new NavigationInstructionFreshness(clock);
         locationController.acquisition().setStateListener(this::scheduleNextCheck);
     }
 
     void enableStationarySleep(NavigationMotionTrigger trigger, TaskScheduler scheduler,
-            StationarySleepListener stationarySleepEnded) {
+            StationarySleepListener stationarySleepEnded, @Nullable Runnable onInstructionExpired) {
         stationarySleep = new NavigationStationarySleep(trigger, this::onMotion);
         this.scheduler = scheduler;
         this.stationarySleepEnded = stationarySleepEnded;
+        instructionFreshness.enable(scheduler, onInstructionExpired, this::scheduleNextCheck);
     }
 
     void start() {
         running = true;
-        stallMonitor.start(clock.elapsedRealtimeMs());
+        expectFixes();
         scheduleNextCheck();
     }
 
@@ -74,14 +77,27 @@ final class NavigationServiceLocationRecovery {
         return running && waitingForFix;
     }
 
+    boolean isInstructionFixExpired() {
+        return instructionFreshness.isExpired(expectedIntervalMs());
+    }
+
     void onAcceptedFix(NavigationLocation raw, NavigationLocation filtered, boolean eligible) {
         waitingForFix = false;
-        stallMonitor.recordAcceptedFix(clock.elapsedRealtimeMs());
-        scheduleNextCheck();
+        long nowMs = clock.elapsedRealtimeMs();
+        stallMonitor.recordAcceptedFix(nowMs);
+        instructionFreshness.recordFix(filtered.getElapsedRealtimeOrTimeMs(), nowMs);
         NavigationStationarySleep sleep = stationarySleep;
-        if (running && sleep != null && sleep.observe(raw, filtered, eligible, clock.elapsedRealtimeMs())) {
+        if (running && sleep != null && sleep.observe(raw, filtered, eligible, nowMs)) {
             enterStationarySleep(sleep);
+        } else {
+            scheduleNextCheck();
         }
+    }
+
+    private void expectFixes() {
+        long nowMs = clock.elapsedRealtimeMs();
+        stallMonitor.start(nowMs);
+        instructionFreshness.expectFixesFrom(nowMs);
     }
 
     private void enterStationarySleep(NavigationStationarySleep sleep) {
@@ -120,20 +136,18 @@ final class NavigationServiceLocationRecovery {
         }
         if (running && locationController.isStationarySuspended()) {
             stationarySleepEnded.onSleepEnded(clock.elapsedRealtimeMs());
-            stallMonitor.start(clock.elapsedRealtimeMs());
+            expectFixes();
             locationController.resumeAfterStationarySleep();
         }
         scheduleNextCheck();
     }
 
-    void onUpdateIntervalChanged() {
-        scheduleNextCheck();
-    }
-
     boolean recoverIfStalled() {
         boolean wasWaiting = waitingForFix;
+        // Evaluate freshness before a provider restart changes the subscription cadence.
+        boolean newlyExpired = instructionFreshness.expireIfDue(expectedIntervalMs());
         recoverIfStalled("alarm");
-        return waitingForFix != wasWaiting;
+        return waitingForFix != wasWaiting || newlyExpired;
     }
 
     private void recoverIfStalled(String source) {
@@ -162,7 +176,7 @@ final class NavigationServiceLocationRecovery {
         scheduler.removeCallbacks(sleepCheck);
         sleep.beginCheck();
         stationarySleepEnded.onSleepEnded(clock.elapsedRealtimeMs());
-        stallMonitor.start(clock.elapsedRealtimeMs());
+        expectFixes();
         locationController.resumeAfterStationarySleep();
         AppLogger.i(TAG, "Stationary fallback check; verifying fresh fixes before sleeping again source=" + source);
     }
@@ -195,6 +209,7 @@ final class NavigationServiceLocationRecovery {
         }
         recoveryScheduler.cancel();
         stallMonitor.reset();
+        instructionFreshness.reset();
     }
 
     private void scheduleNextCheck() {
@@ -202,12 +217,15 @@ final class NavigationServiceLocationRecovery {
             return;
         }
         if (stationarySleep != null && stationarySleep.isSleeping()) {
+            instructionFreshness.reset();
             recoveryScheduler.schedule(stationarySleep.deadlineMs());
             return;
         }
-        long stallDeadline = stallMonitor.recoveryDeadlineMs(expectedIntervalMs());
+        long expectedIntervalMs = expectedIntervalMs();
+        long stallDeadline = stallMonitor.recoveryDeadlineMs(expectedIntervalMs);
         long acquisitionDeadline = locationController.acquisition().recoveryDeadlineMs();
-        recoveryScheduler.schedule(acquisitionDeadline < 0L ? stallDeadline : Math.min(stallDeadline, acquisitionDeadline));
+        long freshnessDeadline = instructionFreshness.scheduleAwakeCheck(expectedIntervalMs);
+        recoveryScheduler.scheduleEarliest(stallDeadline, acquisitionDeadline, freshnessDeadline);
     }
 
     private long expectedIntervalMs() {
