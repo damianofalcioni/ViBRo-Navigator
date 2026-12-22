@@ -22,7 +22,7 @@ public final class NavigationAcquisitionQuality {
         }
         double earliestSeconds = earliestApproachSeconds(distanceMeters, speedMps, location, nowMs);
         long capMs = earliestSeconds <= 30 ? 3_000L : (long) (earliestSeconds * 250);
-        return Math.min(suggestedMs, floorBucket(capMs));
+        return Math.min(suggestedMs, NavigationUpdateIntervals.floorBucket(capMs));
     }
 
     static double earliestApproachSeconds(double distanceMeters, float speedMps,
@@ -79,15 +79,5 @@ public final class NavigationAcquisitionQuality {
     @FunctionalInterface
     interface ApproachTime {
         double secondsTo(double distanceMeters);
-    }
-
-    private static long floorBucket(long maximumMs) {
-        long result = 3_000L;
-        for (long bucket : new long[] {5_000L, 8_000L, 12_000L, 20_000L, 30_000L, 60_000L}) {
-            if (bucket <= maximumMs) {
-                result = bucket;
-            }
-        }
-        return result;
     }
 }

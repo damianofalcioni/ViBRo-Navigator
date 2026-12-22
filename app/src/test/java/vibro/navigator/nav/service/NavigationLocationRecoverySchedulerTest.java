@@ -29,6 +29,21 @@ public class NavigationLocationRecoverySchedulerTest {
     }
 
     @Test
+    public void acquisitionAndStallDeadlinesMayBeScheduledIndependently() {
+        FakeAlarm alarm = new FakeAlarm();
+        NavigationLocationRecoveryScheduler scheduler = new NavigationLocationRecoveryScheduler(alarm);
+
+        scheduler.scheduleEarliest(-1L, -1L);
+        assertEquals(0, alarm.scheduleCalls);
+        scheduler.scheduleEarliest(-1L, 15_000L);
+        assertEquals(15_000L, alarm.deadlineMs);
+        scheduler.scheduleEarliest(30_000L, -1L);
+        assertEquals(30_000L, alarm.deadlineMs);
+        scheduler.scheduleEarliest(45_000L, 40_000L);
+        assertEquals(40_000L, alarm.deadlineMs);
+    }
+
+    @Test
     public void triggeredOrFailedAlarmCanBeScheduledAgain() {
         FakeAlarm alarm = new FakeAlarm();
         NavigationLocationRecoveryScheduler scheduler = new NavigationLocationRecoveryScheduler(alarm);
@@ -46,10 +61,12 @@ public class NavigationLocationRecoverySchedulerTest {
     private static final class FakeAlarm implements NavigationLocationRecoveryAlarm {
         private int scheduleCalls;
         private boolean scheduleSucceeds = true;
+        private long deadlineMs;
 
         @Override
         public boolean schedule(long triggerElapsedRealtimeMs) {
             scheduleCalls++;
+            deadlineMs = triggerElapsedRealtimeMs;
             return scheduleSucceeds;
         }
 

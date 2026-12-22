@@ -50,7 +50,7 @@ public final class NavigationAcquisitionRecovery {
         lastMeasurementMs = measurementMs;
         stableSamples = capMs > maximumIntervalMs ? Math.min(3, stableSamples + 1) : 0;
         if (stableSamples >= 3 && nowMs - bucketStartedMs >= maximumIntervalMs) {
-            maximumIntervalMs = Math.min(capMs, NavigationUpdateScheduler.nextHigherBucket(maximumIntervalMs));
+            maximumIntervalMs = Math.min(capMs, NavigationUpdateIntervals.nextHigherBucket(maximumIntervalMs));
             bucketStartedMs = nowMs;
         }
     }

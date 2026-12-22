@@ -3,12 +3,13 @@ package vibro.navigator.nav.service;
 import androidx.annotation.Nullable;
 
 import vibro.navigator.dispatch.TaskScheduler;
+import vibro.navigator.nav.location.NavigationMotionState;
 import vibro.navigator.nav.time.ElapsedRealtimeClock;
 
 /** Expires the displayed instruction without changing the provider's recovery policy. */
 final class NavigationInstructionFreshness {
     // Match the ordinary motion evidence window for rapid or mildly batched requests.
-    private static final long MIN_LIFETIME_MS = 10_000L;
+    private static final long MIN_LIFETIME_MS = NavigationMotionState.MAX_EVIDENCE_AGE_MS;
     private static final long MIN_SLACK_MS = 5_000L;
     private static final long MAX_SLACK_MS = 10_000L;
     private static final long NO_DEADLINE = -1L;
@@ -16,8 +17,8 @@ final class NavigationInstructionFreshness {
     private final ElapsedRealtimeClock clock;
     private TaskScheduler scheduler = runnable -> { };
     @Nullable private Runnable onExpired;
-    private Runnable rescheduleRecovery = () -> { };
     private final Runnable awakeCheck = this::checkWhileAwake;
+    private long mustObserveSinceMs = NO_DEADLINE;
     private long anchorMs = NO_DEADLINE;
     private long lastMeasurementMs = NO_DEADLINE;
     private long scheduledDeadlineMs = NO_DEADLINE;
@@ -27,13 +28,13 @@ final class NavigationInstructionFreshness {
         this.clock = clock;
     }
 
-    void enable(TaskScheduler scheduler, @Nullable Runnable onExpired, Runnable rescheduleRecovery) {
+    void enable(TaskScheduler scheduler, @Nullable Runnable onExpired) {
         this.scheduler = scheduler;
         this.onExpired = onExpired;
-        this.rescheduleRecovery = rescheduleRecovery;
     }
 
     void reset() {
+        mustObserveSinceMs = NO_DEADLINE;
         anchorMs = NO_DEADLINE;
         lastMeasurementMs = NO_DEADLINE;
         expired = false;
@@ -45,16 +46,27 @@ final class NavigationInstructionFreshness {
         expired = false;
     }
 
+    void requireFreshObservationSince(long nowMs) {
+        mustObserveSinceMs = nowMs;
+        replaceAwakeCheck(NO_DEADLINE);
+    }
+
     void recordFix(long measurementMs, long receiptMs) {
         // Cached/startup observations may already be old; an accuracy-only correction isn't a new observation.
-        if (measurementMs > lastMeasurementMs) {
-            lastMeasurementMs = measurementMs;
-            expectFixesFrom(Math.min(measurementMs, receiptMs));
+        if (measurementMs <= lastMeasurementMs || measurementMs > receiptMs) {
+            return;
         }
+        lastMeasurementMs = measurementMs;
+        if (mustObserveSinceMs >= 0L && (measurementMs < mustObserveSinceMs
+                || !NavigationMotionState.isFresh(measurementMs, receiptMs))) {
+            return;
+        }
+        mustObserveSinceMs = NO_DEADLINE;
+        expectFixesFrom(measurementMs);
     }
 
     private long deadlineMs(long expectedIntervalMs) {
-        if (onExpired == null || expired || anchorMs < 0L) {
+        if (onExpired == null || expired || mustObserveSinceMs >= 0L || anchorMs < 0L) {
             return NO_DEADLINE;
         }
         long slackMs = Math.max(MIN_SLACK_MS, Math.min(MAX_SLACK_MS, expectedIntervalMs));
@@ -71,17 +83,13 @@ final class NavigationInstructionFreshness {
         return false;
     }
 
-    boolean isExpired(long expectedIntervalMs) {
-        if (expireIfDue(expectedIntervalMs)) {
-            rescheduleRecovery.run();
-        }
-        return expired;
+    boolean isWaitingForFix(long expectedIntervalMs) {
+        expireIfDue(expectedIntervalMs);
+        return expired || mustObserveSinceMs >= 0L;
     }
 
-    long scheduleAwakeCheck(long expectedIntervalMs) {
-        long deadlineMs = deadlineMs(expectedIntervalMs);
-        replaceAwakeCheck(deadlineMs);
-        return deadlineMs;
+    void scheduleAwakeCheck(long expectedIntervalMs) {
+        replaceAwakeCheck(deadlineMs(expectedIntervalMs));
     }
 
     private void replaceAwakeCheck(long deadlineMs) {
@@ -98,7 +106,6 @@ final class NavigationInstructionFreshness {
     private void checkWhileAwake() {
         if (onExpired != null && scheduledDeadlineMs >= 0L && clock.elapsedRealtimeMs() >= scheduledDeadlineMs) {
             expire();
-            rescheduleRecovery.run();
             onExpired.run();
         }
     }

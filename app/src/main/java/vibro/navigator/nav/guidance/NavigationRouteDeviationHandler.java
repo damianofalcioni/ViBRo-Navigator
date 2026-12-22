@@ -10,6 +10,9 @@ import vibro.navigator.nav.location.NavigationLocation;
 public final class NavigationRouteDeviationHandler {
 
     private static final String TAG = "NavRouteDeviation";
+    // Use a normal bucket strictly inside the evidence window, with room for callback latency.
+    private static final long DIRECTION_VERIFICATION_INTERVAL_MS = NavigationUpdateIntervals.floorBucket(
+            NavigationRouteProgressTracker.MAX_DIRECTION_PROGRESS_SAMPLE_AGE_MS - 2_000L);
 
     private final RouteDeviationPolicy routeDeviationPolicy = new RouteDeviationPolicy();
     private final NavigationDeviationConfirmation deviationConfirmation = new NavigationDeviationConfirmation();
@@ -22,6 +25,15 @@ public final class NavigationRouteDeviationHandler {
 
     public boolean isWrongDirectionConfirmed() {
         return wrongDirectionConfirmed;
+    }
+
+    /** Request follow-up fixes even if the confirmed warning itself suggested no interval. */
+    public long limitDirectionRecoveryInterval(long suggestedMs) {
+        if (!wrongDirectionConfirmed) {
+            return suggestedMs;
+        }
+        return suggestedMs > 0L ? Math.min(suggestedMs, DIRECTION_VERIFICATION_INTERVAL_MS)
+                : DIRECTION_VERIFICATION_INTERVAL_MS;
     }
 
     public void reset() {

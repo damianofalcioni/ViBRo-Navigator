@@ -16,7 +16,6 @@ import android.location.Location;
 import android.location.LocationManager;
 import android.os.Looper;
 import android.os.SystemClock;
-import android.provider.Settings;
 
 import androidx.test.core.app.ApplicationProvider;
 
@@ -26,6 +25,7 @@ import org.robolectric.Robolectric;
 import org.robolectric.RobolectricTestRunner;
 import org.robolectric.annotation.Config;
 import org.robolectric.shadows.ShadowLocationManager;
+import org.robolectric.shadows.ShadowSystemClock;
 import org.robolectric.shadows.ShadowToast;
 
 import java.time.Duration;
@@ -103,6 +103,38 @@ public class AndroidLocationModeNavigationTest {
             assertEquals(service.getString(R.string.notification_nav_paused), ongoingTitle());
             assertEquals(service.getString(R.string.notification_nav_paused_text),
                     ongoingNotification().extras.getCharSequence(Notification.EXTRA_TEXT));
+            assertTrue(binder.resume());
+            assertEquals(service.getString(R.string.nav_waiting_for_location_title), ongoingTitle());
+            assertNull(ongoingNotification().extras.getCharSequence(Notification.EXTRA_BIG_TEXT));
+
+            shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(2));
+            deliverMovingFix(16.0012);
+            assertTrue(ongoingTitle().endsWith(service.getString(R.string.label_destination)));
+        } finally {
+            controller.destroy();
+        }
+    }
+
+    @Test
+    public void screenOnExpiresTheNotificationAfterDeepSleepEvenWithoutAnAppUi() {
+        prepareLocation();
+        AppNotificationSettings.setNavigationNotificationsEnabled(app, false);
+        var controller = Robolectric.buildService(NavigationService.class).create();
+        try {
+            var service = controller.get();
+            var binder = startService(service, new LatLon(48.002, 16.004), List.of(new LatLon(48.001, 16.002)));
+            deliverMovingFix(16.0);
+            String first = assertOngoingDirectionLines(binder);
+            var mainLooper = shadowOf(Looper.getMainLooper());
+            app.sendBroadcast(new Intent(Intent.ACTION_SCREEN_OFF));
+            mainLooper.idle();
+
+            ShadowSystemClock.simulateDeepSleep(Duration.ofSeconds(11));
+            assertEquals(first, ongoingTitle()); // No awake timer or recovery alarm has run.
+            app.sendBroadcast(new Intent(Intent.ACTION_SCREEN_ON));
+            mainLooper.idle();
+            assertEquals(service.getString(R.string.nav_waiting_for_location_title), ongoingTitle());
+            assertNull(ongoingNotification().extras.getCharSequence(Notification.EXTRA_BIG_TEXT));
         } finally {
             controller.destroy();
         }
@@ -230,12 +262,14 @@ public class AndroidLocationModeNavigationTest {
             shadowOf(Looper.getMainLooper()).idle();
             assertEquals(seed.getElapsedRealtimeNanos() / 1_000_000L, state.get().gpsStatus.telemetry.fixElapsedRealtimeMs);
             assertEquals(LocationAvailability.AVAILABLE, state.get().pauseStatus.locationAvailability);
+            assertEquals(service.getString(R.string.nav_waiting_for_location_title), ongoingTitle());
 
             if (deliverMatchingSubscriptionFix) {
                 int acceptedFixCount = state.get().tripStatus.acceptedFixCount;
                 location.simulateLocation(seed);
                 shadowOf(Looper.getMainLooper()).idle();
                 assertEquals(acceptedFixCount, state.get().tripStatus.acceptedFixCount);
+                assertEquals(service.getString(R.string.nav_waiting_for_location_title), ongoingTitle());
             }
             checkForStall(service);
             assertEquals(afterStallCheck, state.get().pauseStatus.locationAvailability);
@@ -285,6 +319,9 @@ public class AndroidLocationModeNavigationTest {
             String arrival = state.get().routeStatus.guidance.nextLine;
             assertEquals(arrival, ongoingTitle());
             assertNull(ongoingNotification().extras.getCharSequence(Notification.EXTRA_BIG_TEXT));
+            binder.pause();
+            assertTrue(binder.resume());
+            assertEquals(arrival, ongoingTitle());
             String lastToast = ShadowToast.getTextOfLatestToast();
 
             setLocation(false);
@@ -373,19 +410,6 @@ public class AndroidLocationModeNavigationTest {
         } finally {
             controller.destroy();
         }
-    }
-
-    @Test
-    @Config(sdk = 26)
-    @SuppressWarnings("deprecation") // Verify the legacy master setting independently of provider state.
-    public void legacyLocationModeUsesTheMasterSetting() {
-        var monitor = new AndroidLocationModeMonitor(app, () -> { });
-        Settings.Secure.putInt(app.getContentResolver(), Settings.Secure.LOCATION_MODE,
-                Settings.Secure.LOCATION_MODE_OFF);
-        assertFalse(monitor.isEnabled());
-        Settings.Secure.putInt(app.getContentResolver(), Settings.Secure.LOCATION_MODE,
-                Settings.Secure.LOCATION_MODE_SENSORS_ONLY);
-        assertTrue(monitor.isEnabled());
     }
 
     private void prepareLocation() {

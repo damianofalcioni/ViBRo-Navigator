@@ -1,6 +1,6 @@
 package vibro.navigator.nav.session;
 
-import vibro.navigator.nav.guidance.NavigationUpdateScheduler;
+import vibro.navigator.nav.guidance.NavigationUpdateIntervals;
 
 /** Keep departure observations fast until independently spaced forward fixes establish travel. */
 final class NavigationDepartureMonitor {
@@ -30,7 +30,7 @@ final class NavigationDepartureMonitor {
             return Math.min(suggestedMs, FAST_INTERVAL_MS);
         }
         if (rampStartedMs >= 0 && nowMs - rampStartedMs >= rampIntervalMs) {
-            rampIntervalMs = NavigationUpdateScheduler.nextHigherBucket(rampIntervalMs);
+            rampIntervalMs = NavigationUpdateIntervals.nextHigherBucket(rampIntervalMs);
             rampStartedMs = nowMs;
         }
         return Math.min(suggestedMs, rampIntervalMs);

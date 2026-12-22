@@ -78,12 +78,13 @@ final class NavigationServicePause {
             return true;
         }
         var runtime = runtimeProvider.runtime();
-        if (!NavigationSessionPause.resume(session, runtime.elapsedRealtimeMs())) {
+        long resumedAtMs = runtime.elapsedRealtimeMs();
+        if (!NavigationSessionPause.resume(session, resumedAtMs)) {
             return true;
         }
+        runtime.locationRecovery.start(resumedAtMs);
         runtime.requestLocationUpdates(runtime.lastRequestedLocationMinTimeMsOrDefault(
                 NavigationLocationController.DEFAULT_UPDATE_INTERVAL_MS));
-        runtime.locationRecovery.start();
         runtime.requestCurrentLocationSeeds();
         restoreGuidance();
         emitState.run();
@@ -129,7 +130,7 @@ final class NavigationServicePause {
         NavigationSessionContextResources.prepareProviderRecovery(session);
         var runtime = runtimeProvider.runtime();
         runtime.requestLocationUpdates(NavigationLocationController.STARTUP_UPDATE_INTERVAL_MS);
-        runtime.locationRecovery.start();
+        runtime.locationRecovery.start(NavigationServiceLocationRecovery.ALLOW_RETAINED_INSTRUCTION_FIX);
         emitState.run();
     }
 

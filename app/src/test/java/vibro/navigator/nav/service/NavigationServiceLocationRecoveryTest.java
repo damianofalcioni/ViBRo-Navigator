@@ -145,27 +145,30 @@ public class NavigationServiceLocationRecoveryTest {
     }
 
     @Test
-    public void fusedProgressUsesStreamStallDeadlineWithoutGpsHealthAlarm() {
-        Fixture fixture = new Fixture(true);
-        fixture.enableSleep(() -> { });
-        fixture.clock.nowMs = 11_000L;
-        fixture.accept(FUSED_PROVIDER);
-        assertEquals(21_000L, fixture.alarm.deadlineMs);
-        fixture.clock.nowMs = 21_000L;
-        assertTrue(fixture.recovery.recoverIfStalled());
-        assertTrue(fixture.recovery.isInstructionFixExpired());
-        assertEquals(41_000L, fixture.alarm.deadlineMs);
-        assertEquals(0, fixture.provider.requests);
-        int scheduledBefore = fixture.alarm.scheduleCalls;
-        fixture.clock.nowMs = 41_000L;
-        fixture.recovery.recoverIfStalled();
-        assertEquals(1, fixture.provider.requests);
-        assertEquals(3_000L, fixture.provider.networkIntervalMs);
-        assertEquals(scheduledBefore + 1, fixture.alarm.scheduleCalls);
-        assertTrue(fixture.recovery.isWaitingForFix());
-        fixture.accept(GPS_PROVIDER);
-        assertFalse(fixture.recovery.isWaitingForFix());
-        assertFalse(fixture.recovery.isInstructionFixExpired());
+    public void instructionExpiryNeverUsesTheProviderWakeAlarm() {
+        for (boolean remainsAwake : new boolean[] {false, true}) {
+            Fixture fixture = new Fixture(true);
+            List<Long> refreshes = new ArrayList<>();
+            fixture.enableSleep(() -> refreshes.add(fixture.clock.nowMs));
+            fixture.clock.nowMs = 11_000L;
+            fixture.accept(FUSED_PROVIDER);
+            // In deep sleep, skip the awake callback: the first wake-up must recover the provider.
+            fixture.clock.nowMs = 21_000L;
+            if (remainsAwake) {
+                fixture.scheduler.pending.run();
+                assertTrue(fixture.recovery.isInstructionFixUnavailable());
+            }
+            assertEquals(remainsAwake ? List.of(21_000L) : List.of(), refreshes);
+            assertEquals(41_000L, fixture.alarm.deadlineMs);
+
+            fixture.clock.nowMs = fixture.alarm.deadlineMs;
+            assertTrue(fixture.recovery.recoverIfStalled());
+            assertEquals(1, fixture.provider.requests);
+            assertTrue(fixture.recovery.isWaitingForFix());
+            assertEquals(null, fixture.scheduler.pending);
+            fixture.accept(GPS_PROVIDER);
+            assertFalse(fixture.recovery.isInstructionFixUnavailable());
+        }
     }
 
     @Test
@@ -181,7 +184,7 @@ public class NavigationServiceLocationRecoveryTest {
         fixture.recovery.recoverIfStalled();
         assertEquals(requests, fixture.provider.requests);
         assertFalse(fixture.recovery.isWaitingForFix());
-        assertFalse(fixture.recovery.isInstructionFixExpired());
+        assertFalse(fixture.recovery.isInstructionFixUnavailable());
         assertEquals(52_000L, fixture.alarm.deadlineMs);
         fixture.controller.requestLocationUpdates(3_000L);
         fixture.controller.requestCurrentLocationSeeds();
@@ -359,7 +362,7 @@ public class NavigationServiceLocationRecoveryTest {
             recovery = new NavigationServiceLocationRecovery(controller, new NavigationLocationStallMonitor(), alarm, clock,
                     diagnostics::add);
             controller.requestLocationUpdates(3_000L);
-            recovery.start();
+            recovery.start(NavigationServiceLocationRecovery.ALLOW_RETAINED_INSTRUCTION_FIX);
         }
 
         void enableSleep() {

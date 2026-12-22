@@ -202,15 +202,15 @@ public class NavigationUpdateSchedulerTest {
 
     @Test
     public void bucketInterval_snapsToNearestBucket() {
-        assertEquals(5000L, NavigationUpdateScheduler.bucketInterval(5_559L));
-        assertEquals(8000L, NavigationUpdateScheduler.bucketInterval(7_200L));
-        assertEquals(12000L, NavigationUpdateScheduler.bucketInterval(11_100L));
+        assertEquals(5000L, NavigationUpdateIntervals.nearestBucket(5_559L));
+        assertEquals(8000L, NavigationUpdateIntervals.nearestBucket(7_200L));
+        assertEquals(12000L, NavigationUpdateIntervals.nearestBucket(11_100L));
     }
 
     @Test
     public void bucketInterval_clampsBeforeBucketing() {
-        assertEquals(3000L, NavigationUpdateScheduler.bucketInterval(500L));
-        assertEquals(60000L, NavigationUpdateScheduler.bucketInterval(90_000L));
+        assertEquals(3000L, NavigationUpdateIntervals.nearestBucket(500L));
+        assertEquals(60000L, NavigationUpdateIntervals.nearestBucket(90_000L));
     }
 
     @Test

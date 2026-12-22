@@ -201,7 +201,7 @@ public class NavigationService extends AndroidLocalizedService {
 
         setGnssStatusDisplayActive(uiVisibility.canDispatchStateToUi());
         runtime().requestLocationUpdates(STARTUP_LOCATION_UPDATE_INTERVAL_MS);
-        runtime().locationRecovery.start();
+        runtime().locationRecovery.start(NavigationServiceLocationRecovery.ALLOW_RETAINED_INSTRUCTION_FIX);
         runtime().requestCurrentLocationSeeds();
         runtime().startOrientation();
         emitState();

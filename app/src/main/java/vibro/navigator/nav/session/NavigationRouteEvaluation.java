@@ -91,10 +91,16 @@ public final class NavigationRouteEvaluation {
             @Nullable NavigationRerouteNotice rerouteNotice,
             @NonNull NavigationRouteRecalculationReason reason
     ) {
+        return requestRecalculation(rerouteNotice, reason, NO_SUGGESTED_INTERVAL);
+    }
+
+    @NonNull
+    static NavigationRouteEvaluation requestRecalculation(@Nullable NavigationRerouteNotice rerouteNotice,
+            NavigationRouteRecalculationReason reason, long suggestedUpdateIntervalMs) {
         return new NavigationRouteEvaluation(
                 true,
                 false,
-                NO_SUGGESTED_INTERVAL,
+                suggestedUpdateIntervalMs,
                 reason,
                 null,
                 rerouteNotice,

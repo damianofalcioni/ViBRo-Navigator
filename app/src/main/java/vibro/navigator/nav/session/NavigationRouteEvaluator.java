@@ -242,7 +242,8 @@ final class NavigationRouteEvaluator {
             progressTracker.etaHistory().reset();
             return NavigationRouteEvaluation.requestRecalculation(
                     deviationDecision.getRerouteNotice(),
-                    NavigationRouteRecalculationReason.ROUTE_DEVIATION
+                    NavigationRouteRecalculationReason.ROUTE_DEVIATION,
+                    deviationHandler.limitDirectionRecoveryInterval(NO_SUGGESTED_INTERVAL)
             );
         }
         if (deviationDecision.isDeviationConfirmationPending()) {
@@ -414,7 +415,7 @@ final class NavigationRouteEvaluator {
         }
         return NavigationRouteEvaluation.keepForwardRoute(
                 turnEvents,
-                progress.suggestedUpdateIntervalMs,
+                deviationHandler.limitDirectionRecoveryInterval(progress.suggestedUpdateIntervalMs),
                 allowAlerts && stableOnRouteSample,
                 progressTracker.assessDirection(match.alongTrackMeters, nowMs).status
                         == NavigationRouteProgressTracker.DirectionStatus.FORWARD

@@ -94,7 +94,9 @@ public final class NavigationServiceUiVisibility implements NavigationOrientatio
         }
         screenInteractive = interactive;
         onDisplayInputsChanged();
-        if (hasActiveNavigationDisplay() && stateBroadcaster.size() > 0) {
+        boolean activeNavigation = navigationSession.isStarted() && !navigationSession.isPaused();
+        // Refresh the lock-screen notification against elapsed time even with no visible app UI.
+        if ((interactive && activeNavigation) || (hasActiveNavigationDisplay() && stateBroadcaster.size() > 0)) {
             stateRefresh.run();
         }
     }

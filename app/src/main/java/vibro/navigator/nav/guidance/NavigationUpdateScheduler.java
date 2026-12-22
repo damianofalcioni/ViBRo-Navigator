@@ -9,19 +9,11 @@ import vibro.navigator.nav.route.VoiceHint;
 import vibro.navigator.nav.location.NavigationLocation;
 import vibro.navigator.nav.location.NavigationLocationController;
 
+import static vibro.navigator.nav.guidance.NavigationUpdateIntervals.MAX_UPDATE_INTERVAL_MS;
+import static vibro.navigator.nav.guidance.NavigationUpdateIntervals.MIN_UPDATE_INTERVAL_MS;
+
 public final class NavigationUpdateScheduler {
 
-    private static final long MIN_UPDATE_INTERVAL_MS = 3000L;
-    private static final long MAX_UPDATE_INTERVAL_MS = 60000L;
-    private static final long[] UPDATE_INTERVAL_BUCKETS_MS = {
-            3000L,
-            5000L,
-            8000L,
-            12000L,
-            20000L,
-            30000L,
-            60000L
-    };
     private static final double DISTANCE_TO_INTERVAL_FACTOR = 250.0;
     private static final double VERY_IMMINENT_HINT_THRESHOLD_SECONDS = 8.0;
     private static final double MANEUVER_GUARD_TIME_THRESHOLD_SECONDS = 180.0;
@@ -201,43 +193,12 @@ public final class NavigationUpdateScheduler {
         return polylineIndex.distanceAtPointIndex(route.track.size() - 1);
     }
 
-    @NonNull
-    public static LongRange bounds() {
-        return new LongRange(MIN_UPDATE_INTERVAL_MS, MAX_UPDATE_INTERVAL_MS);
-    }
-
-    public static long bucketInterval(long intervalMs) {
-        long boundedIntervalMs = Math.max(MIN_UPDATE_INTERVAL_MS, Math.min(MAX_UPDATE_INTERVAL_MS, intervalMs));
-        long bestBucketMs = UPDATE_INTERVAL_BUCKETS_MS[0];
-        long bestDistanceMs = Math.abs(boundedIntervalMs - bestBucketMs);
-        for (int i = 1; i < UPDATE_INTERVAL_BUCKETS_MS.length; i++) {
-            long candidateBucketMs = UPDATE_INTERVAL_BUCKETS_MS[i];
-            long candidateDistanceMs = Math.abs(boundedIntervalMs - candidateBucketMs);
-            if (candidateDistanceMs < bestDistanceMs) {
-                bestBucketMs = candidateBucketMs;
-                bestDistanceMs = candidateDistanceMs;
-            }
-        }
-        return bestBucketMs;
-    }
-
-    public static long nextHigherBucket(long intervalMs) {
-        long boundedIntervalMs = Math.max(MIN_UPDATE_INTERVAL_MS, Math.min(MAX_UPDATE_INTERVAL_MS, intervalMs));
-        for (int i = 0; i < UPDATE_INTERVAL_BUCKETS_MS.length; i++) {
-            long candidateBucketMs = UPDATE_INTERVAL_BUCKETS_MS[i];
-            if (candidateBucketMs > boundedIntervalMs) {
-                return candidateBucketMs;
-            }
-        }
-        return MAX_UPDATE_INTERVAL_MS;
-    }
-
     private long intervalFromTimeToTarget(double timeToTargetSeconds) {
         long intervalMs = (long) Math.max(
                 MIN_UPDATE_INTERVAL_MS,
                 Math.min(MAX_UPDATE_INTERVAL_MS, timeToTargetSeconds * DISTANCE_TO_INTERVAL_FACTOR)
         );
-        return bucketInterval(applyManeuverGuard(intervalMs, timeToTargetSeconds));
+        return NavigationUpdateIntervals.nearestBucket(applyManeuverGuard(intervalMs, timeToTargetSeconds));
     }
 
     private long applyManeuverGuard(long intervalMs, double timeToNextSeconds) {
@@ -250,16 +211,6 @@ public final class NavigationUpdateScheduler {
             return guardedIntervalMs;
         }
         return intervalMs;
-    }
-
-    public static final class LongRange {
-        final long min;
-        final long max;
-
-        private LongRange(long min, long max) {
-            this.min = min;
-            this.max = max;
-        }
     }
 
     private static final class PostManeuverIntervalRamp {
@@ -313,7 +264,7 @@ public final class NavigationUpdateScheduler {
             if (!hasCurrentBucketElapsed(nowMs)) {
                 return currentMaximumIntervalMs;
             }
-            currentMaximumIntervalMs = nextHigherBucket(currentMaximumIntervalMs);
+            currentMaximumIntervalMs = NavigationUpdateIntervals.nextHigherBucket(currentMaximumIntervalMs);
             currentBucketStartedAtMs = nowMs;
             return Math.min(suggestedIntervalMs, currentMaximumIntervalMs);
         }

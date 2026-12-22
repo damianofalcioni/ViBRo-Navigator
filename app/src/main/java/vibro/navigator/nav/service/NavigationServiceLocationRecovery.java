@@ -18,6 +18,8 @@ final class NavigationServiceLocationRecovery {
         void onSleepEnded(long nowMs);
     }
 
+    static final long ALLOW_RETAINED_INSTRUCTION_FIX = -1L;
+
     private static final String TAG = "NavLocationRecovery";
     private static final long DEFAULT_UPDATE_INTERVAL_MS = NavigationLocationController.DEFAULT_UPDATE_INTERVAL_MS;
 
@@ -64,10 +66,11 @@ final class NavigationServiceLocationRecovery {
         stationarySleep = new NavigationStationarySleep(trigger, this::onMotion);
         this.scheduler = scheduler;
         this.stationarySleepEnded = stationarySleepEnded;
-        instructionFreshness.enable(scheduler, onInstructionExpired, this::scheduleNextCheck);
+        instructionFreshness.enable(scheduler, onInstructionExpired);
     }
 
-    void start() {
+    void start(long instructionObservationBoundaryMs) {
+        instructionFreshness.requireFreshObservationSince(instructionObservationBoundaryMs);
         running = true;
         expectFixes();
         scheduleNextCheck();
@@ -77,8 +80,8 @@ final class NavigationServiceLocationRecovery {
         return running && waitingForFix;
     }
 
-    boolean isInstructionFixExpired() {
-        return instructionFreshness.isExpired(expectedIntervalMs());
+    boolean isInstructionFixUnavailable() {
+        return instructionFreshness.isWaitingForFix(expectedIntervalMs());
     }
 
     void onAcceptedFix(NavigationLocation raw, NavigationLocation filtered, boolean eligible) {
@@ -224,8 +227,9 @@ final class NavigationServiceLocationRecovery {
         long expectedIntervalMs = expectedIntervalMs();
         long stallDeadline = stallMonitor.recoveryDeadlineMs(expectedIntervalMs);
         long acquisitionDeadline = locationController.acquisition().recoveryDeadlineMs();
-        long freshnessDeadline = instructionFreshness.scheduleAwakeCheck(expectedIntervalMs);
-        recoveryScheduler.scheduleEarliest(stallDeadline, acquisitionDeadline, freshnessDeadline);
+        // A freshness-only wake-up could consume Android's next allow-while-idle alarm slot.
+        recoveryScheduler.scheduleEarliest(stallDeadline, acquisitionDeadline);
+        instructionFreshness.scheduleAwakeCheck(expectedIntervalMs);
     }
 
     private long expectedIntervalMs() {

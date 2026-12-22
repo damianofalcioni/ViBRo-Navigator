@@ -333,7 +333,7 @@ public class NavigationTurnStateTest {
 
         assertEquals(1, progress.turnEvents.size());
         assertEquals(NavigationTurnEvent.Type.PASSED, progress.turnEvents.get(0).type);
-        assertTrue(progress.suggestedUpdateIntervalMs >= NavigationUpdateScheduler.bounds().min);
+        assertTrue(progress.suggestedUpdateIntervalMs >= NavigationUpdateIntervals.MIN_UPDATE_INTERVAL_MS);
     }
 
     @Test

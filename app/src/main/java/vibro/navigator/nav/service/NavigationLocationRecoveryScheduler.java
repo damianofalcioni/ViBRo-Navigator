@@ -25,13 +25,12 @@ final class NavigationLocationRecoveryScheduler {
         this.diagnostics = diagnostics;
     }
 
-    void scheduleEarliest(long stallDeadline, long acquisitionDeadline, long instructionDeadline) {
-        long deadline = earlier(stallDeadline, acquisitionDeadline);
-        schedule(earlier(deadline, instructionDeadline));
-    }
-
-    private static long earlier(long deadline, long candidate) {
-        return candidate < 0L ? deadline : Math.min(deadline, candidate);
+    void scheduleEarliest(long stallDeadline, long acquisitionDeadline) {
+        if (stallDeadline < 0L || acquisitionDeadline < 0L) {
+            schedule(Math.max(stallDeadline, acquisitionDeadline));
+        } else {
+            schedule(Math.min(stallDeadline, acquisitionDeadline));
+        }
     }
 
     boolean schedule(long deadlineMs) {

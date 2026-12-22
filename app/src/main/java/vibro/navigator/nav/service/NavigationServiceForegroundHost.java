@@ -51,7 +51,7 @@ public final class NavigationServiceForegroundHost implements NavigationForegrou
             NavigationServiceRuntime runtime, long nowElapsedMs, @Nullable NavGuidanceStatus visibleGuidance) {
         return NavigationSessionContextResources.buildOngoingInstruction(
                 session, context, nowElapsedMs,
-                runtime.locationRecovery.isWaitingForFix() || runtime.locationRecovery.isInstructionFixExpired(),
+                runtime.locationRecovery.isWaitingForFix() || runtime.locationRecovery.isInstructionFixUnavailable(),
                 visibleGuidance);
     }
 
