@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+
+    <path
+        android:fillColor="?attr/vibroIconColor"
+        android:pathData="M14.5,2a2,2 0,1 0,0 4a2,2 0,1 0,0 -4z M9,8.5L15.6,7.6L12.4,18.3Q11.95,19.7 12.95,19.7Q13.95,19.7 15.4,18L16.55,18.95Q14.15,22 11.6,22Q8.05,22 9.05,18.3L11.15,10.95Q11.5,9.75 10.25,9.75H8.65Z" />
+</vector>

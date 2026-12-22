@@ -887,8 +887,8 @@ The navigation UI must show the following in large text:
 
 ### 5. About button and page
 
-- A small button showing only the app logo must be displayed at the very top center of the main UI
-- Pressing it must open an about page
+- A small, icon-only button using the standard icon-button outline must be displayed at the very top center of the main UI. Preserve the app logo’s original proportions and show an unboxed italic information “i” at the lower-left and a small gear at the lower-right.
+- The logo and both symbols must form one tap target, with no visible text and a localized “Settings and about” accessibility label. Pressing anywhere on the button must open the About page.
 - The about page must contain:
   - The app version followed inline by the build distribution, separated by a space: FOSS for the `fdroid` flavor or GPlay for the `gplay` flavor
   - A concise in-app product summary aligned with the README's description of the app and its core behavior

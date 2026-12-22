@@ -30,7 +30,7 @@
     <string name="welcome_optional_access_body">• L\'accés al micròfon només és necessari si es demana per a la cerca per veu.</string>
     <string name="welcome_safety_title">Seguretat i responsabilitat</string>
     <string name="welcome_safety_body">La ubicació, les rutes i les indicacions poden ser inexactes o estar desactualitzades. No les segueixis a cegues. Para sempre atenció a la via, al trànsit, als senyals i al teu entorn; respecta les normes locals i fes servir el teu propi criteri. Atura’t en un lloc segur abans d’interactuar amb l’aplicació.\n\nFes servir ViBRo Navigator sota la teva responsabilitat. En la mesura permesa per la llei, el desenvolupador i els col·laboradors no es fan responsables de lesions, danys, pèrdues ni altres conseqüències derivades de l’ús de l’aplicació o de confiar en les seves indicacions.</string>
-    <string name="action_about">Sobre</string>
+    <string name="action_settings_and_about">Configuració i informació de l’aplicació</string>
     <string name="action_start_navigation">Iniciar navegació</string>
     <string name="action_pause_navigation">Pausar navegació</string>
     <string name="action_resume_navigation">Reprendre navegació</string>

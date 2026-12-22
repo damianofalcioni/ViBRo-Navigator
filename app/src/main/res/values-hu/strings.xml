@@ -30,7 +30,7 @@
     <string name="welcome_optional_access_body">• A mikrofonhoz való hozzáférés csak akkor szükséges, ha hangkereséshez kérték.</string>
     <string name="welcome_safety_title">Biztonság és felelősség</string>
     <string name="welcome_safety_body">A helyadatok, az útvonalak és az utasítások pontatlanok vagy elavultak lehetnek. Ne kövesd őket vakon. Mindig figyeld az utat, a forgalmat, a táblákat és a környezetedet; tartsd be a helyi szabályokat, és használd a saját ítélőképességedet. Az alkalmazás kezelése előtt állj meg biztonságos helyen.\n\nA ViBRo Navigator alkalmazást saját felelősségedre használod. A jogszabályok által megengedett mértékben a fejlesztő és a közreműködők nem vállalnak felelősséget az alkalmazás használatából vagy az útmutatásaira való hagyatkozásból eredő sérülésekért, károkért, veszteségekért vagy egyéb következményekért.</string>
-    <string name="action_about">Névjegy</string>
+    <string name="action_settings_and_about">Beállítások és névjegy</string>
     <string name="action_start_navigation">Navigáció indítása</string>
     <string name="action_pause_navigation">Navigáció szüneteltetése</string>
     <string name="action_resume_navigation">Navigáció folytatása</string>

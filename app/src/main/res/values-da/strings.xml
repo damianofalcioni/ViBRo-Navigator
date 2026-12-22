@@ -30,7 +30,7 @@
     <string name="welcome_optional_access_body">• Mikrofontilgang er kun nødvendig, hvis den anmodes om til stemmesøgning.</string>
     <string name="welcome_safety_title">Sikkerhed og ansvar</string>
     <string name="welcome_safety_body">Position, ruter og anvisninger kan være unøjagtige eller forældede. Følg dem ikke blindt. Hold altid øje med vejen, trafikken, skilte og dine omgivelser; følg lokale regler, og brug din egen dømmekraft. Stands et sikkert sted, før du betjener appen.\n\nDu bruger ViBRo Navigator på eget ansvar. I det omfang loven tillader det, påtager udvikleren og bidragyderne sig intet ansvar for personskader, skader, tab eller andre følger af brug af appen eller tillid til dens anvisninger.</string>
-    <string name="action_about">Om</string>
+    <string name="action_settings_and_about">Indstillinger og om appen</string>
     <string name="action_start_navigation">Start navigation</string>
     <string name="action_pause_navigation">Pause navigation</string>
     <string name="action_resume_navigation">Genoptag navigation</string>

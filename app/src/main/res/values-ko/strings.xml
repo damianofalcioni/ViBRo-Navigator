@@ -30,7 +30,7 @@
     <string name="welcome_optional_access_body">• 음성 검색 요청이 있는 경우에만 마이크 접근이 필요합니다.</string>
     <string name="welcome_safety_title">안전 및 책임</string>
     <string name="welcome_safety_body">위치, 경로 및 안내가 부정확하거나 오래된 정보일 수 있습니다. 안내를 맹목적으로 따르지 마세요. 항상 도로, 교통, 표지판 및 주변 상황에 주의를 기울이고, 현지 규칙을 지키며 스스로 판단하세요. 앱을 조작하기 전에 안전한 곳에 멈추세요.\n\nViBRo Navigator는 본인의 책임하에 사용하세요. 법이 허용하는 범위 내에서 개발자와 기여자는 앱 사용 또는 안내에 대한 의존으로 발생하는 부상, 손해, 손실 또는 기타 결과에 대해 책임을 지지 않습니다.</string>
-    <string name="action_about">정보</string>
+    <string name="action_settings_and_about">설정 및 앱 정보</string>
     <string name="action_start_navigation">내비게이션 시작</string>
     <string name="action_pause_navigation">내비게이션 일시정지</string>
     <string name="action_resume_navigation">내비게이션 재개</string>

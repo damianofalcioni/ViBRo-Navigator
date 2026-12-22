@@ -30,7 +30,7 @@
     <string name="welcome_optional_access_body">• Microfoontoegang is alleen nodig als deze wordt gevraagd voor spraakzoekopdrachten.</string>
     <string name="welcome_safety_title">Veiligheid en verantwoordelijkheid</string>
     <string name="welcome_safety_body">De locatie, routes en instructies kunnen onnauwkeurig of verouderd zijn. Volg ze niet blindelings. Let altijd op de weg, het verkeer, verkeersborden en je omgeving; houd je aan de plaatselijke regels en gebruik je eigen oordeel. Stop op een veilige plek voordat je de app bedient.\n\nJe gebruikt ViBRo Navigator op eigen risico. Voor zover wettelijk toegestaan zijn de ontwikkelaar en bijdragers niet aansprakelijk voor letsel, schade, verliezen of andere gevolgen van het gebruik van de app of het vertrouwen op de aanwijzingen ervan.</string>
-    <string name="action_about">Over</string>
+    <string name="action_settings_and_about">Instellingen en app-info</string>
     <string name="action_start_navigation">Start navigatie</string>
     <string name="action_pause_navigation">Pauzeer navigatie</string>
     <string name="action_resume_navigation">Hervat navigatie</string>
