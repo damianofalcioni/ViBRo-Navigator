@@ -16,31 +16,13 @@ import vibro.navigator.nav.route.VoiceHint;
 
 final class NavUpcomingHintCollector {
     private static final double TRACK_INDEX_TOLERANCE_METERS = 1.0;
+    private static final Comparator<Candidate> DISPLAY_ORDER = (first, second) -> {
+        int distanceOrder = Double.compare(first.distanceMeters, second.distanceMeters);
+        return distanceOrder != 0 ? distanceOrder
+                : Integer.compare(arrivalSortPriority(first.hint.command), arrivalSortPriority(second.hint.command));
+    };
 
     private NavUpcomingHintCollector() {
-    }
-
-    @NonNull
-    static List<NavUpcomingHint> collect(
-            @NonNull GeoJsonRoute route,
-            @NonNull PolylineIndex index,
-            double alongTrackMeters,
-            int hintIdx,
-            int currentSegmentIndex,
-            float speedMps,
-            int maxHintCount
-    ) {
-        return collect(
-                route,
-                index,
-                alongTrackMeters,
-                hintIdx,
-                currentSegmentIndex,
-                speedMps,
-                Collections.emptyList(),
-                -1,
-                maxHintCount
-        );
     }
 
     @NonNull
@@ -55,222 +37,98 @@ final class NavUpcomingHintCollector {
             int intermediateDestinationReachedTrackIndex,
             int maxHintCount
     ) {
-        List<NavUpcomingHint> upcomingHints = new ArrayList<>();
-        if (maxHintCount <= 0) {
-            return upcomingHints;
+        List<NavUpcomingHint> result = new ArrayList<>();
+        if (maxHintCount <= 0 || route.track.isEmpty()) {
+            return result;
         }
-        addRouteHints(
-                upcomingHints,
-                route,
-                index,
-                alongTrackMeters,
-                Math.max(0, hintIdx),
-                currentSegmentIndex,
-                speedMps
-        );
-        addSyntheticIntermediateArrivalHints(
-                upcomingHints,
-                route,
-                index,
-                alongTrackMeters,
-                currentSegmentIndex,
-                speedMps,
-                targets,
-                intermediateDestinationReachedTrackIndex
-        );
-        addArrivalHintIfNeeded(
-                upcomingHints,
-                route,
-                index,
-                alongTrackMeters,
-                currentSegmentIndex,
-                speedMps,
-                Math.max(0, hintIdx),
-                maxHintCount
-        );
-        Collections.sort(upcomingHints, new Comparator<NavUpcomingHint>() {
-            @Override
-            public int compare(NavUpcomingHint first, NavUpcomingHint second) {
-                int distanceComparison = Double.compare(first.distanceMeters, second.distanceMeters);
-                if (distanceComparison != 0) {
-                    return distanceComparison;
-                }
-                return Integer.compare(
-                        arrivalSortPriority(first.hint.command),
-                        arrivalSortPriority(second.hint.command)
-                );
-            }
-        });
-        return new ArrayList<>(upcomingHints.subList(0, Math.min(maxHintCount, upcomingHints.size())));
+        int startHintIdx = Math.max(0, hintIdx);
+        List<Candidate> candidates = routeCandidates(route, index, alongTrackMeters, startHintIdx);
+        addIntermediateStops(candidates, index, route.track.size() - 1, alongTrackMeters, targets,
+                intermediateDestinationReachedTrackIndex);
+        addSyntheticArrival(candidates, route, index, alongTrackMeters, startHintIdx, maxHintCount);
+        // Sort by distance and arrival priority, retaining the original order of ties.
+        // Only the chosen rows need ETA interpolation, even when the route has hundreds of turns.
+        Collections.sort(candidates, DISPLAY_ORDER);
+        int count = Math.min(maxHintCount, candidates.size());
+        for (int i = 0; i < count; i++) {
+            Candidate candidate = candidates.get(i);
+            Double seconds = RouteTimeEstimator.estimateSecondsToAlongTrack(
+                    route, index, alongTrackMeters, currentSegmentIndex, candidate.alongTrackMeters, speedMps);
+            result.add(new NavUpcomingHint(candidate.hint, candidate.distanceMeters,
+                    seconds != null ? seconds : Double.NaN));
+        }
+        return result;
     }
 
-    private static void addRouteHints(
-            @NonNull List<NavUpcomingHint> upcomingHints,
-            @NonNull GeoJsonRoute route,
-            @NonNull PolylineIndex index,
-            double alongTrackMeters,
-            int startHintIdx,
-            int currentSegmentIndex,
-            float speedMps
-    ) {
+    private static List<Candidate> routeCandidates(GeoJsonRoute route, PolylineIndex index,
+            double alongTrackMeters, int startHintIdx) {
+        List<Candidate> candidates = new ArrayList<>();
         for (int i = startHintIdx; i < route.voiceHints.size(); i++) {
-            addRouteHint(
-                    upcomingHints,
-                    route,
-                    index,
-                    route.voiceHints.get(i),
-                    alongTrackMeters,
-                    currentSegmentIndex,
-                    speedMps
-            );
+            VoiceHint hint = route.voiceHints.get(i);
+            double hintDistance = index.distanceAtPointIndex(hint.indexInTrack);
+            // A reached beeline start is represented by active direct guidance, not a future turn.
+            if (hint.command != RouteStartApproach.BEELINE_COMMAND || hintDistance > alongTrackMeters) {
+                candidates.add(Candidate.at(hint, hintDistance, alongTrackMeters));
+            }
         }
+        return candidates;
     }
 
-    private static void addRouteHint(
-            @NonNull List<NavUpcomingHint> upcomingHints,
-            @NonNull GeoJsonRoute route,
-            @NonNull PolylineIndex index,
-            @NonNull VoiceHint hint,
-            double alongTrackMeters,
-            int currentSegmentIndex,
-            float speedMps
-    ) {
-        double hintDist = index.distanceAtPointIndex(hint.indexInTrack);
-        // A reached beeline start is represented by active direct guidance, not a future turn.
-        if (hint.command == RouteStartApproach.BEELINE_COMMAND && hintDist <= alongTrackMeters) {
-            return;
-        }
-        double distanceMeters = Math.max(0.0, hintDist - alongTrackMeters);
-        Double timeSeconds = RouteTimeEstimator.estimateSecondsToTrackPoint(
-                route,
-                index,
-                alongTrackMeters,
-                currentSegmentIndex,
-                hint.indexInTrack,
-                speedMps
-        );
-        upcomingHints.add(new NavUpcomingHint(
-                hint,
-                distanceMeters,
-                timeSeconds != null ? timeSeconds : Double.NaN
-        ));
-    }
-
-    private static void addSyntheticIntermediateArrivalHints(
-            @NonNull List<NavUpcomingHint> upcomingHints,
-            @NonNull GeoJsonRoute route,
-            @NonNull PolylineIndex index,
-            double alongTrackMeters,
-            int currentSegmentIndex,
-            float speedMps,
-            @NonNull List<NavTarget> targets,
-            int intermediateDestinationReachedTrackIndex
-    ) {
-        int finalTargetIndex = targets.size() - 1;
-        for (int i = 0; i < finalTargetIndex; i++) {
+    private static void addIntermediateStops(List<Candidate> candidates, PolylineIndex index, int lastTrackIndex,
+            double alongTrackMeters, List<NavTarget> targets, int reachedTrackIndex) {
+        for (int i = 0; i < targets.size() - 1; i++) {
             NavTarget target = targets.get(i);
-            int trackIndex = resolveTargetTrackIndex(route, index, target);
-            if (target.alongTrackMeters <= alongTrackMeters
-                    || isReachedIntermediateTarget(index, target, trackIndex, intermediateDestinationReachedTrackIndex)) {
+            if (target.alongTrackMeters <= alongTrackMeters) {
                 continue;
             }
-            Double timeSeconds = RouteTimeEstimator.estimateSecondsToAlongTrack(
-                    route,
-                    index,
-                    alongTrackMeters,
-                    currentSegmentIndex,
-                    target.alongTrackMeters,
-                    speedMps
-            );
-            upcomingHints.add(new NavUpcomingHint(
-                    new VoiceHint(trackIndex, NavArrivalHintFactory.INTERMEDIATE_ARRIVAL_COMMAND, 0, 0.0, 0),
-                    target.alongTrackMeters - alongTrackMeters,
-                    timeSeconds != null ? timeSeconds : Double.NaN
-            ));
-        }
-    }
-
-    private static void addArrivalHintIfNeeded(
-            @NonNull List<NavUpcomingHint> upcomingHints,
-            @NonNull GeoJsonRoute route,
-            @NonNull PolylineIndex index,
-            double alongTrackMeters,
-            int currentSegmentIndex,
-            float speedMps,
-            int startHintIdx,
-            int maxHintCount
-    ) {
-        if (upcomingHints.size() >= maxHintCount && hasLaterHint(upcomingHints, route, index)) {
-            return;
-        }
-        NavArrivalHintFactory.ArrivalHint arrivalHint = NavArrivalHintFactory.buildSyntheticArrivalHint(
-                route,
-                index,
-                alongTrackMeters,
-                currentSegmentIndex,
-                speedMps,
-                startHintIdx
-        );
-        if (arrivalHint != null) {
-            upcomingHints.add(new NavUpcomingHint(
-                    arrivalHint.hint,
-                    arrivalHint.distanceMeters,
-                    arrivalHint.timeSeconds
-            ));
-        }
-    }
-
-    private static int resolveTargetTrackIndex(
-            @NonNull GeoJsonRoute route,
-            @NonNull PolylineIndex index,
-            @NonNull NavTarget target
-    ) {
-        if (target.trackIndex >= 0) {
-            return Math.min(target.trackIndex, Math.max(0, route.track.size() - 1));
-        }
-        int lastTrackIndex = Math.max(0, route.track.size() - 1);
-        for (int i = 0; i <= lastTrackIndex; i++) {
-            if (index.distanceAtPointIndex(i) + TRACK_INDEX_TOLERANCE_METERS >= target.alongTrackMeters) {
-                return i;
+            int trackIndex = target.trackIndex >= 0 ? Math.min(target.trackIndex, lastTrackIndex)
+                    : index.firstPointAtOrAfterDistance(target.alongTrackMeters - TRACK_INDEX_TOLERANCE_METERS);
+            if (!isReachedIntermediateTarget(index, target, trackIndex, reachedTrackIndex)) {
+                var hint = new VoiceHint(trackIndex, NavArrivalHintFactory.INTERMEDIATE_ARRIVAL_COMMAND, 0, 0.0, 0);
+                candidates.add(Candidate.at(hint, target.alongTrackMeters, alongTrackMeters));
             }
         }
-        return lastTrackIndex;
     }
 
-    private static boolean isReachedIntermediateTarget(
-            @NonNull PolylineIndex index,
-            @NonNull NavTarget target,
-            int targetTrackIndex,
-            int reachedTrackIndex
-    ) {
-        if (reachedTrackIndex < 0) {
-            return false;
+    private static void addSyntheticArrival(List<Candidate> candidates, GeoJsonRoute route, PolylineIndex index,
+            double alongTrackMeters, int startHintIdx, int maxHintCount) {
+        double destinationDistance = index.distanceAtPointIndex(route.track.size() - 1);
+        if (destinationDistance <= alongTrackMeters
+                || (candidates.size() >= maxHintCount && hasHintBeforeEnd(candidates, index, destinationDistance))) {
+            return;
         }
-        return targetTrackIndex == reachedTrackIndex
-                || Math.abs(index.distanceAtPointIndex(reachedTrackIndex) - target.alongTrackMeters) <= 1.0;
+        VoiceHint arrival = NavArrivalHintFactory.syntheticArrivalUnlessProvided(route, startHintIdx);
+        if (arrival != null) {
+            candidates.add(Candidate.at(arrival, destinationDistance, alongTrackMeters));
+        }
+    }
+
+    private static boolean isReachedIntermediateTarget(PolylineIndex index, NavTarget target, int targetTrackIndex,
+            int reachedTrackIndex) {
+        return reachedTrackIndex >= 0 && (targetTrackIndex == reachedTrackIndex
+                || Math.abs(index.distanceAtPointIndex(reachedTrackIndex) - target.alongTrackMeters)
+                <= TRACK_INDEX_TOLERANCE_METERS);
     }
 
     private static int arrivalSortPriority(int command) {
         if (command == NavArrivalHintFactory.INTERMEDIATE_ARRIVAL_COMMAND) {
             return 0;
         }
-        if (command == NavArrivalHintFactory.ARRIVAL_COMMAND) {
-            return 2;
-        }
-        return 1;
+        return command == NavArrivalHintFactory.ARRIVAL_COMMAND ? 2 : 1;
     }
 
-    private static boolean hasLaterHint(
-            @NonNull List<NavUpcomingHint> upcomingHints,
-            @NonNull GeoJsonRoute route,
-            @NonNull PolylineIndex index
-    ) {
-        double destinationDistanceMeters = index.distanceAtPointIndex(Math.max(0, route.track.size() - 1));
-        for (NavUpcomingHint hint : upcomingHints) {
-            if (index.distanceAtPointIndex(hint.hint.indexInTrack) < destinationDistanceMeters) {
+    private static boolean hasHintBeforeEnd(List<Candidate> candidates, PolylineIndex index, double endDistance) {
+        for (Candidate candidate : candidates) {
+            if (index.distanceAtPointIndex(candidate.hint.indexInTrack) < endDistance) {
                 return true;
             }
         }
         return false;
+    }
+
+    private record Candidate(VoiceHint hint, double alongTrackMeters, double distanceMeters) {
+        static Candidate at(VoiceHint hint, double targetMeters, double currentMeters) {
+            return new Candidate(hint, targetMeters, Math.max(0.0, targetMeters - currentMeters));
+        }
     }
 }

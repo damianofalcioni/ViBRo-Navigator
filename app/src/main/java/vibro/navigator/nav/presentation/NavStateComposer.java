@@ -83,7 +83,7 @@ public final class NavStateComposer {
 
     @NonNull
     public static NavState from(@NonNull NavStateBuildInput input) {
-        NavGuidanceStatus guidance = NavStateTextFactory.buildGuidanceStatus(
+        return from(input, NavStateTextFactory.buildGuidanceStatus(
                 input.route,
                 input.index,
                 input.routeProgress.alongTrackMeters,
@@ -95,7 +95,11 @@ public final class NavStateComposer {
                 input.intermediateDestinationReachedTrackIndex,
                 input.targets,
                 input.textResources
-        );
+        ));
+    }
+
+    @NonNull
+    public static NavState from(@NonNull NavStateBuildInput input, @NonNull NavGuidanceStatus guidance) {
         String destination = NavStateTextFactory.buildDestinationLine(
                 input.route,
                 input.index,

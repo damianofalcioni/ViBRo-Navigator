@@ -60,6 +60,7 @@ public class AndroidLocationModeNavigationTest {
             var binder = startService(service, new LatLon(48.002, 16.004), List.of(new LatLon(48.001, 16.002)));
             assertEquals(service.getString(R.string.nav_waiting_for_location_title), ongoingTitle());
             assertNull(ongoingNotification().extras.getCharSequence(Notification.EXTRA_TEXT));
+            assertNull(ongoingNotification().extras.getCharSequence(Notification.EXTRA_BIG_TEXT));
 
             deliverMovingFix(16.0);
             String first = assertOngoingDirectionLines(binder);
@@ -77,9 +78,20 @@ public class AndroidLocationModeNavigationTest {
             binder.ensureForegroundNotification();
             assertOngoingDirectionLines(binder);
 
+            var state = new AtomicReference<NavState>();
+            binder.setNavigationUiVisible(true);
+            binder.registerListener(state::set);
+            shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(2));
+            deliverMovingFix(16.0010);
+            assertEquals(assertOngoingDirectionLines(binder), state.get().routeStatus.guidance.nextLine);
+            assertEquals(state.get().routeStatus.guidance.afterNextLine,
+                    ongoingNotification().extras.getCharSequence(Notification.EXTRA_TEXT));
+
             binder.addBlockedWaypoint();
+            var single = ongoingNotification().extras;
             assertEquals(binder.buildCurrentDirectionDetails().get(0), ongoingTitle());
-            assertNull(ongoingNotification().extras.getCharSequence(Notification.EXTRA_TEXT));
+            assertNull(single.getCharSequence(Notification.EXTRA_TEXT));
+            assertEquals(ongoingTitle(), single.getCharSequence(Notification.EXTRA_BIG_TEXT));
 
             binder.pause();
             assertEquals(service.getString(R.string.notification_nav_paused), ongoingTitle());
@@ -95,6 +107,7 @@ public class AndroidLocationModeNavigationTest {
         var extras = ongoingNotification().extras;
         assertEquals(lines.get(0), extras.getCharSequence(Notification.EXTRA_TITLE));
         assertEquals(lines.get(1), extras.getCharSequence(Notification.EXTRA_TEXT));
+        assertEquals(lines.get(0) + "\n" + lines.get(1), extras.getCharSequence(Notification.EXTRA_BIG_TEXT));
         return lines.get(0);
     }
 
@@ -252,6 +265,7 @@ public class AndroidLocationModeNavigationTest {
     @Test
     public void locationSwitchKeepsACompletedTripVisible() {
         prepareLocation();
+        AppNotificationSettings.setNavigationNotificationsEnabled(app, false);
         var controller = Robolectric.buildService(NavigationService.class).create();
         try {
             var state = new AtomicReference<NavState>();
@@ -261,6 +275,8 @@ public class AndroidLocationModeNavigationTest {
             deliverFix(SystemClock.elapsedRealtimeNanos(), 5);
             assertTrue(state.get().routeStatus.progress.travelEstimate.destinationReached);
             String arrival = state.get().routeStatus.guidance.nextLine;
+            assertEquals(arrival, ongoingTitle());
+            assertNull(ongoingNotification().extras.getCharSequence(Notification.EXTRA_BIG_TEXT));
             String lastToast = ShadowToast.getTextOfLatestToast();
 
             setLocation(false);

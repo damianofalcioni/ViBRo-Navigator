@@ -13,6 +13,28 @@ import java.util.Arrays;
 public class RouteTimeEstimatorTest {
 
     @Test
+    public void interpolatesAcrossDuplicatePointsWithoutMovingTheExactBoundary() {
+        var route = new GeoJsonRoute(Arrays.asList(new LatLon(0, 0), new LatLon(0, 0.001),
+                new LatLon(0, 0.001), new LatLon(0, 0.002)), Arrays.asList(),
+                Arrays.asList(0.0, 10.0, 20.0, 40.0), 40.0, 220.0);
+        var index = new PolylineIndex(route.track);
+        assertEquals(10.0, RouteTimeEstimator.estimateSecondsBetweenTrackPoints(route, index, 0, 2), 0.001);
+        assertEquals(30.0, RouteTimeEstimator.estimateSecondsBetweenTrackPoints(route, index, 2, 3), 0.001);
+        assertEquals(30.0, RouteTimeEstimator.estimateSecondsToAlongTrack(
+                route, index, 0.0, 0, 1.5 * index.distanceAtPointIndex(1), 0f), 0.001);
+    }
+
+    @Test
+    public void invalidCumulativeTimeKeepsValidPrefixButFallsBackForLaterSegments() {
+        var route = new GeoJsonRoute(Arrays.asList(new LatLon(0, 0), new LatLon(0, 0.001),
+                new LatLon(0, 0.002), new LatLon(0, 0.003), new LatLon(0, 0.004)), Arrays.asList(),
+                Arrays.asList(0.0, 10.0, Double.NaN, 30.0, 60.0), 100.0, 440.0);
+        var index = new PolylineIndex(route.track);
+        assertEquals(10.0, RouteTimeEstimator.estimateSecondsBetweenTrackPoints(route, index, 0, 1), 0.001);
+        assertEquals(25.0, RouteTimeEstimator.estimateSecondsBetweenTrackPoints(route, index, 3, 4), 0.001);
+    }
+
+    @Test
     public void estimateSecondsToTrackPoint_usesBrouterTimeForCurrentSegmentWhenLiveSpeedUnavailable() {
         GeoJsonRoute route = new GeoJsonRoute(
                 Arrays.asList(

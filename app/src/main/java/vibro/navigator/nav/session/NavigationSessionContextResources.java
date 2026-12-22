@@ -6,6 +6,7 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import vibro.navigator.R;
 import vibro.navigator.nav.compass.CompassOrientationCue;
+import vibro.navigator.nav.model.NavGuidanceStatus;
 import vibro.navigator.nav.model.NavState;
 import vibro.navigator.nav.time.NavigationDisplayTime;
 import vibro.navigator.logging.AppLogger;
@@ -53,7 +54,7 @@ public final class NavigationSessionContextResources {
 
     @NonNull
     public static NavigationNotificationText buildOngoingInstruction(@NonNull NavigationSession session, @NonNull Context context,
-            long nowElapsedMs, boolean waitingForFix) {
+            long nowElapsedMs, boolean waitingForFix, @Nullable NavGuidanceStatus visibleGuidance) {
         if (!session.isStarted() || session.isPaused()) {
             return NavigationNotificationText.EMPTY;
         }
@@ -64,13 +65,11 @@ public final class NavigationSessionContextResources {
                 return new NavigationNotificationText(resources.getString(status));
             }
         }
-        var lines = session.components.directionDetailsBuilder.buildUpcomingLines(
-                resources, session.currentRequest, nowElapsedMs);
-        if (lines.isEmpty()) {
-            return NavigationNotificationText.EMPTY;
-        }
-        String followUp = lines.size() > 1 ? lines.get(1) : "";
-        return new NavigationNotificationText(lines.get(0), followUp);
+        NavGuidanceStatus guidance = visibleGuidance != null ? visibleGuidance
+                : session.components.directionDetailsBuilder.buildUpcoming(resources, session.currentRequest, nowElapsedMs);
+        // Only actionable instructions get a wrapping duplicate of the title in the expanded body.
+        return guidance.maneuvers.isEmpty() ? new NavigationNotificationText(guidance.nextLine)
+                : NavigationNotificationText.instructions(guidance.nextLine, guidance.afterNextLine);
     }
 
     private static int ongoingStatusResource(NavigationSession session, boolean waitingForFix) {

@@ -14,6 +14,7 @@ import java.util.Locale;
 
 import org.junit.Test;
 
+import vibro.navigator.R;
 import vibro.navigator.geo.LatLon;
 import vibro.navigator.nav.compass.CompassOrientationCue;
 import vibro.navigator.nav.compass.NavCompassState;
@@ -43,12 +44,25 @@ public class NavigationRoadOrientationCueTest extends NavigationSessionRouteStat
         assertFalse(tentative.shouldRecalculateRoute());
         assertSame(originalRoute, state.currentRoute());
         assertNull(compass(state, offRoute, false, false, 120).orientationCue);
+        var text = TestNavigationTextResources.metric();
+        var snapshot = NavigationDisplaySnapshot.builder(text)
+                .location(offRoute, 5f, false, offRoute.getAccuracy()).timing(NavState.NO_DEADLINE, offRoute.getTime())
+                .build();
+        var displayed = state.advanceDisplayState(snapshot).routeStatus.guidance;
+        var directions = state.directionDetails(snapshot);
+        String offRouteText = text.getString(R.string.notification_off_route_title);
+        assertEquals(offRouteText, displayed.nextLine);
+        assertEquals("", displayed.afterNextLine);
+        assertTrue(displayed.maneuvers.isEmpty());
+        assertEquals(offRouteText, directions.upcoming().nextLine);
+        assertEquals(Collections.singletonList(offRouteText), directions.allLines());
         // Heading-only refreshes must not restore the old maneuver while awaiting a reroute.
         assertNull(compass(state, offRoute, false, false, 200).orientationCue);
 
         NavigationLocation returned = location(0, 0.00082, 4_000L);
         evaluate(state, returned);
         assertNotNull(compass(state, returned, false, false, 200).orientationCue);
+        assertFalse(routedDisplay(state, returned).routeStatus.guidance.maneuvers.isEmpty());
         NavigationLocation passed = location(0, 0.0011, 5_000L);
         evaluate(state, passed);
         assertNull(compass(state, passed, false, false, 200).orientationCue);
@@ -81,6 +95,7 @@ public class NavigationRoadOrientationCueTest extends NavigationSessionRouteStat
         assertNotNull(compass(state, withinCorridor, false, false, 120).orientationCue);
         NavigationLocation outsideCorridor = location(0.00013, 0.00082, 3_000L, 50f);
         assertNull(compass(state, outsideCorridor, false, false, 120).orientationCue);
+        assertTrue(routedDisplay(state, outsideCorridor).routeStatus.guidance.maneuvers.isEmpty());
     }
 
     @Test

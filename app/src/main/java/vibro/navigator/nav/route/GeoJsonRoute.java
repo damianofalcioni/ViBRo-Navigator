@@ -16,6 +16,7 @@ public final class GeoJsonRoute {
     public final List<VoiceHint> voiceHints;
     @NonNull
     public final List<Double> timesSeconds;
+    private final int timedPrefixPointCount;
     @NonNull
     public final List<RouteSpeedLimitSegment> speedLimitSegments;
     public final double totalTimeSeconds;
@@ -52,9 +53,28 @@ public final class GeoJsonRoute {
         this.track = trackCopy;
         this.voiceHints = immutableCopy(validVoiceHints(voiceHints, trackCopy.size()));
         this.timesSeconds = immutableCopy(timesSeconds);
+        this.timedPrefixPointCount = timedPrefixPointCount(this.timesSeconds, trackCopy.size());
         this.speedLimitSegments = immutableCopy(speedLimitSegments);
         this.totalTimeSeconds = totalTimeSeconds;
         this.trackLengthMeters = trackLengthMeters;
+    }
+
+    /** Whether cumulative route timing is usable from the start through this point. */
+    public boolean hasTrackTimingThrough(int pointIndex) {
+        return pointIndex >= 0 && pointIndex < timedPrefixPointCount;
+    }
+
+    private static int timedPrefixPointCount(List<Double> times, int trackSize) {
+        if (times.size() != trackSize) {
+            return 0;
+        }
+        for (int i = 0; i < times.size(); i++) {
+            Double time = times.get(i);
+            if (time == null || !Double.isFinite(time)) {
+                return i;
+            }
+        }
+        return times.size();
     }
 
     @Nullable

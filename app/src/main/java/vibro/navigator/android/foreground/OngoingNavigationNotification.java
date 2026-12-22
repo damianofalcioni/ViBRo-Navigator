@@ -116,7 +116,8 @@ final class OngoingNavigationNotification {
                 PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
         );
 
-        String message = paused ? service.getString(R.string.notification_nav_paused_text) : text.body();
+        String message = paused ? service.getString(R.string.notification_nav_paused_text) : text.collapsedBody();
+        String expanded = paused ? message : text.expandedBody();
         var builder = new NotificationCompat.Builder(service, NavigationService.CHANNEL_ID_NAV)
                 .setSmallIcon(R.drawable.ic_notification)
                 .setContentTitle(resolveTitle(paused, text))
@@ -127,7 +128,16 @@ final class OngoingNavigationNotification {
                 .setDeleteIntent(stopNavigationPendingIntent)
                 .setContentIntent(openNavigationPendingIntent);
         if (!message.isEmpty()) {
-            builder.setContentText(message).setStyle(new NotificationCompat.BigTextStyle().bigText(message));
+            builder.setContentText(message);
+        }
+        if (!expanded.isEmpty()) {
+            // The one-line collapsed title may hide the maneuver words. Give them the
+            // wrapping body space in the standard expanded template, not a second title.
+            var style = new NotificationCompat.BigTextStyle().bigText(expanded);
+            if (!paused) {
+                style.setBigContentTitle("");
+            }
+            builder.setStyle(style);
         }
         return builder.build();
     }

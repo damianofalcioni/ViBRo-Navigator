@@ -135,7 +135,7 @@ public class NavigationRouteStartApproachStateTest {
     }
 
     @Test
-    public void blockedRoadActionSkipsRouteStartApproachToNextInstruction() {
+    public void skippingRouteStartApproachHoldsRoadInstructionsUntilRejoining() {
         NavigationTextResources context = TestNavigationTextResources.metric();
         NavigationSessionRouteState state = new NavigationSessionRouteState();
         NavigationRequest request = new NavigationRequest(
@@ -156,13 +156,13 @@ public class NavigationRouteStartApproachStateTest {
 
         assertTrue(state.performBlockedRoadAction(requestedStart, 1_500L).isTargetSkipped());
         NavState skippedState = buildState(context, state, requestedStart, 1_500L);
-        assertFalse(skippedState.routeStatus.guidance.nextLine.contains(
-                context.getString(R.string.direction_beeline)
-        ));
-        assertTrue(skippedState.routeStatus.guidance.nextLine.contains(
-                context.getString(R.string.direction_turn_left)
-        ));
+        assertEquals(context.getString(R.string.notification_off_route_title), skippedState.routeStatus.guidance.nextLine);
         assertNull(skippedState.routeStatus.compassState.routeStartApproachProjection);
+
+        var rejoined = location(0.0, 0.001, 4_000L);
+        state.evaluateLocation(rejoined, 1.4f, 3f, 90.0, 4_000L, 0);
+        NavState joinedState = buildState(context, state, rejoined, 4_000L);
+        assertTrue(joinedState.routeStatus.guidance.nextLine.contains(context.getString(R.string.direction_turn_left)));
     }
 
     @Test

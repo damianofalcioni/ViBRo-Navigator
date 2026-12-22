@@ -6,8 +6,6 @@ import androidx.annotation.Nullable;
 import vibro.navigator.nav.route.GeoJsonRoute;
 import vibro.navigator.nav.route.PolylineIndex;
 
-import java.util.List;
-
 public final class RouteTimeEstimator {
 
     static final double MIN_LIVE_SPEED_METERS_PER_SECOND = 0.2;
@@ -92,12 +90,6 @@ public final class RouteTimeEstimator {
             return 0.0;
         }
 
-        Double routeModelSeconds = estimateSecondsBetweenAlongTrack(
-                route,
-                polylineIndex,
-                clampedAlongTrackMeters,
-                clampedTargetAlongTrackMeters
-        );
         double currentSegmentEndAlongTrackMeters = resolveCurrentSegmentEndAlongTrackMeters(
                 polylineIndex,
                 currentSegmentIndex,
@@ -105,7 +97,8 @@ public final class RouteTimeEstimator {
         );
         if (currentSegmentEndAlongTrackMeters <= clampedAlongTrackMeters
                 || !hasUsableLiveSpeed(motionEstimate)) {
-            return routeModelSeconds;
+            return estimateSecondsBetweenAlongTrack(route, polylineIndex,
+                    clampedAlongTrackMeters, clampedTargetAlongTrackMeters);
         }
 
         double liveSegmentTargetAlongTrackMeters = Math.min(
@@ -129,7 +122,8 @@ public final class RouteTimeEstimator {
         if (laterSegmentsSeconds != null) {
             return Math.max(0.0, currentSegmentSeconds) + laterSegmentsSeconds;
         }
-        return routeModelSeconds;
+        return estimateSecondsBetweenAlongTrack(route, polylineIndex,
+                clampedAlongTrackMeters, clampedTargetAlongTrackMeters);
     }
 
     private static boolean hasUsableLiveSpeed(@NonNull RouteMotionEstimate motionEstimate) {
@@ -204,13 +198,8 @@ public final class RouteTimeEstimator {
             double startAlongTrackMeters,
             double endAlongTrackMeters
     ) {
-        List<Double> timesSeconds = route.timesSeconds;
-        if (timesSeconds.size() != route.track.size()) {
-            return null;
-        }
-
-        double startTimeSeconds = interpolateTimeAtAlongTrack(polylineIndex, timesSeconds, startAlongTrackMeters);
-        double endTimeSeconds = interpolateTimeAtAlongTrack(polylineIndex, timesSeconds, endAlongTrackMeters);
+        double startTimeSeconds = interpolateTimeAtAlongTrack(route, polylineIndex, startAlongTrackMeters);
+        double endTimeSeconds = interpolateTimeAtAlongTrack(route, polylineIndex, endAlongTrackMeters);
         if (!Double.isFinite(startTimeSeconds) || !Double.isFinite(endTimeSeconds)) {
             return null;
         }
@@ -218,52 +207,22 @@ public final class RouteTimeEstimator {
     }
 
     private static double interpolateTimeAtAlongTrack(
+            @NonNull GeoJsonRoute route,
             @NonNull PolylineIndex polylineIndex,
-            @NonNull List<Double> timesSeconds,
             double alongTrackMeters
     ) {
-        if (timesSeconds.isEmpty()) {
+        // Use the first qualifying segment, including at a run of co-located points.
+        int end = Math.max(1, polylineIndex.firstPointAtOrAfterDistance(alongTrackMeters));
+        if (!route.hasTrackTimingThrough(end)) {
             return Double.NaN;
         }
-        if (timesSeconds.size() == 1) {
-            return timesSeconds.get(0);
-        }
-
-        double clampedAlongTrackMeters = Math.max(0.0, Math.min(alongTrackMeters, polylineIndex.totalLengthMeters()));
-        return interpolateTimeAcrossSegments(polylineIndex, timesSeconds, clampedAlongTrackMeters);
-    }
-
-    private static double interpolateTimeAcrossSegments(
-            @NonNull PolylineIndex polylineIndex,
-            @NonNull List<Double> timesSeconds,
-            double alongTrackMeters
-    ) {
-        double previousDistanceMeters = 0.0;
-        double previousTimeSeconds = timesSeconds.get(0);
-        if (!Double.isFinite(previousTimeSeconds)) {
-            return Double.NaN;
-        }
-
-        for (int i = 1; i < timesSeconds.size(); i++) {
-            double nextDistanceMeters = polylineIndex.distanceAtPointIndex(i);
-            double nextTimeSeconds = timesSeconds.get(i);
-            if (!Double.isFinite(nextTimeSeconds)) {
-                return Double.NaN;
-            }
-            if (alongTrackMeters <= nextDistanceMeters) {
-                return interpolateTimeInSegment(
-                        alongTrackMeters,
-                        previousDistanceMeters,
-                        nextDistanceMeters,
-                        previousTimeSeconds,
-                        nextTimeSeconds
-                );
-            }
-            previousDistanceMeters = nextDistanceMeters;
-            previousTimeSeconds = nextTimeSeconds;
-        }
-
-        return timesSeconds.get(timesSeconds.size() - 1);
+        return interpolateTimeInSegment(
+                alongTrackMeters,
+                polylineIndex.distanceAtPointIndex(end - 1),
+                polylineIndex.distanceAtPointIndex(end),
+                route.timesSeconds.get(end - 1),
+                route.timesSeconds.get(end)
+        );
     }
 
     private static double interpolateTimeInSegment(

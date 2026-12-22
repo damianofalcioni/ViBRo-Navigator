@@ -50,6 +50,21 @@ public final class PolylineIndex {
         return cumulative[idx];
     }
 
+    /** First point at or beyond this distance, or the last point if beyond the route. */
+    public int firstPointAtOrAfterDistance(double alongTrackMeters) {
+        int low = 0;
+        int high = cumulative.length - 1;
+        while (low < high) {
+            int middle = low + (high - low) / 2;
+            if (cumulative[middle] < alongTrackMeters) {
+                low = middle + 1;
+            } else {
+                high = middle;
+            }
+        }
+        return low;
+    }
+
     @Nullable
     public LatLon pointAtDistance(double alongTrackMeters) {
         if (pts.isEmpty()) {
@@ -69,26 +84,16 @@ public final class PolylineIndex {
 
     @NonNull
     private LatLon interpolateInteriorPoint(double alongTrackMeters) {
-        for (int i = 1; i < pts.size(); i++) {
-            double segmentStart = cumulative[i - 1];
-            double segmentEnd = cumulative[i];
-            if (segmentEnd < alongTrackMeters) {
-                continue;
-            }
-            LatLon start = pts.get(i - 1);
-            LatLon end = pts.get(i);
-            double segmentLength = segmentEnd - segmentStart;
-            if (segmentLength <= 0.0) {
-                return end;
-            }
-            double t = (alongTrackMeters - segmentStart) / segmentLength;
-            double lat = start.lat + (end.lat - start.lat) * t;
-            double lonSpan = GeoMath.normalizeLongitude(end.lon - start.lon);
-            double lon = GeoMath.normalizeLongitude(start.lon + lonSpan * t);
-            return new LatLon(lat, lon);
-        }
-
-        return pts.get(pts.size() - 1);
+        int i = Math.max(1, firstPointAtOrAfterDistance(alongTrackMeters));
+        double segmentStart = cumulative[i - 1];
+        LatLon start = pts.get(i - 1);
+        LatLon end = pts.get(i);
+        // For an interior distance the lower bound is the end of a nonzero segment.
+        double t = (alongTrackMeters - segmentStart) / (cumulative[i] - segmentStart);
+        double lat = start.lat + (end.lat - start.lat) * t;
+        double lonSpan = GeoMath.normalizeLongitude(end.lon - start.lon);
+        double lon = GeoMath.normalizeLongitude(start.lon + lonSpan * t);
+        return new LatLon(lat, lon);
     }
 
     @Nullable

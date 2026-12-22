@@ -60,9 +60,9 @@ public final class NavigationSessionRouteState {
         return components.turnState.isDestinationReached();
     }
 
-    @NonNull
-    List<String> buildDirectionDetails(@NonNull NavigationDisplaySnapshot snapshot, int maxLines) {
-        return NavigationRouteDirectionDetails.build(
+    @Nullable
+    NavigationRouteDirectionDetails directionDetails(@NonNull NavigationDisplaySnapshot snapshot) {
+        return NavigationRouteDirectionDetails.match(
                 snapshot,
                 components.geometryState,
                 components.turnState,
@@ -73,7 +73,7 @@ public final class NavigationSessionRouteState {
                         snapshot.accuracyMeters
                 ),
                 components.displayState.targetsForDetails(components.intermediateArrivalTracker.completedCount()),
-                maxLines
+                components.displayState.corridorAccuracyMeters(snapshot)
         );
     }
 

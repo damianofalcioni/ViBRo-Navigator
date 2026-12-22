@@ -520,6 +520,11 @@ public class NavigationSessionTest {
         assertFalse(offTrackResult.shouldRecalculateRoute());
         assertNotNull(offTrackResult.getRerouteNotice());
         assertFalse(offTrackResult.getRerouteNotice().routeRecalculationExpected);
+        String offRoute = context.getString(R.string.notification_off_route_title);
+        assertEquals(offRoute, state.routeStatus.guidance.nextLine);
+        assertTrue(state.routeStatus.guidance.maneuvers.isEmpty());
+        assertEquals(offRoute, session.components.directionDetailsBuilder
+                .buildUpcoming(context, session.currentNavigationRequest(), nowMs + 3_000L).nextLine);
         assertFalse(state.routeStatus.blockedRoadActionAvailable);
         assertFalse(session.canAddBlockedWaypoint());
     }

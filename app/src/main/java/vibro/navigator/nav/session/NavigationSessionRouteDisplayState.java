@@ -2,12 +2,10 @@ package vibro.navigator.nav.session;
 
 import vibro.navigator.nav.compass.CompassOrientationCue;
 import vibro.navigator.nav.guidance.NavigationRouteProgressTracker;
-import vibro.navigator.nav.guidance.RouteDeviationPolicy;
 import vibro.navigator.nav.guidance.NavigationTurnState;
 import vibro.navigator.nav.model.NavState;
 import vibro.navigator.nav.presentation.NavStateBuildInput;
 import vibro.navigator.nav.presentation.NavStateComposer;
-import vibro.navigator.nav.presentation.NavStateResourceComposer;
 import vibro.navigator.nav.model.NavTarget;
 import vibro.navigator.nav.compass.NavCompassStateInput;
 
@@ -52,7 +50,7 @@ public final class NavigationSessionRouteDisplayState {
                 polylineIndex,
                 intermediateStops
         );
-        targets = buildTargets(textResources, intermediateStops, route.track.size(), polylineIndex);
+        targets = buildTargets(textResources, intermediateStops, polylineIndex);
     }
 
     @NonNull
@@ -86,37 +84,25 @@ public final class NavigationSessionRouteDisplayState {
             int completedStops
     ) {
         if (snapshot.lastFiltered == null) {
-            return buildStateWithoutLocation(snapshot);
+            return NavigationNoRouteDisplayState.waitingForLocation(snapshot);
         }
-
         if (snapshot.routeCalculationInProgress) {
-            return buildCalculatingState(snapshot);
+            return NavigationNoRouteDisplayState.calculating(snapshot);
+        }
+        if (!geometryState.hasActiveRoute()) {
+            return NavigationNoRouteDisplayState.build(snapshot);
         }
 
-        GeoJsonRoute route = geometryState.route();
-        PolylineIndex polylineIndex = geometryState.polylineIndex();
-        if (route == null || polylineIndex == null) {
-            return buildStateWithoutRoute(snapshot);
+        float compassAccuracyMeters = corridorAccuracyMeters(snapshot);
+        var directions = NavigationRouteDirectionDetails.match(snapshot, geometryState, turnState, progressTracker,
+                directGuidanceTarget, routeMatchOverride, targetsForDetails(completedStops), compassAccuracyMeters);
+        if (directions == null) {
+            return NavigationNoRouteDisplayState.unmatched(snapshot);
         }
 
-        PolylineIndex.Match match = routeMatchOverride != null
-                ? routeMatchOverride
-                : geometryState.match(snapshot.lastFiltered, snapshot.accuracyMeters);
-        if (match == null) {
-            return NavigationDisplayGpsStatusFactory.withSnapshotGpsStatus(
-                    NavStateResourceComposer.waiting(snapshot.textResources),
-                    snapshot
-            );
-        }
-
-        float etaSpeedMps = progressTracker.etaHistory().resolve(
-                snapshot.lastFiltered,
-                match.alongTrackMeters,
-                snapshot.accuracyMeters,
-                snapshot.motionState.isMoving(),
-                snapshot.nowElapsedMs
-        ).speedMps;
-        float compassAccuracyMeters = compassMemory.resolveAccuracyMeters(snapshot.accuracyMeters);
+        var route = directions.route();
+        var polylineIndex = directions.index();
+        var match = directions.match();
         CompassOrientationCue orientationCue = resolveOrientationCue(
                 snapshot,
                 turnState,
@@ -125,7 +111,8 @@ public final class NavigationSessionRouteDisplayState {
                 match,
                 (float) geometryState.displayBearingDegrees(match),
                 showNextManeuverCue,
-                directGuidanceTarget
+                directGuidanceTarget,
+                directions.outsideCorridor()
         );
         NavCompassStateInput compassInput = NavCompassStateInput.builder(route, polylineIndex, snapshot.lastFiltered)
                 .routeProgress(match.alongTrackMeters)
@@ -167,7 +154,7 @@ public final class NavigationSessionRouteDisplayState {
                 .routeProgress(match.alongTrackMeters, turnState.getNextHintIdx(), match.segmentIndex)
                 .motion(
                         snapshot.displaySpeedMps,
-                        etaSpeedMps,
+                        directions.etaSpeedMps(),
                         snapshot.likelyStationary,
                         snapshot.accuracyMeters,
                         compassAccuracyMeters
@@ -178,12 +165,13 @@ public final class NavigationSessionRouteDisplayState {
                 .timing(snapshot.nextEvaluationDeadlineElapsedMs, snapshot.nowMs)
                 .destinationReached(turnState.isDestinationReached())
                 .intermediateDestinationReachedTrackIndex(turnState.getIntermediateDestinationReachedTrackIndex())
-                .targets(targetsForDetails(completedStops))
-                .build());
-        return withLastRouteFailureNotice(
-                snapshot,
-                withDirectGuidanceLines(state, snapshot, directGuidanceTarget)
-        );
+                .targets(directions.targets())
+                .build(), directions.upcoming());
+        return NavigationNoRouteDisplayState.withLastRouteFailureNotice(snapshot, state);
+    }
+
+    float corridorAccuracyMeters(@NonNull NavigationDisplaySnapshot snapshot) {
+        return compassMemory.resolveAccuracyMeters(snapshot.accuracyMeters);
     }
 
     @NonNull
@@ -207,56 +195,9 @@ public final class NavigationSessionRouteDisplayState {
     }
 
     @NonNull
-    private NavState buildStateWithoutLocation(
-            @NonNull NavigationDisplaySnapshot snapshot
-    ) {
-        return NavigationNoRouteDisplayState.waitingForLocation(snapshot);
-    }
-
-    @NonNull
-    private NavState buildCalculatingState(@NonNull NavigationDisplaySnapshot snapshot) {
-        NavState calculatingState = NavStateResourceComposer.calculatingRoute(
-                snapshot.textResources,
-                snapshot.nextEvaluationDeadlineElapsedMs
-        );
-        if (snapshot.routeCalculationNotice != null && !snapshot.routeCalculationNotice.trim().isEmpty()) {
-            calculatingState = NavStateComposer.withNotice(calculatingState, snapshot.routeCalculationNotice);
-        }
-        return NavigationDisplayGpsStatusFactory.withSnapshotGpsStatus(calculatingState, snapshot);
-    }
-
-    @NonNull
-    private NavState buildStateWithoutRoute(@NonNull NavigationDisplaySnapshot snapshot) {
-        return NavigationNoRouteDisplayState.build(snapshot);
-    }
-
-    @NonNull
-    private NavState withLastRouteFailureNotice(
-            @NonNull NavigationDisplaySnapshot snapshot,
-            @NonNull NavState state
-    ) {
-        return NavigationNoRouteDisplayState.withLastRouteFailureNotice(snapshot, state);
-    }
-
-    @NonNull
-    private NavState withDirectGuidanceLines(
-            @NonNull NavState state,
-            @NonNull NavigationDisplaySnapshot snapshot,
-            @Nullable LatLon directGuidanceTarget
-    ) {
-        return directGuidanceTarget == null
-                ? state
-                : NavStateResourceComposer.withDirectGuidance(
-                        state,
-                        NavigationRouteStartApproachText.buildLine(snapshot, directGuidanceTarget),
-                        NavigationRouteStartApproachText.maneuver(snapshot, directGuidanceTarget));
-    }
-
-    @NonNull
     private List<NavTarget> buildTargets(
             @NonNull NavigationTextResources textResources,
             @NonNull List<LatLon> intermediates,
-            int trackSize,
             @NonNull PolylineIndex index
     ) {
         List<NavTarget> out = new ArrayList<>();
@@ -266,7 +207,7 @@ public final class NavigationSessionRouteDisplayState {
             out.add(new NavTarget(
                     textResources.getString(R.string.format_stop_label, i + 1),
                     alongTrackMeters,
-                    trackIndexAtOrAfter(index, trackSize, alongTrackMeters)
+                    index.firstPointAtOrAfterDistance(alongTrackMeters - TRACK_INDEX_TOLERANCE_METERS)
             ));
         }
         out.add(new NavTarget(
@@ -275,16 +216,6 @@ public final class NavigationSessionRouteDisplayState {
                 -1
         ));
         return out;
-    }
-
-    private static int trackIndexAtOrAfter(@NonNull PolylineIndex index, int trackSize, double alongTrackMeters) {
-        int lastTrackIndex = Math.max(0, trackSize - 1);
-        for (int i = 0; i <= lastTrackIndex; i++) {
-            if (index.distanceAtPointIndex(i) + TRACK_INDEX_TOLERANCE_METERS >= alongTrackMeters) {
-                return i;
-            }
-        }
-        return lastTrackIndex;
     }
 
     @Nullable
@@ -296,14 +227,13 @@ public final class NavigationSessionRouteDisplayState {
             @NonNull PolylineIndex.Match match,
             float routeDisplayBearing,
             boolean showNextManeuverCue,
-            @Nullable LatLon directGuidanceTarget
+            @Nullable LatLon directGuidanceTarget,
+            boolean outsideCorridor
     ) {
         if (directGuidanceTarget != null && snapshot.lastFiltered != null) {
             return compassMemory.resolveDirectGuidanceCue(snapshot.lastFiltered, directGuidanceTarget);
         }
-        double routeThresholdMeters = RouteDeviationPolicy.resolveOffTrackThresholdMeters(
-                compassMemory.resolveAccuracyMeters(snapshot.accuracyMeters));
-        if (!(match.distanceToTrackMeters <= routeThresholdMeters)) {
+        if (outsideCorridor) {
             // A projected road turn is misleading while the user is outside the visible corridor,
             // including the interval before a speculative reroute is confirmed and applied.
             compassMemory.clearTurnManeuverCue();

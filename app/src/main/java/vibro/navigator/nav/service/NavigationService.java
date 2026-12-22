@@ -271,24 +271,30 @@ public class NavigationService extends AndroidLocalizedService {
                     navigationSession,
                     runtime.batterySnapshotReader.read()
             );
-            if (hasRunningNavigationSession()) {
-                NavigationServiceForegroundHost.updateOngoingInstruction(this, navigationSession, runtime);
-            }
         }
         if (!uiVisibility.canDispatchNavigationState()) {
+            if (runtime != null && hasRunningNavigationSession()) {
+                NavigationServiceForegroundHost.updateOngoingInstruction(
+                        this, navigationSession, runtime, runtime.elapsedRealtimeMs(), null);
+            }
             return;
         }
+        long nowElapsedMs = runtime().elapsedRealtimeMs();
         var orientationCue = runtime().activeOrientationCue();
         NavState s = NavigationSessionContextResources.buildState(
                 navigationSession,
                 this,
                 runtime().nextEvaluationDeadlineElapsedMs(),
-                new NavigationDisplayTime(System.currentTimeMillis(), runtime().elapsedRealtimeMs()),
+                new NavigationDisplayTime(System.currentTimeMillis(), nowElapsedMs),
                 runtime().fixedSatelliteCount(),
                 runtime().displayHeadingDegrees(),
                 runtime().displayHeadingAccuracyDegrees(),
                 orientationCue
         );
+        if (hasRunningNavigationSession()) {
+            NavigationServiceForegroundHost.updateOngoingInstruction(
+                    this, navigationSession, runtime(), nowElapsedMs, s.routeStatus.guidance);
+        }
         s = pause.applyLocationStatus(s, runtime().locationRecovery.isWaitingForFix());
         s = runtime().attachStreetOverlay(s);
         stateBroadcaster.dispatchStructural(s, orientationCue);

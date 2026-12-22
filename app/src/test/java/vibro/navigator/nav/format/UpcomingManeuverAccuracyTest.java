@@ -196,7 +196,7 @@ public class UpcomingManeuverAccuracyTest {
             NavigationTurnState.Progress progress = state.evaluate(route, index, alongTrackMeters,
                     segmentIndex, speedMps, Float.NaN, trustworthyProgress, nowMs, 0L, singleInstructionMode);
             List<NavUpcomingHint> upcoming = NavUpcomingHintCollector.collect(route, index,
-                    alongTrackMeters, state.getNextHintIdx(), segmentIndex, speedMps, 2);
+                    alongTrackMeters, state.getNextHintIdx(), segmentIndex, speedMps, Collections.emptyList(), -1, 2);
             NavGuidanceStatus guidance = NavStateTextFactory.buildGuidanceStatus(route, index,
                     alongTrackMeters, state.getNextHintIdx(), segmentIndex, speedMps, accuracyMeters,
                     false, -1, Collections.emptyList(), TestNavigationTextResources.metric());

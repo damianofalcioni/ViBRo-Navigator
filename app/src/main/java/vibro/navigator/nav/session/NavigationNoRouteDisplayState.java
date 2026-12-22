@@ -27,13 +27,23 @@ final class NavigationNoRouteDisplayState {
                     snapshot
             );
         }
+        return calculating(snapshot);
+    }
+
+    @NonNull
+    static NavState calculating(@NonNull NavigationDisplaySnapshot snapshot) {
+        NavState state = NavStateResourceComposer.calculatingRoute(
+                snapshot.textResources, snapshot.nextEvaluationDeadlineElapsedMs);
+        if (snapshot.routeCalculationInProgress && snapshot.routeCalculationNotice != null) {
+            state = NavStateComposer.withNotice(state, snapshot.routeCalculationNotice);
+        }
+        return NavigationDisplayGpsStatusFactory.withSnapshotGpsStatus(state, snapshot);
+    }
+
+    @NonNull
+    static NavState unmatched(@NonNull NavigationDisplaySnapshot snapshot) {
         return NavigationDisplayGpsStatusFactory.withSnapshotGpsStatus(
-                NavStateResourceComposer.calculatingRoute(
-                        snapshot.textResources,
-                        snapshot.nextEvaluationDeadlineElapsedMs
-                ),
-                snapshot
-        );
+                NavStateResourceComposer.waiting(snapshot.textResources), snapshot);
     }
 
     @NonNull

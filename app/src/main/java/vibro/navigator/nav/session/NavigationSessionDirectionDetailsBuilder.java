@@ -2,10 +2,12 @@ package vibro.navigator.nav.session;
 
 import androidx.annotation.NonNull;
 
+import java.util.Collections;
 import java.util.List;
 
 import vibro.navigator.nav.format.NavigationTextResources;
 import vibro.navigator.nav.location.NavigationLocation;
+import vibro.navigator.nav.model.NavGuidanceStatus;
 import vibro.navigator.nav.model.NavigationRequest;
 
 final class NavigationSessionDirectionDetailsBuilder {
@@ -32,28 +34,26 @@ final class NavigationSessionDirectionDetailsBuilder {
             @NonNull NavigationRequest currentRequest,
             long nowMs
     ) {
-        return build(textResources, currentRequest, nowMs, Integer.MAX_VALUE);
-    }
-
-    @NonNull
-    List<String> buildUpcomingLines(@NonNull NavigationTextResources textResources,
-            @NonNull NavigationRequest currentRequest, long nowMs) {
-        return build(textResources, currentRequest, nowMs, 2);
-    }
-
-    @NonNull
-    private List<String> build(@NonNull NavigationTextResources textResources,
-            @NonNull NavigationRequest currentRequest, long nowMs, int maxLines) {
         NavigationDisplaySnapshot snapshot = buildSnapshot(textResources, nowMs);
-        return currentRequest.isStraightLine()
-                ? StraightLineNavigationGuidanceText.buildDetailLines(
-                        currentRequest,
-                        snapshot,
-                        straightLineState.isDestinationReachedForDisplay(),
-                        straightLineState.nextStopIndexForDisplay(),
-                        maxLines
-                )
-                : routeState.buildDirectionDetails(snapshot, maxLines);
+        if (currentRequest.isStraightLine()) {
+            return StraightLineNavigationGuidanceText.buildDetailLines(currentRequest, snapshot,
+                    straightLineState.isDestinationReachedForDisplay(), straightLineState.nextStopIndexForDisplay(),
+                    Integer.MAX_VALUE);
+        }
+        var directions = routeState.directionDetails(snapshot);
+        return directions == null ? Collections.emptyList() : directions.allLines();
+    }
+
+    @NonNull
+    NavGuidanceStatus buildUpcoming(@NonNull NavigationTextResources textResources,
+            @NonNull NavigationRequest currentRequest, long nowMs) {
+        NavigationDisplaySnapshot snapshot = buildSnapshot(textResources, nowMs);
+        if (currentRequest.isStraightLine()) {
+            return StraightLineNavigationGuidanceText.buildStatus(currentRequest, snapshot,
+                    straightLineState.isDestinationReachedForDisplay(), straightLineState.nextStopIndexForDisplay());
+        }
+        var directions = routeState.directionDetails(snapshot);
+        return directions == null ? new NavGuidanceStatus("", "") : directions.upcoming();
     }
 
     @NonNull
