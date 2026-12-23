@@ -78,8 +78,8 @@ android {
         applicationId = "vibro.navigator"
         minSdk = 23
         targetSdk = 37
-        versionCode = 1000003
-        versionName = "1.0.3"
+        versionCode = 1000004
+        versionName = "1.0.4"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
