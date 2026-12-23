@@ -1,5 +1,10 @@
 # Ongoing next-turn notification
 
+## Review at `572d1b7f`
+
+- No additional very high-impact regression found against `main` in ordinary navigation. Reviewed foreground notification updates and restoration, pause/resume and location recovery, route replacement and blocked-road handling, shared guidance and ETA, and Android Auto status transitions.
+- Static review only. No app changes, lint/test reruns, or device testing. On-device notification and cluster checks remain open; no active build.
+
 ## Blocked-road follow-up implementation
 
 - User requested all newly reported regressions be fixed, favoring a general policy that covers adjacent cases. The only remaining confirmed finding is below; continue on `codex/ongoing-next-turn` without installing, merging or pushing.
