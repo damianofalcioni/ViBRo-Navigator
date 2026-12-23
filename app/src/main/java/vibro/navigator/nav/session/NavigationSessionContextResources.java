@@ -69,7 +69,7 @@ public final class NavigationSessionContextResources {
         }
         NavGuidanceStatus guidance = visibleGuidance != null ? visibleGuidance
                 : session.components.directionDetailsBuilder.buildUpcoming(resources, session.currentRequest, nowElapsedMs);
-        return NavigationOngoingInstructionText.from(resources, guidance);
+        return NavigationOngoingBlockedGuidance.render(session, resources, guidance);
     }
 
     private static int ongoingStatusResource(NavigationSession session, boolean waitingForFix) {

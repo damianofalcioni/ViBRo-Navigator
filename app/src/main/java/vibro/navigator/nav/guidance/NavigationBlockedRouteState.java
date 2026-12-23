@@ -7,13 +7,14 @@ import vibro.navigator.brouter.NogoPoint;
 import vibro.navigator.geo.GeoMath;
 import vibro.navigator.geo.LatLon;
 import vibro.navigator.nav.route.PolylineIndex;
+import vibro.navigator.nav.route.RouteBlockedSections;
 
 import java.util.ArrayList;
 import java.util.List;
 
 public final class NavigationBlockedRouteState {
 
-    private static final double BLOCKED_ROUTE_FIRST_POINT_OFFSET_METERS = 20.0;
+    public static final double BLOCKED_ROAD_LOOKAHEAD_METERS = 20.0;
     private static final double BLOCKED_ROUTE_POINT_STEP_METERS = 18.0;
     private static final double BLOCKED_RADIUS_BASE_METERS = 12.0;
     private static final double BLOCKED_RADIUS_STEP_METERS = 6.0;
@@ -26,12 +27,15 @@ public final class NavigationBlockedRouteState {
     private final List<NogoPoint> blocked = new ArrayList<>();
 
     @Nullable
+    private RouteBlockedSections blockedSections;
+    @Nullable
     private LatLon lastBlockedAreaCenter;
     private long lastBlockedAreaAtMs;
     private int lastBlockedAreaLevel;
 
     public void reset() {
         blocked.clear();
+        blockedSections = null;
         lastBlockedAreaCenter = null;
         lastBlockedAreaAtMs = 0L;
         lastBlockedAreaLevel = 0;
@@ -42,6 +46,18 @@ public final class NavigationBlockedRouteState {
         return new ArrayList<>(blocked);
     }
 
+    public boolean hasBlockedPoints() {
+        return !blocked.isEmpty();
+    }
+
+    public double blockedDistanceAhead(@NonNull PolylineIndex index, @NonNull List<LatLon> track, double progressMeters) {
+        // Recompute only on a report change or route replacement, not on successive location callbacks.
+        if (blockedSections == null || !blockedSections.isFor(index)) {
+            blockedSections = new RouteBlockedSections(index, track, blocked);
+        }
+        return blockedSections.distanceAhead(progressMeters);
+    }
+
     @NonNull
     public List<NogoPoint> addBlockedPointsAhead(
             @NonNull PolylineIndex polylineIndex,
@@ -49,7 +65,7 @@ public final class NavigationBlockedRouteState {
             long nowMs
     ) {
         List<NogoPoint> added = new ArrayList<>();
-        LatLon anchor = polylineIndex.pointAtDistance(alongTrackMeters + BLOCKED_ROUTE_FIRST_POINT_OFFSET_METERS);
+        LatLon anchor = polylineIndex.pointAtDistance(alongTrackMeters + BLOCKED_ROAD_LOOKAHEAD_METERS);
         if (anchor == null) {
             return added;
         }
@@ -61,7 +77,7 @@ public final class NavigationBlockedRouteState {
 
         for (int i = 0; i < pointCount; i++) {
             double distance = alongTrackMeters
-                    + BLOCKED_ROUTE_FIRST_POINT_OFFSET_METERS
+                    + BLOCKED_ROAD_LOOKAHEAD_METERS
                     + (i * BLOCKED_ROUTE_POINT_STEP_METERS);
             LatLon point = polylineIndex.pointAtDistance(distance);
             if (point == null) {
@@ -72,6 +88,7 @@ public final class NavigationBlockedRouteState {
             added.add(nogo);
         }
 
+        blockedSections = null;
         lastBlockedAreaCenter = anchor;
         lastBlockedAreaAtMs = nowMs;
         lastBlockedAreaLevel = level;

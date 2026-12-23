@@ -137,6 +137,10 @@ final class NavigationServiceRouteRecalculator {
                         reason
                 );
         if (snapshot == null) {
+            if (inProgressNotice != null) {
+                // A reported blockage changes guidance even if the reroute was queued behind another request.
+                stateEmitter.run();
+            }
             if (rerouteNotice != null && navigationSession.isRouteCalculationInProgress()) {
                 runtimeProvider.runtime().foregroundController().sendOffRouteNotification(rerouteNotice);
             }
