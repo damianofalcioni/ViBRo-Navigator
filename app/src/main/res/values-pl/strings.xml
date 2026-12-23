@@ -294,7 +294,6 @@
     <string name="notification_channel_turn_left">Skręć w lewo</string>
     <string name="notification_channel_turn_right">Skręć w prawo</string>
     <string name="notification_nav_running">Nawigacja w toku</string>
-    <string name="notification_nav_running_text">ViBRo Navigator nawiguję w tle</string>
     <string name="notification_nav_paused">Nawigacja wstrzymana</string>
     <string name="notification_nav_paused_text">Nawigacja ViBRo Navigator jest wstrzymana</string>
     <string name="notification_off_route_title">Poza trasą</string>

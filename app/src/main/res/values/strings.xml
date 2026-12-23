@@ -314,7 +314,6 @@
     <string name="notification_channel_turn_left">Turn (left)</string>
     <string name="notification_channel_turn_right">Turn (right)</string>
     <string name="notification_nav_running">Navigation running</string>
-    <string name="notification_nav_running_text">ViBRo Navigator is navigating in the background</string>
     <string name="notification_nav_paused">Navigation paused</string>
     <string name="notification_nav_paused_text">ViBRo Navigator navigation is paused</string>
     <string name="notification_off_route_title">Off route</string>

@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="notification_nav_running_text">ViBRo Navigator가 백그라운드에서 내비게이션 중</string>
+</resources>

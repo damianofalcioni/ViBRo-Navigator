@@ -1,4 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="about_build_distribution" translatable="false">GPlay</string>
+    <string name="notification_nav_running_text">ViBRo Navigator is navigating in the background</string>
 </resources>

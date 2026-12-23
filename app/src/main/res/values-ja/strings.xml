@@ -294,7 +294,6 @@
     <string name="notification_channel_turn_left">左折</string>
     <string name="notification_channel_turn_right">右折</string>
     <string name="notification_nav_running">ナビゲーション実行中</string>
-    <string name="notification_nav_running_text">ViBRo Navigator がバックグラウンドでナビゲートしています</string>
     <string name="notification_nav_paused">ナビゲーション一時停止中</string>
     <string name="notification_nav_paused_text">ViBRo Navigator のナビゲーションは一時停止中です</string>
     <string name="notification_off_route_title">ルート外</string>

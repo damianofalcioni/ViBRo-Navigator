@@ -294,7 +294,6 @@
     <string name="notification_channel_turn_left">左转</string>
     <string name="notification_channel_turn_right">右转</string>
     <string name="notification_nav_running">导航进行中</string>
-    <string name="notification_nav_running_text">ViBRo Navigator 正在后台导航</string>
     <string name="notification_nav_paused">导航已暂停</string>
     <string name="notification_nav_paused_text">ViBRo Navigator 导航已暂停</string>
     <string name="notification_off_route_title">偏离路线</string>

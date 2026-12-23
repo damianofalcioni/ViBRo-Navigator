@@ -294,7 +294,6 @@
     <string name="notification_channel_turn_left">Zatočit (vlevo)</string>
     <string name="notification_channel_turn_right">Zatočit (vpravo)</string>
     <string name="notification_nav_running">Navigace je spuštěna</string>
-    <string name="notification_nav_running_text">ViBRo Navigator naviguje na pozadí</string>
     <string name="notification_nav_paused">Navigace pozastavena</string>
     <string name="notification_nav_paused_text">Navigace ViBRo Navigator je pozastavena</string>
     <string name="notification_off_route_title">Mimo trasu</string>

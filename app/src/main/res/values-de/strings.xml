@@ -294,7 +294,6 @@
     <string name="notification_channel_turn_left">Abbiegen (links)</string>
     <string name="notification_channel_turn_right">Abbiegen (rechts)</string>
     <string name="notification_nav_running">Navigation läuft</string>
-    <string name="notification_nav_running_text">ViBRo Navigator navigiert im Hintergrund</string>
     <string name="notification_nav_paused">Navigation pausiert</string>
     <string name="notification_nav_paused_text">Die Navigation von ViBRo Navigator ist pausiert</string>
     <string name="notification_off_route_title">Abseits der Route</string>

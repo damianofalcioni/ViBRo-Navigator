@@ -294,7 +294,6 @@
     <string name="notification_channel_turn_left">Forduljon balra</string>
     <string name="notification_channel_turn_right">Forduljon jobbra</string>
     <string name="notification_nav_running">Navigáció folyamatban</string>
-    <string name="notification_nav_running_text">A ViBRo Navigator a háttérben navigál</string>
     <string name="notification_nav_paused">Navigáció szünetel</string>
     <string name="notification_nav_paused_text">A ViBRo Navigator navigációja szünetel</string>
     <string name="notification_off_route_title">Útról letérve</string>

@@ -294,7 +294,6 @@
     <string name="notification_channel_turn_left">Sväng (vänster)</string>
     <string name="notification_channel_turn_right">Sväng (höger)</string>
     <string name="notification_nav_running">Navigering pågår</string>
-    <string name="notification_nav_running_text">ViBRo Navigator navigerar i bakgrunden</string>
     <string name="notification_nav_paused">Navigering pausad</string>
     <string name="notification_nav_paused_text">ViBRo Navigator navigering är pausad</string>
     <string name="notification_off_route_title">Avväg från rutten</string>

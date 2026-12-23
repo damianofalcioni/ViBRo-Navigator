@@ -294,7 +294,6 @@
     <string name="notification_channel_turn_left">Drej (venstre)</string>
     <string name="notification_channel_turn_right">Drej (højre)</string>
     <string name="notification_nav_running">Navigation kører</string>
-    <string name="notification_nav_running_text">ViBRo Navigator navigerer i baggrunden</string>
     <string name="notification_nav_paused">Navigation på pause</string>
     <string name="notification_nav_paused_text">ViBRo Navigator navigation er sat på pause</string>
     <string name="notification_off_route_title">Uden for ruten</string>

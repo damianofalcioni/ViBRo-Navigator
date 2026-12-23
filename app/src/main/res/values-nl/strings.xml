@@ -294,7 +294,6 @@
     <string name="notification_channel_turn_left">Sla linksaf</string>
     <string name="notification_channel_turn_right">Sla rechtsaf</string>
     <string name="notification_nav_running">Navigatie actief</string>
-    <string name="notification_nav_running_text">ViBRo Navigator navigeert op de achtergrond</string>
     <string name="notification_nav_paused">Navigatie gepauzeerd</string>
     <string name="notification_nav_paused_text">ViBRo Navigator navigatie is gepauzeerd</string>
     <string name="notification_off_route_title">Buiten de route</string>

@@ -294,7 +294,6 @@
     <string name="notification_channel_turn_left">انعطاف (يسار)</string>
     <string name="notification_channel_turn_right">انعطاف (يمين)</string>
     <string name="notification_nav_running">الملاحة تعمل</string>
-    <string name="notification_nav_running_text">ViBRo Navigator تقوم بالملاحة في الخلفية</string>
     <string name="notification_nav_paused">تم إيقاف الملاحة مؤقتًا</string>
     <string name="notification_nav_paused_text">تم إيقاف ملاحة ViBRo Navigator مؤقتًا</string>
     <string name="notification_off_route_title">خارج الطريق</string>

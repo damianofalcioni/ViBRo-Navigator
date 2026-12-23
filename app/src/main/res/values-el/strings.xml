@@ -294,7 +294,6 @@
     <string name="notification_channel_turn_left">Στρίψτε (αριστερά)</string>
     <string name="notification_channel_turn_right">Στρίψτε (δεξιά)</string>
     <string name="notification_nav_running">Η πλοήγηση συνεχίζεται</string>
-    <string name="notification_nav_running_text">Το ViBRo Navigator πλοηγείται στο παρασκήνιο</string>
     <string name="notification_nav_paused">Η πλοήγηση είναι σε παύση</string>
     <string name="notification_nav_paused_text">Η πλοήγηση του ViBRo Navigator είναι σε παύση</string>
     <string name="notification_off_route_title">Εκτός διαδρομής</string>

@@ -294,7 +294,6 @@
     <string name="notification_channel_turn_left">좌회전</string>
     <string name="notification_channel_turn_right">우회전</string>
     <string name="notification_nav_running">내비게이션 실행 중</string>
-    <string name="notification_nav_running_text">ViBRo Navigator가 백그라운드에서 내비게이션 중</string>
     <string name="notification_nav_paused">내비게이션 일시 중지</string>
     <string name="notification_nav_paused_text">ViBRo Navigator 내비게이션이 일시 중지되었습니다</string>
     <string name="notification_off_route_title">경로 이탈</string>

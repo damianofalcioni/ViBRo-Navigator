@@ -294,7 +294,6 @@
     <string name="notification_channel_turn_left">Gire (izquierda)</string>
     <string name="notification_channel_turn_right">Gire (derecha)</string>
     <string name="notification_nav_running">Navegación en curso</string>
-    <string name="notification_nav_running_text">ViBRo Navigator está navegando en segundo plano</string>
     <string name="notification_nav_paused">Navegación en pausa</string>
     <string name="notification_nav_paused_text">La navegación de ViBRo Navigator está en pausa</string>
     <string name="notification_off_route_title">Fuera de ruta</string>
