@@ -1,6 +1,7 @@
 package vibro.navigator.settings;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
 import org.junit.Test;
@@ -41,29 +42,46 @@ public class AppTranslationsTest {
 
     @Test
     public void everyLanguageHasCompleteSharedTranslations() throws Exception {
-        Map<String, Element> english = resources("main", "values");
-        for (String tag : AppLanguageSettings.availableLanguageTags()) {
-            if (!"en".equals(tag)) {
-                assertTranslation("main", tag, english);
-            }
-        }
+        assertCompleteTranslations("main", resources(stringsFile("main", "values")));
     }
 
     @Test
-    public void flavorOverlaysDoNotDuplicateTranslatedStrings() throws Exception {
+    public void flavorTranslationsAreCompleteAndDoNotDuplicateSharedStrings() throws Exception {
+        Set<String> sharedKeys = resources(stringsFile("main", "values")).keySet();
         for (String source : List.of("fdroid", "gplay")) {
-            assertTrue(source, resources(source, "values").isEmpty());
-            File[] translatedDirectories = new File("src/" + source + "/res")
-                    .listFiles(file -> file.isDirectory() && file.getName().startsWith("values-"));
-            assertTrue(source, translatedDirectories != null);
-            for (File directory : translatedDirectories) {
-                assertTrue(directory.toString(), !new File(directory, "strings.xml").exists());
+            Map<String, Element> english = resources(stringsFile(source, "values"));
+            for (String key : english.keySet()) {
+                assertFalse(source + " duplicates shared string " + key, sharedKeys.contains(key));
+            }
+            assertSupportedFlavorLocales(source);
+            assertCompleteTranslations(source, english);
+        }
+    }
+
+    private static void assertSupportedFlavorLocales(String source) {
+        List<String> tags = List.of(AppLanguageSettings.availableLanguageTags());
+        File[] directories = new File("src/" + source + "/res")
+                .listFiles(file -> file.isDirectory() && file.getName().startsWith("values-"));
+        assertTrue(source, directories != null);
+        for (File directory : directories) {
+            String tag = directory.getName().substring("values-".length());
+            assertTrue("Unexpected translation directory " + directory,
+                    (!"en".equals(tag) && tags.contains(tag)) || !new File(directory, "strings.xml").exists());
+        }
+    }
+
+    private static void assertCompleteTranslations(String source, Map<String, Element> english) throws Exception {
+        for (String tag : AppLanguageSettings.availableLanguageTags()) {
+            if (!"en".equals(tag)) {
+                File file = stringsFile(source, "values-" + tag);
+                Map<String, Element> translated = english.isEmpty() && !file.exists() ? Map.of() : resources(file);
+                assertTranslation(source, tag, english, translated);
             }
         }
     }
 
-    private static void assertTranslation(String source, String tag, Map<String, Element> english) throws Exception {
-        Map<String, Element> translated = resources(source, "values-" + tag);
+    private static void assertTranslation(String source, String tag, Map<String, Element> english,
+                                          Map<String, Element> translated) {
         assertEquals(source + "/" + tag, english.keySet(), translated.keySet());
         for (Map.Entry<String, Element> entry : english.entrySet()) {
             String message = source + "/" + tag + "/" + entry.getKey();
@@ -109,8 +127,11 @@ public class AppTranslationsTest {
         return matches;
     }
 
-    private static Map<String, Element> resources(String source, String values) throws Exception {
-        File file = new File("src/" + source + "/res/" + values + "/strings.xml");
+    private static File stringsFile(String source, String values) {
+        return new File("src/" + source + "/res/" + values + "/strings.xml");
+    }
+
+    private static Map<String, Element> resources(File file) throws Exception {
         Element root = DocumentBuilderFactory.newInstance().newDocumentBuilder().parse(file).getDocumentElement();
         return elements(root, "name");
     }
